@@ -1,0 +1,472 @@
+{
+  "platform": [
+    {
+      "id": "kafka",
+      "name": "Kafka (Strimzi)",
+      "kind": "kafka"
+    },
+    {
+      "id": "apicurio",
+      "name": "Apicurio Registry",
+      "kind": "apicurio"
+    },
+    {
+      "id": "flink",
+      "name": "Apache Flink",
+      "kind": "flink"
+    },
+    {
+      "id": "lakekeeper",
+      "name": "Lakekeeper (Iceberg REST)",
+      "kind": "lakekeeper"
+    },
+    {
+      "id": "minio",
+      "name": "MinIO (S3)",
+      "kind": "minio"
+    },
+    {
+      "id": "trino",
+      "name": "Trino",
+      "kind": "trino"
+    }
+  ],
+  "products": [
+    {
+      "id": "order-events",
+      "title": "Order Events",
+      "flink_job": "order_events",
+      "inputs": [
+        "orders-in",
+        "orders-up",
+        "eighty-six"
+      ],
+      "outputs": [
+        "dataproduct-order-events"
+      ],
+      "subjects": [],
+      "iceberg": [
+        "order_events_history",
+        "order_events_current"
+      ],
+      "trino": [
+        "order_events.orders_current",
+        "order_events.order_events_history"
+      ],
+      "domain": "sales",
+      "team": "sales",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "店舗で発生した注文の全イベント (注文受付・組立完了・欠品) を 1 本のトピックに集約した、売上系データプロダクトの源泉。",
+      "usage": "売上トレンド、顧客 360、リードタイムなど下流のデータプロダクトの入力として使う。直接の分析にも利用できる。",
+      "tags": [
+        "orders",
+        "events"
+      ]
+    },
+    {
+      "id": "sales-trends",
+      "title": "Real-time Sales Trends",
+      "flink_job": "sales_trends",
+      "inputs": [
+        "dataproduct-order-events"
+      ],
+      "outputs": [
+        "dataproduct-sales-trends-5m",
+        "dataproduct-sales-trends-daily"
+      ],
+      "subjects": [
+        "sales-trends-value"
+      ],
+      "iceberg": [
+        "sales_trends_5m",
+        "sales_trends_daily"
+      ],
+      "trino": [
+        "sales_trends.trends_5m",
+        "sales_trends.trends_daily"
+      ],
+      "domain": "sales",
+      "team": "sales",
+      "type": "consumer-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "注文イベントから 5 分・日次で品目別の売上件数を集計したデータプロダクト。",
+      "usage": "Home Office のダッシュボード (Store Sales / Item Sales) と売上レポートに使う。",
+      "tags": [
+        "revenue",
+        "realtime"
+      ]
+    },
+    {
+      "id": "lead-time-qdca10",
+      "title": "Lead Time QDCA10",
+      "flink_job": "qdca10_lead_time",
+      "inputs": [
+        "dataproduct-order-events"
+      ],
+      "outputs": [
+        "dataproduct-assembly-lead-time-qdca10"
+      ],
+      "subjects": [
+        "qdca10-lead-time-value"
+      ],
+      "iceberg": [],
+      "trino": [
+        "assembly_lead_time.all_lines"
+      ],
+      "domain": "fulfillment",
+      "team": "fulfillment",
+      "type": "consumer-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "QDCA10 組立ラインの明細ごとのリードタイム (受付から完成まで)。",
+      "usage": "組立の遅れの検知と、平均注文時間 (Average OrderUp Time) の算出に使う。",
+      "tags": [
+        "lead-time",
+        "assembly"
+      ]
+    },
+    {
+      "id": "lead-time-qdca10pro",
+      "title": "Lead Time QDCA10pro",
+      "flink_job": "qdca10pro_lead_time",
+      "inputs": [
+        "dataproduct-order-events"
+      ],
+      "outputs": [
+        "dataproduct-assembly-lead-time-qdca10pro"
+      ],
+      "subjects": [
+        "qdca10pro-lead-time-value"
+      ],
+      "iceberg": [],
+      "trino": [
+        "assembly_lead_time.all_lines"
+      ],
+      "domain": "fulfillment",
+      "team": "fulfillment",
+      "type": "consumer-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "QDCA10pro 組立ラインの明細ごとのリードタイム (受付から完成まで)。",
+      "usage": "組立の遅れの検知と、平均注文時間の算出に使う。",
+      "tags": [
+        "lead-time",
+        "assembly"
+      ]
+    },
+    {
+      "id": "customer-360",
+      "title": "Customer 360",
+      "flink_job": "customer_360",
+      "inputs": [
+        "dataproduct-order-events"
+      ],
+      "outputs": [
+        "dataproduct-customer-360"
+      ],
+      "subjects": [],
+      "iceberg": [
+        "customer_events_history"
+      ],
+      "trino": [],
+      "domain": "sales",
+      "team": "sales",
+      "type": "aggregate",
+      "status": "active",
+      "version": "1.0",
+      "description": "顧客ごとの購入履歴と最新状態をまとめた集約データプロダクト。",
+      "usage": "顧客のセグメント分け、ロイヤルティ施策、問い合わせ対応に使う。",
+      "tags": [
+        "customer",
+        "loyalty"
+      ]
+    },
+    {
+      "id": "component-stock",
+      "title": "Inventory Events (Component Stock)",
+      "flink_job": "component_stock",
+      "inputs": [
+        "inventory-out"
+      ],
+      "outputs": [
+        "dataproduct-inventory-events",
+        "dataproduct-component-stock-quantity"
+      ],
+      "subjects": [
+        "component-stock-events-value"
+      ],
+      "iceberg": [
+        "component_stock_events",
+        "component_stock_current"
+      ],
+      "trino": [
+        "component_stock.stock_current",
+        "component_stock.stock_events"
+      ],
+      "domain": "inventory",
+      "team": "inventory",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "部品在庫の増減イベントと現在庫を発行するデータプロダクト。",
+      "usage": "在庫分析、欠品予測、在庫管理画面の入力として使う。",
+      "tags": [
+        "inventory",
+        "stock"
+      ]
+    },
+    {
+      "id": "inventory-analytics",
+      "title": "Inventory Analytics",
+      "flink_job": "stockout_risk",
+      "inputs": [
+        "dataproduct-order-events",
+        "dataproduct-inventory-events"
+      ],
+      "outputs": [
+        "dataproduct-stockout-risk",
+        "inventory_turnover"
+      ],
+      "subjects": [],
+      "iceberg": [
+        "inventory_turnover",
+        "stockout_risk"
+      ],
+      "trino": [
+        "inventory_analytics.turnover",
+        "inventory_analytics.stockout_risk"
+      ],
+      "domain": "inventory",
+      "team": "inventory",
+      "type": "aggregate",
+      "status": "active",
+      "version": "1.0",
+      "description": "注文と在庫イベントから、品目別の在庫回転数と欠品リスクを算出する。",
+      "usage": "在庫アラート、補充計画、Home Office のダッシュボードに使う。",
+      "tags": [
+        "inventory",
+        "risk"
+      ]
+    },
+    {
+      "id": "assembly-line-qdca10",
+      "title": "Assembly Line QDCA10",
+      "flink_job": "",
+      "inputs": [],
+      "outputs": [
+        "orders-up"
+      ],
+      "subjects": [
+        "orders-up-event-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "fulfillment",
+      "team": "fulfillment",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "QDCA10 (quarkusdroneshop-qdca10) ドメインサービスが発行する組立完了通知 (orders-up トピック) を、データプロダクトとしてガバナンス対象に位置づけたもの。Flink ジョブは持たず、Apicurio へのスキーマ登録 (subject: orders-up-event-value) で構造を自己記述化する。",
+      "usage": "直接 subscribe せず、OrderEvents (dataproduct-order-events) の LINE_ITEM_STATUS_CHANGED 経由で参照する。",
+      "tags": [
+        "orders-up",
+        "assembly",
+        "qdca10"
+      ],
+      "source_app": "qdca10"
+    },
+    {
+      "id": "assembly-line-qdca10pro",
+      "title": "Assembly Line QDCA10pro",
+      "flink_job": "",
+      "inputs": [],
+      "outputs": [
+        "orders-up"
+      ],
+      "subjects": [
+        "orders-up-event-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "fulfillment",
+      "team": "fulfillment",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "QDCA10pro (quarkusdroneshop-qdca10pro) ドメインサービスが発行する組立完了通知 (orders-up トピック) を、データプロダクトとしてガバナンス対象に位置づけたもの。Flink ジョブは持たず、Apicurio へのスキーマ登録 (subject: orders-up-event-value) で構造を自己記述化する。",
+      "usage": "直接 subscribe せず、OrderEvents (dataproduct-order-events) の LINE_ITEM_STATUS_CHANGED 経由で参照する。",
+      "tags": [
+        "orders-up",
+        "assembly",
+        "qdca10pro"
+      ],
+      "source_app": "qdca10pro"
+    },
+    {
+      "id": "assembly-order-work",
+      "title": "Assembly Order Work",
+      "flink_job": "assembly_order_work",
+      "inputs": [
+        "orders-in",
+        "dataproduct-component-stock-quantity"
+      ],
+      "outputs": [
+        "dataproduct-assembly-dispatch",
+        "dataproduct-assembly-order-work"
+      ],
+      "subjects": [
+        "assembly-dispatch-value",
+        "assembly-order-work-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "fulfillment",
+      "team": "fulfillment",
+      "type": "consumer-aligned",
+      "status": "draft",
+      "version": "0.1",
+      "description": "カウンターサービスと QDCA10 / QDCA10pro (組立) の間を取り持つデータプロダクト。Counter からの組立依頼を一度受け、Inventory の在庫と束ねて、明細 (itemId) ごとの組立業務の状態 (REQUESTED / IN_PROGRESS / FULFILLED / OUT_OF_STOCK) を管理する。Counter の orders-in を一度受け、組立ライン (QDCA10 / QDCA10pro) ごとに振り分けて dataproduct-assembly-dispatch へ出力する (ドラフト: Flink ジョブは未デプロイ)",
+      "usage": "組立の進捗と在庫の突き合わせを 1 本で確認する。組立ラインへの投入は dataproduct-assembly-dispatch (QDCA10 / QDCA10pro が購読)、状態の参照は dataproduct-assembly-order-work。",
+      "tags": [
+        "assembly",
+        "inventory",
+        "state"
+      ]
+    }
+  ],
+  "domains": [
+    {
+      "id": "sales",
+      "name": "Sales",
+      "color": "#5b4be0",
+      "description": "店舗の注文と顧客に関するデータ"
+    },
+    {
+      "id": "fulfillment",
+      "name": "Fulfillment",
+      "color": "#d9822b",
+      "description": "組立ラインと注文の完成に関するデータ"
+    },
+    {
+      "id": "inventory",
+      "name": "Inventory",
+      "color": "#1a9c6b",
+      "description": "部品在庫と補充に関するデータ"
+    },
+    {
+      "id": "homeoffice",
+      "name": "Home Office",
+      "color": "#c2417b",
+      "description": "本部のダッシュボードと分析の利用側"
+    }
+  ],
+  "teams": {
+    "sales": "Sales Team",
+    "fulfillment": "Fulfillment Team",
+    "inventory": "Inventory Team",
+    "homeoffice": "Home Office Team"
+  },
+  "apps": [
+    {
+      "id": "web",
+      "name": "Web Shop",
+      "type": "application",
+      "domain": "sales",
+      "team": "sales",
+      "produces": [],
+      "consumes": [],
+      "feeds": [
+        "counter"
+      ]
+    },
+    {
+      "id": "counter",
+      "name": "Counter Service",
+      "type": "application",
+      "domain": "sales",
+      "team": "sales",
+      "produces": [
+        "orders-in"
+      ],
+      "consumes": [],
+      "feeds": []
+    },
+    {
+      "id": "qdca10",
+      "name": "QDCA10 (組立)",
+      "type": "application",
+      "domain": "fulfillment",
+      "team": "fulfillment",
+      "produces": [
+        "orders-up"
+      ],
+      "consumes": [
+        "dataproduct-assembly-dispatch",
+        "dataproduct-assembly-order-work"
+      ],
+      "feeds": []
+    },
+    {
+      "id": "qdca10pro",
+      "name": "QDCA10pro (組立)",
+      "type": "application",
+      "domain": "fulfillment",
+      "team": "fulfillment",
+      "produces": [
+        "orders-up",
+        "eighty-six"
+      ],
+      "consumes": [
+        "dataproduct-assembly-dispatch",
+        "dataproduct-assembly-order-work"
+      ],
+      "feeds": []
+    },
+    {
+      "id": "inventory",
+      "name": "Inventory Service",
+      "type": "application",
+      "domain": "inventory",
+      "team": "inventory",
+      "produces": [
+        "inventory-out"
+      ],
+      "consumes": [
+        "eighty-six"
+      ],
+      "feeds": []
+    },
+    {
+      "id": "homeoffice-backend",
+      "name": "Home Office Backend",
+      "type": "consumer",
+      "domain": "homeoffice",
+      "team": "homeoffice",
+      "produces": [],
+      "consumes": [
+        "dataproduct-sales-trends-5m",
+        "dataproduct-sales-trends-daily",
+        "dataproduct-assembly-lead-time-qdca10",
+        "dataproduct-assembly-lead-time-qdca10pro",
+        "dataproduct-stockout-risk",
+        "inventory_turnover"
+      ],
+      "feeds": [
+        "homeoffice-ui"
+      ]
+    },
+    {
+      "id": "homeoffice-ui",
+      "name": "Home Office UI",
+      "type": "consumer",
+      "domain": "homeoffice",
+      "team": "homeoffice",
+      "produces": [],
+      "consumes": [],
+      "feeds": []
+    }
+  ]
+}

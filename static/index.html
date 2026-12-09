@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpsManager</title>
+<script>(function(){var d=document.documentElement,g=k=>localStorage.getItem(k);d.dataset.theme=g('th')||'auto';d.dataset.round=g('rd')||'soft';d.dataset.dens=g('dn')||'normal';d.style.setProperty('--fs',g('fs')||'1.15')})()</script><style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7686;--line:#dde2ea;--ok:#1a7f4b;--warn:#b7791f;--down:#c0392b;--unk:#8a94a3;--okbg:#e6f4ec;--warnbg:#fbf1dc;--downbg:#fbe7e4;--unkbg:#eceff3;--acc:#4f2fe0;--accbg:#efecff}
+@media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1b212b;--fg:#e6eaf0;--mut:#93a0b2;--line:#2c3544;--ok:#4cc38a;--warn:#e0a94a;--down:#ef7b6e;--unk:#8a94a3;--okbg:#17332a;--warnbg:#3a2f16;--downbg:#3b1f1c;--unkbg:#262d39;--acc:#9d8cff;--accbg:#2a2650}}
+*{box-sizing:border-box}body{margin:0;font:calc(14px*var(--fs,1.15))/1.5 system-ui,-apple-system,"Hiragino Sans",sans-serif;background:var(--bg);color:var(--fg)}
+.top{display:flex;align-items:center;gap:20px;height:56px;padding:0 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700}.logo i{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#7b5cff,#d946ef);display:inline-block}
+.tabs a{padding:17px 4px;margin-right:16px;text-decoration:none;font-weight:600;color:var(--mut)}.tabs a.on{color:var(--fg);border-bottom:2px solid var(--acc)}
+.shell{display:grid;grid-template-columns:228px 1fr;min-height:calc(100vh - 56px)}
+.side{background:var(--card);border-right:1px solid var(--line);padding:12px 10px}
+.side a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:600;margin-bottom:2px;color:inherit}
+.side a:hover{background:var(--bg)}.side a.on{background:var(--accbg);color:var(--acc)}.side a svg{display:block}.side a span{display:inline-flex}.side hr{border:0;border-top:1px solid var(--line);margin:10px 4px}
+.crumb{font-size:calc(13px*var(--fs,1.15));color:var(--mut);margin-bottom:6px}.crumb a{text-decoration:none;color:inherit}.sub{color:var(--mut);margin:0 0 8px}
+.ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.ph .sp{flex:1}
+@media(max-width:1000px){.shell{grid-template-columns:1fr}.side{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}}
+h1{font-size:calc(28px*var(--fs,1.15));line-height:1.2;margin:0}.mut{color:var(--mut)}.banner{background:var(--warnbg);color:var(--warn);padding:8px 16px;font-size:calc(13px*var(--fs,1.15))}
+main{padding:18px 24px 40px;min-width:0}h2{font-size:calc(13px*var(--fs,1.15));color:var(--mut);margin:20px 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.plat{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.chip b{display:block}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:baseline;background:var(--unk)}
+.s-ok .dot{background:var(--ok)}.s-warn .dot{background:var(--warn)}.s-down .dot{background:var(--down)}
+.tag{font-size:calc(11px*var(--fs,1.15));padding:1px 7px;border-radius:99px;font-weight:600}.t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}.t-down{background:var(--downbg);color:var(--down)}.t-unknown{background:var(--unkbg);color:var(--unk)}
+.prod{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:12px;padding:12px 14px}
+.prod>.top{display:flex;gap:10px;align-items:center;margin-bottom:10px}.prod h3{margin:0;font-size:calc(15px*var(--fs,1.15))}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-items:stretch}
+.col{border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+.col h4{margin:0 0 6px;font-size:calc(11px*var(--fs,1.15));color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.row{font-size:calc(12.5px*var(--fs,1.15));padding:2px 0;word-break:break-all;display:flex;gap:6px;align-items:flex-start}
+.row .dot{margin-top:5px;flex:none}.row small{color:var(--mut);display:block}
+.col.s-down{border-color:var(--down)}.col.s-warn{border-color:var(--warn)}
+@media(max-width:860px){.flow{grid-template-columns:1fr}.col::before{content:"↓";display:block;color:var(--mut);text-align:center}.col:first-child::before{content:none}}
+#graph{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;overflow-x:auto}#graph svg{touch-action:none;user-select:none;display:block;min-width:900px;width:100%;height:auto}.nl{font-size:calc(11px*var(--fs,1.15));fill:var(--fg)}.nk{font-size:calc(10px*var(--fs,1.15));fill:var(--mut)}.ch{font-size:calc(11px*var(--fs,1.15));fill:var(--mut);font-weight:600}.legend{font-size:calc(12px*var(--fs,1.15));color:var(--mut);padding:4px 8px}
+#detail{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px}#detail h3{margin:0 0 8px;font-size:calc(15px*var(--fs,1.15));display:flex;gap:8px;align-items:center}#detail dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;margin:0;font-size:calc(13px*var(--fs,1.15))}#detail dt{color:var(--mut)}#detail dd{margin:0;word-break:break-all}#detail a{color:var(--fg);text-decoration:underline}#detail .x{margin-left:auto}.nd.sel rect{stroke-width:3}
+@keyframes fl{to{stroke-dashoffset:-24}}@keyframes pu{0%{r:4.5;opacity:.9}100%{r:13;opacity:0}}
+path.act{stroke-dasharray:7 5;animation:fl .9s linear infinite}circle.pl{fill:none;stroke-width:2;animation:pu 1.6s ease-out infinite}
+@media(prefers-reduced-motion:reduce){path.act,circle.pl{animation:none}}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);width:min(440px,92vw)}dialog::backdrop{background:#0006}input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.omg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}.omc{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.omc b{display:block}.omc p{margin:4px 0;font-size:calc(12.5px*var(--fs,1.15));color:var(--mut)}.omc a{color:inherit;font-size:calc(12px*var(--fs,1.15))}
+.ic{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:5px;color:#fff;font:700 10px/1 system-ui,sans-serif;margin-right:6px;vertical-align:-5px;flex:none}.lk{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;padding:2px 8px 2px 4px;margin:2px 6px 2px 0;text-decoration:none!important;background:var(--bg);white-space:nowrap}.lk.off{opacity:.55;border-style:dashed}
+.fin{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:12px}.fc{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;border-left:4px solid var(--unk)}.fc.s-ok{border-left-color:var(--ok)}.fc.s-warn{border-left-color:var(--warn)}.fc.s-down{border-left-color:var(--down)}.fc b{display:block;font-size:calc(12.5px*var(--fs,1.15));word-break:break-all}.fc small{color:var(--mut);display:block}
+.gt{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}.gt button{min-width:34px}#graph{max-height:75vh;overflow:auto}
+button.on{background:var(--accbg);color:var(--acc)}button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:4px 10px;cursor:pointer}
+</style></head><body>
+<div class="top"><div class="logo"><i></i>Datamesh Console</div>
+<nav class="tabs"><a href="/console">Datamesh Console</a><a class="on" href="/opsmanager">OpsManager</a></nav><span style="flex:1"></span></div>
+<div class="shell"><nav class="side"><a href="#sec-plat" class="on"><span><svg class="si" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>基盤 (OSS)</a><a href="#omsec"><span><svg class="si" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span>OpenMetadata</a><a href="#sec-fin"><span><svg class="si" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></span>最終出力トピック</a><a href="#sec-flow"><span><svg class="si" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="12" cy="18" r="2.6"/><path d="M8.3 7.4l2.6 8.2M15.7 7.4l-2.6 8.2M8.6 6h6.8"/></svg></span>データの流れ</a><hr><a href="/console"><span><svg class="si" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/></svg></span>Datamesh Console</a><a id="dhl" href="#" onclick="document.getElementById('st').click();return false" title="設定の「接続・リンク」で URL を登録"><span><svg class="si" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Developer Hub (未設定)</a></nav>
+<div style="min-width:0"><div id="mock" class="banner" hidden>モックデータを表示中です。FLINK_URL などの環境変数を渡すとライブ収集に切り替わります。</div>
+
+<main><div class="crumb"><a href="/console">Datamesh Console</a> › OpsManager</div>
+<div class="ph"><h1>OpsManager</h1><span id="sum"></span><span class="sp"></span><span class="mut" id="ts"></span><button id="vg">流れ図</button><button id="vl">一覧</button><button id="rs" title="ドラッグした位置を元に戻す">配置リセット</button><button id="rf">更新</button></div>
+<p class="sub">Flink・Kafka・Apicurio・Iceberg・Trino など、データプロダクトの基盤の稼働状況を監視します。</p>
+<h2 id="sec-plat">基盤 (OSS)</h2><div class="plat" id="plat"></div><div id="omsec" hidden></div><h2 id="sec-fin">最終出力 Kafka トピック <span class="mut" style="text-transform:none">(どのジョブにも読まれない行き着き先)</span></h2><div class="fin" id="finals"></div><h2 id="sec-flow">Dataproduct のデータの流れ</h2><div id="gt" class="gt" hidden><button id="zo" title="縮小">−</button><span id="zl" class="mut">全体</span><button id="zi" title="拡大">＋</button><button id="zf">全体表示</button><button id="z1">100%</button><span class="mut" style="font-size:calc(12px*var(--fs,1.15))">Ctrl/⌘ + ホイール or ピンチでも拡大縮小</span></div><div id="graph" hidden></div><div id="detail" hidden></div><div id="prods"></div></main></div></div>
+<script>
+const L={ok:"正常",warn:"鮮度切れ",down:"異常",unknown:"未取得"};
+const dot=s=>`<span class="dot"></span>`, tag=s=>`<span class="tag t-${s}">${L[s]}</span>`;
+const ICO={flink:["Fl","#e6526f"],kafka:["Kf","#3b3f46"],apicurio:["Ap","#2e6bd1"],lakekeeper:["Lk","#2a9d8f"],minio:["Mi","#c72c48"],trino:["Tr","#d6007f"],om:["OM","#7147e8"]};
+const ic=k=>ICO[k]?`<span class="ic" style="background:${ICO[k][1]}" aria-hidden="true">${ICO[k][0]}</span>`:"";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago=s=>s==null?"":s<90?`${Math.round(s)}秒前`:s<5400?`${Math.round(s/60)}分前`:s<172800?`${Math.round(s/3600)}時間前`:`${Math.round(s/86400)}日前`;
+const row=(s,t,sub)=>`<div class="row s-${s}">${dot()}<div>${esc(t)}${sub?`<small>${esc(sub)}</small>`:""}</div></div>`;
+const col=(h,s,body)=>`<div class="col s-${s}"><h4>${h}</h4>${body||'<span class="mut">なし</span>'}</div>`;
+function render(d){
+  document.getElementById("mock").hidden=!d.mock;
+  document.getElementById("plat").innerHTML=d.platform.map(p=>`<div class="chip s-${p.state}"><b>${dot()}${ic(p.id)}${esc(p.name)}</b><span class="mut">${esc(p.detail||L[p.state])}</span></div>`).join("");
+  const n=k=>d.products.filter(p=>p.state==k).length;
+  document.getElementById("sum").innerHTML=`${tag("ok")} ${n("ok")} ${tag("warn")} ${n("warn")} ${tag("down")} ${n("down")}`;
+  document.getElementById("ts").textContent="更新 "+new Date(d.generated).toLocaleTimeString();
+  document.getElementById("prods").innerHTML=d.products.map(p=>{
+    const outs=p.outs.map(o=>row(o.state,o.topic,o.count==null?o.detail:`${o.count}件 / 最終 ${ago(o.age)||"-"}`)).join("");
+    const sch=p.schemas.map(s=>row(s.state,s.subject)).join("");
+    const ice=p.iceberg.map(i=>row(i.state,i.name)).join(""), tri=p.trino.map(i=>row(i.state,i.name)).join("");
+    const outS=p.outs.some(o=>o.state=="down")?"down":p.outs.some(o=>o.state=="warn")?"warn":"unknown";
+    return `<div class="prod"><div class="top"><h3>${esc(p.title)}</h3>${tag(p.state)}</div><div class="flow">
+      ${col("入力 Kafka","unknown",p.ins.map(i=>row("unknown",i.topic)).join(""))}
+      ${col("Flink ジョブ",p.flink.state,row(p.flink.state,p.flink_job,p.flink.detail))}
+      ${col("出力 Kafka / Schema",outS,outs+sch)}
+      ${col("Iceberg",p.iceberg[0]?.state||"unknown",ice)}
+      ${col("Trino ビュー",p.trino[0]?.state||"unknown",tri)}</div></div>`}).join("");
+}
+
+let VIEW=localStorage.getItem("view")||"graph",LAST=null;
+const COL={ok:"var(--ok)",warn:"var(--warn)",down:"var(--down)",unknown:"var(--unk)"},BG={ok:"var(--okbg)",warn:"var(--warnbg)",down:"var(--downbg)",unknown:"var(--unkbg)"};
+
+let OMDATA=[],GN={},GE=[],SEL=null,GW=190,GH=42,DRAG=false,POS={};try{POS=JSON.parse(localStorage.getItem("pos")||"{}")}catch(e){}
+const pd=(A,B)=>{const a=POS[A.id]||[0,0],b=POS[B.id]||[0,0],x1=A.x+a[0]+GW,y1=A.y+a[1]+GH/2,x2=B.x+b[0],y2=B.y+b[1]+GH/2,m=(x1+x2)/2;return `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2-1} ${y2}`};
+
+
+function finalsOf(id,seen=new Set()){const out=[];(function go(i){if(seen.has(i))return;seen.add(i);const ds=GE.filter(e=>e[0]==i).map(e=>e[1]);if(GN[i].final)out.push(i);ds.forEach(go)})(id);return out.filter(x=>x!=id)}
+function renderFinals(d){const ins=new Set(d.products.flatMap(p=>p.ins.map(i=>i.topic))),seen=new Set(),rows=[];
+  d.products.forEach(p=>p.outs.forEach(o=>{if(!ins.has(o.topic)&&!seen.has(o.topic)){seen.add(o.topic);rows.push([p,o])}}));
+  document.getElementById("finals").innerHTML=rows.map(([p,o])=>`<div class="fc s-${o.state}" data-ft="${esc(o.topic)}" title="クリックで流れ図に表示"><b>${ic("kafka")}${esc(o.topic)}</b><small>${tag(o.state)} ${o.count==null?"未取得":o.count+"件"}${o.rate==null?"":" / "+o.rate.toFixed(1)+"件/分"}${o.age==null?"":" / 最終 "+ago(o.age)}</small><small>元: ${esc(p.title)}</small></div>`).join("")||'<span class="mut">なし</span>';
+  document.querySelectorAll("[data-ft]").forEach(x=>x.onclick=()=>{SEL="t:"+x.dataset.ft;VIEW="graph";localStorage.setItem("view",VIEW);apply();document.getElementById("graph").scrollIntoView({behavior:"smooth",block:"center"})})}
+function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
+  if(!n||VIEW!="graph"){el.hidden=true;return}
+  const kind={topic:"Kafka topic",job:"Flink ジョブ",ice:"Iceberg",trino:"Trino"}[n.kind];
+  const nl=e=>GN[e];const jump=ids=>ids.length?ids.map(i=>`<a href="#" data-jump="${esc(i)}">${esc(GN[i].label)}</a>`).join(", "):"なし";
+  const ups=GE.filter(e=>e[1]==n.id).map(e=>e[0]),downs=GE.filter(e=>e[0]==n.id).map(e=>e[1]);
+  const rows=[["種別",esc(kind)],["状態",esc(L_[n.state])],...(n.info||[]).map(r=>[r[0],esc(r[1])])];
+  if(n.cons)rows.push(["読み込み先 (Flink)",esc(n.cons.join(", "))]);
+  rows.push(["上流",jump(ups)],["下流",jump(downs)]);
+  if(n.final)rows.push(["最終到達","このトピックが行き着き先です (これより下流のジョブはありません)"]);
+  else{const f=finalsOf(n.id);rows.push(["最終到達トピック",f.length?jump(f)+" <span class='mut'>("+f.map(i=>L_[GN[i].state]).join("/")+")</span>":"なし"])}
+  const LK=LAST.links||{},a=(u,t,k)=>`<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">${ic(k)}${esc(t)} ↗</a>`,miss=(t,k)=>`<a href="#" data-set="1" class="lk off" title="クリックして設定">${ic(k)}${esc(t)} (未設定)</a>`;
+  const prod=LAST.products.find(p=>p.id==n.pid),sub=prod?.schemas||[],deep=[];
+  const kafka=t=>LK.kafka?a(LK.kafka.includes("{topic}")?LK.kafka.replace("{topic}",encodeURIComponent(t)):LK.kafka,"Kafka: "+t,"kafka"):miss("Kafka コンソール","kafka");
+  const schema=x=>LK.apicurio?a(LK.apicurio+"/apis/registry/v2/groups/default/artifacts/"+encodeURIComponent(x.subject),"スキーマ "+x.subject,"apicurio"):miss("スキーマ "+x.subject,"apicurio");
+  if(n.kind=="topic"){deep.push(kafka(n.label));sub.forEach(x=>deep.push(schema(x)))}
+  if(n.kind=="job"){deep.push(LK.flink?a(LK.flink+(n.jid?"/#/job/running/"+n.jid+"/overview":"/#/job/running"),"Flink ジョブ "+n.label,"flink"):miss("Flink Web UI","flink"));
+    prod.ins.forEach(i=>deep.push(kafka(i.topic)));prod.outs.forEach(o=>deep.push(kafka(o.topic)));sub.forEach(x=>deep.push(schema(x)))}
+  if(n.kind=="ice"){deep.push(LK.lakekeeper?a(LK.lakekeeper+"/ui/","Lakekeeper UI","lakekeeper"):miss("Lakekeeper","lakekeeper"));deep.push(LK.minio?a(LK.minio,"MinIO","minio"):miss("MinIO","minio"))}
+  if(n.kind=="trino")deep.push(LK.trino?a(LK.trino+"/ui/","Trino UI","trino"):miss("Trino","trino"));
+  if(deep.length)rows.push(["このノードの関連",deep.join("")]);
+  const infra=[["flink","Flink Web UI","/#/job/running"],["kafka","Kafka コンソール",""],["apicurio","Apicurio Registry","/ui/"],["lakekeeper","Lakekeeper (Iceberg REST)","/ui/"],["minio","MinIO",""],["trino","Trino","/ui/"]]
+    .map(([k,t,p])=>LK[k]?a(k=="kafka"&&LK[k].includes("{topic}")?LK[k].replace("{topic}",""):LK[k]+p,t,k):miss(t,k));
+  rows.push(["基盤コンソール",infra.join("")]);
+  const om=OMDATA.filter(i=>i.local==n.pid);
+  rows.push(["OpenMetadata",om.length?om.map(i=>a(i.link,i.name,"om")).join(""):(OMDATA.length||LAST.links?"<span class='mut'>対応するデータプロダクトなし</span>":miss("OpenMetadata","om"))]);
+  el.innerHTML=`<h3><span class="tag t-${n.state}">${L_[n.state]}</span>${esc(n.label)}<button class="x" id="dx">閉じる</button></h3><dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join("")}</dl>`;
+  el.querySelectorAll("[data-set]").forEach(x=>x.onclick=ev=>{ev.preventDefault();document.getElementById("st").click()});
+  el.querySelectorAll("[data-jump]").forEach(x=>x.onclick=ev=>{ev.preventDefault();SEL=x.dataset.jump;showDetail()});
+  el.hidden=false;document.getElementById("dx").onclick=()=>{SEL=null;showDetail();document.querySelectorAll(".nd.sel").forEach(g=>g.classList.remove("sel"))};
+  document.querySelectorAll(".nd").forEach(g=>g.classList.toggle("sel",g.dataset.id==SEL))}
+function bindDrag(){const svg=document.querySelector("#graph svg");if(!svg)return;
+  svg.querySelectorAll(".nd").forEach(g=>g.addEventListener("pointerdown",ev=>{
+    ev.preventDefault();const id=g.dataset.id,pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+    const st=pt(ev),o0=(POS[id]||[0,0]).slice();let moved=0;DRAG=true;g.style.cursor="grabbing";g.setPointerCapture(ev.pointerId);
+    const mv=e=>{const p=pt(e);moved=Math.max(moved,Math.hypot(p.x-st.x,p.y-st.y));POS[id]=[o0[0]+p.x-st.x,o0[1]+p.y-st.y];g.setAttribute("transform",`translate(${POS[id][0]} ${POS[id][1]})`);
+      svg.querySelectorAll("path[data-e]").forEach(pa=>{if(pa.dataset.a==id||pa.dataset.b==id)pa.setAttribute("d",pd(GN[pa.dataset.a],GN[pa.dataset.b]))})};
+    const up=()=>{DRAG=false;if(moved<4){SEL=id;showDetail()}g.style.cursor="grab";g.removeEventListener("pointermove",mv);g.removeEventListener("pointerup",up);try{localStorage.setItem("pos",JSON.stringify(POS))}catch(e){}};
+    g.addEventListener("pointermove",mv);g.addEventListener("pointerup",up)}))}
+function graph(d){
+  const N={},E=[];const node=(id,kind,label,state,sub)=>{if(!N[id])N[id]={id,kind,label,state,sub,in:[]};else{const o=N[id];if(state&&(o.state=="unknown"||o.kind!="topic"))o.state=state;if(sub)o.sub=sub}return N[id]};
+  const edge=(a,b)=>{if(!E.some(e=>e[0]==a&&e[1]==b)){E.push([a,b]);N[b].in.push(a)}};
+  d.products.forEach(p=>{
+    p.ins.forEach(i=>node("t:"+i.topic,"topic",i.topic,"unknown"));
+    p.outs.forEach(o=>node("t:"+o.topic,"topic",o.topic,o.state,o.count==null?"":`${o.count}件 / ${ago(o.age)||"-"}`));
+    const j=node("j:"+p.id,"job",p.title,p.flink.state,p.flink.detail);
+    p.ins.forEach(i=>edge("t:"+i.topic,j.id));p.outs.forEach(o=>edge(j.id,"t:"+o.topic));
+    if(p.iceberg.length){const x=node("i:"+p.id,"ice",p.title,p.iceberg[0].state,p.iceberg.length+" tables");edge(j.id,x.id);
+      if(p.trino.length){const y=node("v:"+p.id,"trino",p.title,p.trino[0].state,p.trino.length+" views");edge(x.id,y.id)}}
+  });
+  d.products.forEach(p=>{
+    p.outs.forEach(o=>{N["t:"+o.topic].pid=p.id;N["t:"+o.topic].rate=o.rate;N["t:"+o.topic].info=[["流量",o.rate==null?"計測中":o.rate>0?o.rate.toFixed(1)+" 件/分":"流れていない (0 件/分)"],["件数",o.count==null?"未取得":o.count],["最終書き込み",o.age==null?"未取得":ago(o.age)],["書き込み元",p.title+" (Flink)"]]});
+    p.ins.forEach(i=>{const n=N["t:"+i.topic];(n.cons??=[]).push(p.title)});
+    N["j:"+p.id].info=[["ジョブ名",p.flink_job],["状態",p.flink.detail],["Apicurio スキーマ",p.schemas.length?p.schemas.map(x=>x.subject+" ("+L_[x.state]+")").join(", "):"なし"]];
+    N["j:"+p.id].pid=p.id;N["j:"+p.id].jid=p.flink.jid;
+    if(N["i:"+p.id])N["i:"+p.id].pid=p.id;if(N["v:"+p.id])N["v:"+p.id].pid=p.id;
+    if(N["i:"+p.id])N["i:"+p.id].info=[["テーブル",p.iceberg.map(x=>x.name).join(", ")],["カタログ","Lakekeeper (REST) / MinIO"]];
+    if(N["v:"+p.id])N["v:"+p.id].info=[["ビュー",p.trino.map(x=>x.name).join(", ")],["カタログ","Trino"]];
+  });
+  GE=E;
+  Object.values(N).forEach(n=>{if(n.kind=="topic")n.final=!E.some(e=>e[0]==n.id)});
+  const dep={};const depth=id=>dep[id]!=null?dep[id]:(dep[id]=N[id].in.filter(x=>N[x].kind=="topic"||N[x].kind=="job").length?1+Math.max(...N[id].in.filter(x=>N[x].kind=="topic"||N[x].kind=="job").map(depth)):0);
+  Object.keys(N).filter(k=>N[k].kind=="topic"||N[k].kind=="job").forEach(depth);
+  const md=Math.max(...Object.values(dep));Object.keys(N).forEach(k=>{if(N[k].kind=="ice")dep[k]=md+1;if(N[k].kind=="trino")dep[k]=md+2});
+  const layers={};Object.values(N).forEach(n=>(layers[dep[n.id]]??=[]).push(n));
+  const W=190,H=42,GX=70,GY=14,X0=10,Y0=26,L=Object.keys(layers).map(Number).sort((a,b)=>a-b);
+  const maxr=Math.max(...L.map(l=>layers[l].length));
+  L.forEach(l=>layers[l].forEach((n,r)=>{n.x=X0+l*(W+GX);n.y=Y0+r*(H+GY)+(maxr-layers[l].length)*(H+GY)/2}));
+  const wd=X0*2+L.length*(W+GX)-GX,ht=Y0+maxr*(H+GY);
+  const heads=["Kafka (入力)","Flink","Kafka (出力)","Flink / Iceberg","Trino"];
+  let s=`<svg viewBox="0 0 ${wd} ${ht}" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--unk)"/></marker></defs>`;
+  GN=N;GW=W;GH=H;
+  E.forEach(([a,b],i)=>{const A=N[a],B=N[b];
+    const bad=A.state=="down"||A.state=="warn"&&A.kind=="topic";
+    const T=B.kind=="topic"?B:A.kind=="topic"?A:null,act=!bad&&(T&&T.rate!=null?T.rate>0:(A.state=="ok"||A.state=="unknown"&&B.state=="ok"));
+    s+=`<path class="${act?"act":""}" data-e="${i}" data-a="${a}" data-b="${b}" d="${pd(A,B)}" fill="none" stroke="${bad?COL[A.state]:act?"var(--ok)":"var(--unk)"}" stroke-width="${bad?2:1.3}" ${bad?'stroke-dasharray="5 4"':""} marker-end="url(#ar)"/>`});
+  const icon={topic:"Kafka topic",job:"Flink job",ice:"Iceberg",trino:"Trino"};
+  Object.values(N).forEach(n=>{const lab=n.label.length>26?n.label.slice(0,25)+"…":n.label,o=POS[n.id]||[0,0];
+    s+=`<g class="nd" data-id="${n.id}" transform="translate(${o[0]} ${o[1]})" style="cursor:grab"><title>${esc(n.label)} — ${L_[n.state]}${n.sub?" / "+esc(n.sub):""}</title><rect x="${n.x}" y="${n.y}" width="${W}" height="${H}" rx="8" fill="${BG[n.state]}" stroke="${COL[n.state]}" stroke-width="${n.state=="down"?2:1.2}"/>
+    ${n.kind=="job"&&n.state=="ok"?`<circle class="pl" cx="${n.x+12}" cy="${n.y+14}" r="4.5" stroke="${COL.ok}"/>`:""}<circle cx="${n.x+12}" cy="${n.y+14}" r="4.5" fill="${COL[n.state]}"/><text class="nl" x="${n.x+23}" y="${n.y+18}">${esc(lab)}</text>
+    <text class="nk" x="${n.x+23}" y="${n.y+33}">${icon[n.kind]}${n.sub?" · "+esc(n.sub.length>24?n.sub.slice(0,23)+"…":n.sub):""}</text>${n.final?`<rect x="${n.x+W-38}" y="${n.y-7}" width="38" height="14" rx="7" fill="var(--fg)"/><text x="${n.x+W-19}" y="${n.y+3.5}" text-anchor="middle" style="font-size:calc(9px*var(--fs,1.15));font-weight:700;fill:var(--bg)">最終</text>`:""}</g>`});
+  return s+"</svg><div class='legend'>"+["ok","warn","down","unknown"].map(k=>`<span style="color:${COL[k]}">●</span> ${L_[k]}`).join("　")+"　　流れる線 = データ流通中 / 赤点線 = 上流が異常 / 脈動 = Flink 稼働中　／　ノードはドラッグで移動、クリックで詳細</div>";
+}
+const L_=L;
+
+let ZOOM=null;try{const z=parseFloat(localStorage.getItem("zoom"));if(z>0)ZOOM=z}catch(e){}
+const gsvg=()=>document.querySelector("#graph svg"),vbw=s=>+s.getAttribute("viewBox").split(" ")[2];
+function applyZoom(){const s=gsvg();if(!s)return;const w=vbw(s);
+  if(ZOOM==null){s.style.width="100%";s.style.minWidth="0";document.getElementById("zl").textContent="全体"}
+  else{s.style.width=(w*ZOOM)+"px";s.style.minWidth="0";document.getElementById("zl").textContent=Math.round(ZOOM*100)+"%"}
+  try{localStorage.setItem("zoom",ZOOM==null?"":ZOOM)}catch(e){}}
+function curZoom(){const s=gsvg();return ZOOM??(s.getBoundingClientRect().width/vbw(s))}
+function zoomTo(z,cx,cy){const s=gsvg(),c=document.getElementById("graph");if(!s)return;z=Math.min(4,Math.max(.25,z));
+  const r=s.getBoundingClientRect(),fx=cx==null?.5:(cx-r.left)/r.width,fy=cy==null?.5:(cy-r.top)/r.height;
+  ZOOM=z;applyZoom();const r2=s.getBoundingClientRect(),ox=cx==null?c.getBoundingClientRect().left+c.clientWidth/2:cx,oy=cy==null?c.getBoundingClientRect().top+c.clientHeight/2:cy;
+  c.scrollLeft+=r2.left+fx*r2.width-ox;c.scrollTop+=r2.top+fy*r2.height-oy}
+document.getElementById("zi").onclick=()=>gsvg()&&zoomTo(curZoom()*1.25);
+document.getElementById("zo").onclick=()=>gsvg()&&zoomTo(curZoom()/1.25);
+document.getElementById("zf").onclick=()=>{ZOOM=null;applyZoom();const c=document.getElementById("graph");c.scrollLeft=0;c.scrollTop=0};
+document.getElementById("z1").onclick=()=>gsvg()&&zoomTo(1);
+document.getElementById("graph").addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey)||!gsvg())return;e.preventDefault();zoomTo(curZoom()*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*0.005),e.clientX,e.clientY)},{passive:false});
+function apply(){document.getElementById("graph").hidden=VIEW!="graph";document.getElementById("gt").hidden=VIEW!="graph";document.getElementById("prods").hidden=VIEW=="graph";
+  document.getElementById("vg").className=VIEW=="graph"?"on":"";document.getElementById("vl").className=VIEW=="graph"?"":"on";
+  if(LAST&&VIEW=="graph"&&!DRAG){document.getElementById("graph").innerHTML=graph(LAST);applyZoom();bindDrag();showDetail()}else if(VIEW!="graph")showDetail()}
+document.getElementById("rs").onclick=()=>{POS={};try{localStorage.removeItem("pos")}catch(e){}apply()};
+document.getElementById("vg").onclick=()=>{VIEW="graph";localStorage.setItem("view",VIEW);apply()};
+document.getElementById("vl").onclick=()=>{VIEW="list";localStorage.setItem("view",VIEW);apply()};
+const _r=render;render=function(d){LAST=d;{const l=document.getElementById("dhl"),u=(d.links||{}).developerhub;if(l&&u){l.href=u;l.target="_blank";l.rel="noopener";l.onclick=null;l.title="";l.lastChild.textContent="Developer Hub ↗"}else if(l){l.href="#";l.removeAttribute("target");l.onclick=()=>{document.getElementById("st").click();return false};l.lastChild.textContent="Developer Hub (未設定)"}}_r(d);apply();renderFinals(d);loadOM()};
+
+async function loadOM(){const el=document.getElementById("omsec");let r;try{r=await (await fetch("api/openmetadata")).json()}catch(e){return}
+  OMDATA=r.ok?r.items:[];if(!r.configured){el.hidden=true;return}el.hidden=false;
+  if(!r.ok){el.innerHTML=`<h2>OpenMetadata のデータプロダクト</h2><div class="banner" style="border-radius:8px">OpenMetadata に接続できません: ${esc(r.error)} (「設定」から URL / トークンを確認してください)</div>`;return}
+  const st=id=>LAST?.products.find(p=>p.id==id);
+  el.innerHTML=`<h2>OpenMetadata のデータプロダクト (${r.items.length}) <span class="mut" style="text-transform:none">v${esc(r.version)} · ${esc(r.url)}</span></h2><div class="omg">`+r.items.map(i=>{const p=st(i.local);
+    return `<div class="omc"><b>${esc(i.name)} ${p?tag(p.state):'<span class="tag t-unknown">基盤と未対応</span>'}</b><p>${esc(i.description||"説明なし")}</p>
+    <p>ドメイン: ${esc(i.domains.join(", ")||"-")} / オーナー: ${esc(i.owners.join(", ")||"-")} / アセット ${i.assets} 件${p?` / 対応: ${esc(p.title)}`:""}</p><a href="${esc(i.link)}" target="_blank" rel="noopener">OpenMetadata で開く ↗</a></div>`}).join("")+"</div>"}
+
+const LKN={flink:"Flink Web UI",kafka:"Kafka コンソール",apicurio:"Apicurio Registry",lakekeeper:"Lakekeeper (Iceberg REST)",minio:"MinIO",trino:"Trino"};
+async function load(){try{render(await (await fetch("api/status")).json())}catch(e){document.getElementById("ts").textContent="取得失敗: "+e}}
+window.addEventListener("settings-saved",()=>{load()});document.getElementById("rf").onclick=load;load();setInterval(load,15000);
+</script><script src="/settings.js"></script></body></html>
