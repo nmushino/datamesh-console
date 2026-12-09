@@ -280,8 +280,12 @@ def catalog_yaml():
             if p.get("usage"): ann.append("    datamesh/usage: " + q(p["usage"]))
             if p.get("contract"): ann.append("    datamesh/contract: " + q("; ".join(c["k"] + ": " + c["v"] for c in p["contract"])))
             links = "  links:\n    - url: %s\n      title: OpenMetadata データカタログ\n" % q(om + "/dataProduct") if om else ""
-            docs.append("apiVersion: backstage.io/v1alpha1\nkind: API\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n%s\n%s  tags:\n    - kafka\n    - data-product\nspec:\n  type: asyncapi\n  lifecycle: production\n  owner: group:default/admins\n  definition: %s\n"
+            docs.append("apiVersion: backstage.io/v1alpha1\nkind: API\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n%s\n%s  tags:\n    - kafka\n    - kafka-topic\nspec:\n  type: asyncapi\n  lifecycle: production\n  owner: group:default/admins\n  definition: %s\n"
                         % (key, q(key), q(p.get("description") or p["title"]), "\n".join(ann), links, q(json.dumps(asyncapi_doc(p, t, tops, key), ensure_ascii=False))))
+    # データプロダクト自体は Resource (type: data-product) として別メニュー「DataProduct」に出す
+    for p in cat["products"]:
+        docs.append("apiVersion: backstage.io/v1alpha1\nkind: Resource\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n    datamesh/product-id: %s\n  tags:\n    - data-product\nspec:\n  type: data-product\n  lifecycle: production\n  owner: group:default/admins\n"
+                    % ("dataproduct-" + p["id"] if not p["id"].startswith("dataproduct-") else p["id"], q(p["title"]), q(p.get("description") or p["title"]), q(p["id"])))
     return "\n---\n".join(docs).encode()
 
 # ---- OpenMetadata 連携 (設定は settings.json に 0600 で保存。トークンは画面に返さない) ----
