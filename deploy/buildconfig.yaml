@@ -1,0 +1,15 @@
+# バイナリビルド: script/datamesh-console.sh deploy が `oc start-build --from-dir` でソースを渡す
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: {name: datamesh-console}
+spec:
+  source: {type: Binary}
+  strategy:
+    type: Source
+    sourceStrategy:
+      from: {kind: ImageStreamTag, name: "python:3.12-ubi9", namespace: openshift}
+      env:
+        - {name: APP_FILE, value: app.py}
+        - {name: DISABLE_MIGRATE, value: "1"}
+  output:
+    to: {kind: ImageStreamTag, name: "datamesh-console:latest"}

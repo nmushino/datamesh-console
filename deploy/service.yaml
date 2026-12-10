@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: Service
+metadata: {name: datamesh-console}
+spec:
+  selector: {app: datamesh-console}
+  ports: [{name: http, port: 8080, targetPort: 8080}]

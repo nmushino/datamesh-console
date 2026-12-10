@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datamesh-console
+  namespace: openshift-gitops
+  labels: {app.kubernetes.io/part-of: datamesh-console}
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nmushino/datamesh-console
+    targetRevision: main
+    path: deploy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: datamesh-console
+  # 最初は手動同期。差分がラベルだけになったことを確認してから automated を有効にする。
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    # env は script/datamesh-console.sh が環境ごとに設定する。image は ImageStream のトリガーが更新する。
+    - group: apps
+      kind: Deployment
+      name: datamesh-console
+      jsonPointers:
+        - /spec/template/spec/containers/0/env
+        - /spec/template/spec/containers/0/image
+    - group: route.openshift.io
+      kind: Route
+      name: datamesh-console
+      jsonPointers:
+        - /spec/host
+    - kind: PersistentVolumeClaim
+      name: datamesh-console-data
+      jsonPointers:
+        - /spec/storageClassName

@@ -1,0 +1,7 @@
+# 実行時に登録したアプリ/トピック (extra-apps.json など) を Pod 再起動後も残す
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: datamesh-console-data}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 100Mi}}

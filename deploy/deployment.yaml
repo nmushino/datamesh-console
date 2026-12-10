@@ -1,0 +1,30 @@
+# 環境ごとの値 (SITE_*_BOOTSTRAP/REGISTRY、各種 URL、OIDC_*、AUTH_ENFORCE、ORCHESTRATOR_URL) は
+# script/datamesh-console.sh が検出して設定する。そのため Argo CD は env と image を比較しない
+# (argocd/datamesh-console.yaml の ignoreDifferences)。ここには環境に依存しない骨格だけを置く。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datamesh-console
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"datamesh-console:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"datamesh-console\")].image"}]'
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: datamesh-console}}
+  template:
+    metadata: {labels: {app: datamesh-console}}
+    spec:
+      containers:
+        - name: datamesh-console
+          image: image-registry.openshift-image-registry.svc:5000/datamesh-console/datamesh-console:latest
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: HOST, value: "0.0.0.0"}
+            - {name: PORT, value: "8080"}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+          readinessProbe: {httpGet: {path: /, port: 8080}, initialDelaySeconds: 3, periodSeconds: 10}
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 384Mi}}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: datamesh-console-data}
