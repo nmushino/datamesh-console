@@ -13,8 +13,10 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: datamesh-console
-  # 最初は手動同期。差分がラベルだけになったことを確認してから automated を有効にする。
   syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true   # Git と違う手作業の変更は元に戻る。変更は Git 経由で行う
     syncOptions:
       - ServerSideApply=true
       - RespectIgnoreDifferences=true
