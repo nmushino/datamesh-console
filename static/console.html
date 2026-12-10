@@ -304,7 +304,7 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
   window.PROPS=Object.fromEntries(r.proposals.map(p=>[p.id,p]));window.PLIST=r.proposals;
   let mt={};try{mt=await fetch("/api/proposals/metrics").then(r=>r.json())}catch(e){}
   const open=r.proposals.filter(p=>p.status=="open"),done=r.proposals.filter(p=>p.status!="open").slice(0,15);
-  if(window.OPENP!==open.length){window.OPENP=open.length;nav()}
+  window.OPENL=open;if(window.OPENP!==open.length){window.OPENP=open.length;nav()}drawBell();
   const topics=[...new Set(CAT.products.flatMap(p=>p.outputs).filter(t=>t.startsWith("dataproduct-")))];
   const card=p=>{const reg=p.action.type=="register_app";
     return `<div class="card" style="margin-bottom:8px" data-p="${p.id}"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tag">${esc(KIND_LBL[p.kind]||p.kind)}</span><b>${esc(p.title)}</b>
@@ -454,26 +454,59 @@ async function pageChat(){const cfg=await authCfg();
   const pend=sessionStorage.getItem("dm_pend");if(pend&&authToken()){sessionStorage.removeItem("dm_pend");document.getElementById("chatin").value=pend;chatSend()}
   fetch(cfg.apiUrl+"/api/v1/model").then(r=>r.json()).then(j=>{CHAT.model=j.chat||"";drawOpts()}).catch(()=>{})}
 // ---- 通知 (ベル) と定期チェックのリアルタイム受信 ----
-function drawBell(){const b=document.getElementById("bellc");if(!b)return;
-  if(CHAT.unread>0){b.textContent=CHAT.unread>9?"9+":CHAT.unread;b.style.cssText="position:absolute;top:-6px;right:-8px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center"}else{b.textContent="";b.style.cssText="display:none"}}
+function drawBell(){const b=document.getElementById("bellc");if(!b)return;const tot=(CHAT.unread||0)+(window.OPENP||0);
+  if(tot>0){b.textContent=tot>9?"9+":tot;b.style.cssText="position:absolute;top:-6px;right:-8px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center"}else{b.textContent="";b.style.cssText="display:none"}}
 function toggleNotes(e){e.preventDefault();let p=document.getElementById("notepanel");if(p){p.remove();return}CHAT.unread=0;drawBell();
   p=document.createElement("div");p.id="notepanel";p.style.cssText="position:fixed;top:44px;right:14px;width:380px;max-height:70vh;overflow:auto;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:10px 12px";
-  p.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>通知</b><a href="#" id="noteclose">閉じる</a></div>`+(CHAT.notes.length?CHAT.notes.map(n=>{const st=String(n.status||"info").toLowerCase(),er=st=="error"||st=="failed",okk=st=="success";return `<div style="border-top:1px solid var(--line);padding:7px 0"><div><b style="color:${er?"var(--down)":okk?"var(--ok)":"var(--mut)"}">${esc(n.status||"INFO")}</b> <span class="mut">${esc(n.pipeline||"")}</span></div><div style="${er?"color:var(--down)":""}">${esc(n.message||"")}</div>${n.timestamp?`<div class="mut" style="font-size:.8em">${esc(jst(n.timestamp))}</div>`:""}</div>`}).join(""):'<div class="mut">通知はありません</div>');
-  document.body.appendChild(p);document.getElementById("noteclose").onclick=ev=>{ev.preventDefault();p.remove()}}
+  const ap=window.OPENL||[];
+  p.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>通知</b><a href="#" id="noteclose">閉じる</a></div>`+(ap.length?`<div style="border:1px solid var(--acc);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--accbg)"><div style="display:flex;justify-content:space-between;align-items:center"><b>承認待ち ${ap.length} 件</b><a href="#/changes" id="noteappr">変更検知を開く</a></div>`+ap.slice(0,5).map(x=>`<div style="padding:4px 0;border-top:1px solid var(--line);margin-top:4px"><span class="tag">${esc(KIND_LBL[x.kind]||x.kind)}</span> ${esc(x.title)}</div>`).join("")+(ap.length>5?`<div class="mut" style="font-size:.85em">ほか ${ap.length-5} 件</div>`:"")+`</div>`:"")+(CHAT.notes.length?CHAT.notes.map(n=>{const st=String(n.status||"info").toLowerCase(),er=st=="error"||st=="failed",okk=st=="success";return `<div style="border-top:1px solid var(--line);padding:7px 0"><div><b style="color:${er?"var(--down)":okk?"var(--ok)":"var(--mut)"}">${esc(n.status||"INFO")}</b> <span class="mut">${esc(n.pipeline||"")}</span></div><div style="${er?"color:var(--down)":""}">${esc(n.message||"")}</div>${n.timestamp?`<div class="mut" style="font-size:.8em">${esc(jst(n.timestamp))}</div>`:""}</div>`}).join(""):'<div class="mut">通知はありません</div>');
+  document.body.appendChild(p);document.getElementById("noteclose").onclick=ev=>{ev.preventDefault();p.remove()};const na=document.getElementById("noteappr");if(na)na.onclick=()=>p.remove()}
 function chatSse(path,cb){let stop=false;(async()=>{const c=await authCfg();while(!stop){try{const tk=await ensureToken();if(!tk){await new Promise(r=>setTimeout(r,15000));continue}
     const res=await fetch(c.apiUrl+path,{headers:{Accept:"text/event-stream",Authorization:"Bearer "+tk}});if(res.status==401||res.status==403)sessionStorage.removeItem(AUTHK);if(!res.ok||!res.body)throw new Error(res.status);
     const rd=res.body.getReader(),dec=new TextDecoder();let buf="";for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
       while((i=buf.indexOf("\n\n"))!==-1){const raw=buf.slice(0,i);buf=buf.slice(i+2);const line=raw.split("\n").find(l=>l.startsWith("data:"));if(!line)continue;try{cb(JSON.parse(line.slice(5).trim()))}catch(e){}}}
   }catch(e){}await new Promise(r=>setTimeout(r,5000))}})();return()=>{stop=true}}
+async function pollApprovals(){try{const r=await fetch("/api/proposals").then(r=>r.json());const open=(r.proposals||[]).filter(p=>p.status=="open");window.OPENL=open;if(window.OPENP!==open.length){window.OPENP=open.length;nav()}drawBell()}catch(e){}}
 async function chatLive(){if(CHAT.live)return;CHAT.live=true;const c=await authCfg();if(!c.apiUrl)return;
   const top=document.querySelector(".top");if(top&&!document.getElementById("bell")){const gear=document.getElementById("st");
     top.insertAdjacentHTML("beforeend",'<button type="button" class="gear" id="bell" title="通知" aria-label="通知" style="position:relative;margin-left:auto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3a5 5 0 0 0-5 5v3.2c0 .5-.2 1-.5 1.4L5 14.5c-.7.9-.1 2.5 1 2.5h12c1.1 0 1.7-1.6 1-2.5l-1.5-2c-.3-.4-.5-.9-.5-1.4V8a5 5 0 0 0-5-5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="bellc" style="display:none"></span></button>');
     const bl=document.getElementById("bell");if(gear){gear.style.marginLeft="0";top.insertBefore(bl,gear)}bl.onclick=toggleNotes}
+  pollApprovals();if(!window.APPRT)window.APPRT=setInterval(pollApprovals,30000);
   const tk=await ensureToken();if(!tk)return;       // ログインしていなければ通知は購読しない (ログイン後に画面が読み込まれたとき開始)
   const H={Authorization:"Bearer "+tk},get=u=>fetch(c.apiUrl+u,{headers:H}).then(r=>r.ok?r.json():{}).catch(()=>({}));
   CHAT.notes=(await get("/api/v1/notifications/recent")).notifications||[];taskMerge((await get("/api/v1/scheduled-tasks/recent")).tasks||[]);drawTasks();
   chatSse("/api/v1/notifications/stream",n=>{CHAT.notes=[n,...CHAT.notes].slice(0,50);CHAT.unread++;drawBell()});
   chatSse("/api/v1/scheduled-tasks/stream",t=>{taskMerge([t]);drawTasks()})}
+// ---- 管理者向けの設定 (ヘッダーの設定の「ツール権限」「利用制限」タブに表示。admin のログインが必要) ----
+const POLR=[["all","全員"],["admin","admin のみ"],["roles","ロール指定"],["deny","禁止"]],POLM=[["enforce","拒否する"],["monitor","記録だけ (拒否しない)"],["off","無効"]];
+async function adminPanel(kind,host){const c=await authCfg(),api=c.apiUrl;if(!api){host.innerHTML='<p style="color:var(--down)">AI エージェントの接続先が未設定です。</p>';return}
+  const sel='padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)',url="/api/v1/settings/"+(kind=="policy"?"policy":"limits");
+  const field=(id,label,v)=>`<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><span style="flex:1">${label}</span><input id="${id}" type="number" min="0" value="${v}" style="width:130px;${sel}"></label>`;
+  const get=async()=>{const ah=await authHeaders();if(!ah)return null;try{const r=await fetch(api+url,{headers:ah});return r.ok?await r.json():null}catch(e){return null}};
+  const put=async body=>{const ah=await authHeaders();if(!ah)return{ok:false,msg:"ログインが必要です"};const r=await fetch(api+url,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify(body)});
+    if(r.ok)return{ok:true,j:await r.json()};let d="";try{d=(await r.json()).detail||""}catch(e){}return{ok:false,msg:r.status==401||r.status==403?"権限がありません (admin が必要です)":"保存に失敗しました ("+r.status+") "+d}};
+  if(!authToken()){host.innerHTML='<p class="mut" style="margin:6px 0 10px">この設定の表示と変更には、管理者 (admin) のログインが必要です。</p><button type="button" class="bt pr" id="px_login">ログイン</button>';host.querySelector("#px_login").onclick=()=>loginRedirect();return}
+  host.innerHTML='<p class="mut">読み込み中…</p>';let d=await get();
+  const foot=saved=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="mut" style="font-size:.85em">${saved?"設定画面で保存した値を使用中":"既定の値を使用中"}</span><span><span id="px_msg" class="mut" style="margin-right:10px"></span><button type="button" class="bt" id="px_reset">既定に戻す</button> <button type="button" class="bt pr" id="px_save">保存</button></span></div>`;
+  const msg=t=>{const m=host.querySelector("#px_msg");if(m)m.textContent=t};
+  const draw=()=>{if(!d){host.innerHTML='<p style="color:var(--down)">設定の取得に失敗しました。admin でログインしているか、バックエンドの接続を確認してください。</p>';return}
+    const modeSel=id=>`<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><span style="flex:1">動作</span><select id="${id}" style="${sel}">${POLM.map(([k,l])=>`<option value="${k}" ${d.mode==k?"selected":""}>${l}</option>`).join("")}</select></label>`;
+    if(kind=="policy"){host.innerHTML=`<h4 style="margin:6px 0">ツール実行の認可</h4><p class="mut" style="margin:0 0 8px">AI がツールを実行する直前に、本人のロールで許されるかを判定します。拒否は監査ログ (tool_authz) に残ります。admin は「禁止」以外のすべてを実行できます。</p>${modeSel("px_mode")}
+      <div style="border-top:1px solid var(--line)">${d.tools.map(t=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)"><code style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</code><input data-pr="${esc(t.name)}" value="${esc((t.roles||[]).join(","))}" placeholder="ロール (, 区切り)" style="width:130px;${sel};${t.rule=="roles"?"":"display:none"}"><select data-pn="${esc(t.name)}" style="${sel}">${POLR.map(([k,l])=>`<option value="${k}" ${t.rule==k?"selected":""}>${l}</option>`).join("")}</select></div>`).join("")}</div>`+foot(d.saved);
+      host.querySelectorAll("[data-pn]").forEach(x=>x.onchange=()=>{const i=host.querySelector('[data-pr="'+CSS.escape(x.dataset.pn)+'"]');if(i)i.style.display=x.value=="roles"?"":"none"})}
+    else{host.innerHTML=`<h4 style="margin:6px 0">AI チャットの利用制限</h4><p class="mut" style="margin:0 0 8px">1 ユーザーあたりの上限です。超えると、チャットに理由が表示されます (監査ログ rate_limited に記録)。0 は無制限です。</p>${modeSel("px_mode")}
+      ${field("px_rpm","1 分あたりの回数",d.req_per_min)}${field("px_con","同時に実行できる件数",d.concurrent)}${field("px_tok","1 日あたりのトークン量 (UTC)",d.tokens_per_day)}
+      <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><span style="flex:1">admin を制限の対象外にする</span><button type="button" class="bt" id="px_ex"></button></label>`+foot(d.saved);
+      const ex=host.querySelector("#px_ex"),sx=()=>{ex.textContent=d.admin_exempt?"対象外 (ON)":"対象 (OFF)";ex.classList.toggle("pr",!!d.admin_exempt)};sx();ex.onclick=()=>{d.admin_exempt=!d.admin_exempt;sx()}}
+    host.querySelector("#px_reset").onclick=async()=>{if(!confirm("既定に戻します。よろしいですか?"))return;const r=await put({reset:true});if(r.ok){d=r.j;draw();msg("既定に戻しました")}else msg(r.msg)};
+    host.querySelector("#px_save").onclick=async()=>{const mode=host.querySelector("#px_mode").value;let body;
+      if(kind=="policy"){const tools={};let bad="";host.querySelectorAll("[data-pn]").forEach(x=>{const n=x.dataset.pn,rule=x.value,roles=(host.querySelector('[data-pr="'+CSS.escape(n)+'"]').value||"").split(",").map(v=>v.trim()).filter(Boolean);if(rule=="roles"&&!roles.length)bad=n;tools[n]={rule,roles:rule=="roles"?roles:[]}});
+        if(bad){msg(bad+": ロールを 1 つ以上入力してください");return}body={mode,tools}}
+      else{const n=id=>Number(host.querySelector("#"+id).value);body={mode,req_per_min:n("px_rpm"),concurrent:n("px_con"),tokens_per_day:n("px_tok"),admin_exempt:!!d.admin_exempt}}
+      if(mode=="off"&&d.mode!="off"&&!confirm(kind=="policy"?"ツール権限の判定を無効にします (すべてのツールが、ロールに関係なく実行できます)。よろしいですか?":"利用制限を無効にします (回数・トークンの上限がなくなります)。よろしいですか?"))return;
+      const r=await put(body);if(r.ok){d=r.j;msg("保存済み (すぐに反映されます)")}else msg(r.msg)}};
+  draw()}
+window.adminPanel=adminPanel;
 // ---- 設定 (定期チェック頻度・トークン上限・表示) ----
 async function openSettings(){const c=await authCfg(),api=c.apiUrl;document.getElementById("setmodal")?.remove();
   const get=u=>fetch(api+u).then(r=>r.ok?r.json():null).catch(()=>null);
