@@ -420,13 +420,13 @@ def ingest_api_change(ev):
         p = _add(st, "api_change", "-", "%s@%s" % (app, rev), "API の%s: %s" % (label, app), detail,
                  targets=("openmetadata", "developerhub"), prompt=prompt, needs_llm=(ctype != "detect-failed"))
         if p["status"] == "open" and "event" not in p:   # 処理済み (承認/却下) や再送 (同じコミット) は上書きしない
-            p["event"] = dict(app=app, changeType=ctype, specPath=_s(ev.get("specPath"), 200), baseRevision=_s(ev.get("baseRevision"), 64),
+            p["event"] = dict(app=app, changeType=ctype, specPath=_s(ev.get("specPath"), 200), graphqlPath=_s(ev.get("graphqlPath"), 200), baseRevision=_s(ev.get("baseRevision"), 64),
                               headRevision=head, repoUrl=_s(ev.get("repoUrl"), 300), prUrl=_s(ev.get("prUrl"), 300),
                               breaking=breaking, breakingCount=bcount, changelog=_items(ev.get("changelog"), 50), watchedFiles=watched,
                               pipelineRun=_s(ev.get("pipelineRun"), 63), pipelineStatus=pstatus, detectedAt=_s(ev.get("detectedAt"), 40))
             # 承認者 (データプラットフォームエンジニア) が最初に見る、機械で判定済みの項目
             p["review"] = dict(risk="high" if (ctype in ("breaking", "detect-failed") or bcount) else ("medium" if watched else "low"),
-                               auto_checks=dict(spec_found=bool(ev.get("specPath")), breaking_count=bcount, pipeline_ok=(pstatus in ("Succeeded", "Completed", ""))),
+                               auto_checks=dict(spec_found=bool(ev.get("specPath") or ev.get("graphqlPath")), breaking_count=bcount, pipeline_ok=(pstatus in ("Succeeded", "Completed", ""))),
                                checklist_version="v0")
         st["updated"] = _now()
         _save(st)
