@@ -5,7 +5,7 @@
 :root{--bg:#f5f6f8;--card:#fff;--fg:#1d2433;--mut:#6b7686;--line:#e2e6ec;--acc:#4f2fe0;--accbg:#efecff;--ok:#1a7f4b;--warn:#b7791f;--down:#c0392b;--unk:#8a94a3;--okbg:#e6f4ec;--warnbg:#fbf1dc;--downbg:#fbe7e4;--unkbg:#eceff3;--grid:#d9dde5}
 @media(prefers-color-scheme:dark){:root{--bg:#10141b;--card:#1a202a;--fg:#e6eaf0;--mut:#93a0b2;--line:#2b3442;--acc:#9d8cff;--accbg:#2a2650;--ok:#4cc38a;--warn:#e0a94a;--down:#ef7b6e;--okbg:#17332a;--warnbg:#3a2f16;--downbg:#3b1f1c;--unkbg:#262d39;--grid:#2b3442}}
 *{box-sizing:border-box}body{margin:0;font:calc(14px*var(--fs,1.15))/1.5 system-ui,-apple-system,"Hiragino Sans",sans-serif;background:var(--bg);color:var(--fg)}
-a{color:inherit}.mut{color:var(--mut)}.md h2,.md h3,.md h4{margin:14px 0 6px;font-size:1.05em}.md p{margin:4px 0 10px}.md ul{margin:4px 0 10px;padding-left:22px}.md code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:4px}
+a{color:inherit}.mut{color:var(--mut)}.md h2,.md h3,.md h4{margin:14px 0 6px;font-size:1.05em}.chi{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;margin-right:9px;vertical-align:-6px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.25)}.chi svg{width:15px;height:15px;stroke-width:2}.md p{margin:4px 0 10px}.md ul{margin:4px 0 10px;padding-left:22px}.md code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:4px}
 .top{display:flex;align-items:center;gap:20px;height:56px;padding:0 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .logo{display:flex;align-items:center;gap:8px;font-weight:700}.logo img{width:28px;height:28px;display:block}
 .tabs a{padding:17px 4px;margin-right:16px;text-decoration:none;font-weight:600;color:var(--mut)}.tabs a.on{color:var(--fg);border-bottom:2px solid var(--acc)}
@@ -59,6 +59,31 @@ const md=t=>{const inl=x=>esc(x).replace(/`([^`]+)`/g,"<code>$1</code>").replace
   else{close();o+=`<p>${inl(l)}</p>`}});close();return`<div class="md">${o}</div>`};
 const SV={"box": "<path d=\"M21 8l-9-5-9 5v8l9 5 9-5z\"/><path d=\"M3 8l9 5 9-5M12 13v8\"/>", "network": "<circle cx=\"6\" cy=\"6\" r=\"2.6\"/><circle cx=\"18\" cy=\"6\" r=\"2.6\"/><circle cx=\"12\" cy=\"18\" r=\"2.6\"/><path d=\"M8.3 7.4l2.6 8.2M15.7 7.4l-2.6 8.2M8.6 6h6.8\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18\"/>", "pulse": "<path d=\"M3 12h4l3-8 4 16 3-8h4\"/>", "users": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6\"/><circle cx=\"17\" cy=\"9\" r=\"2.4\"/><path d=\"M17.5 14.2c2.4.4 4 2.3 4 4.8\"/>", "layers": "<path d=\"M12 3l9 5-9 5-9-5z\"/><path d=\"M3 13l9 5 9-5\"/>", "flag": "<path d=\"M5 21V4\"/><path d=\"M5 4h11l-2 4 2 4H5\"/>", "trophy": "<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3\"/><path d=\"M12 13v4M8.5 20h7M10 17h4\"/>", "list": "<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>", "grid": "<rect x=\"3.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13.5\" y=\"3.5\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13.5\" y=\"13.5\" width=\"7\" height=\"7\" rx=\"1.5\"/>", "check": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 12.5l2.7 2.7L16 9.5\"/>", "circle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/>", "app": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2.5\"/><path d=\"M3 9h18M7 6.5h.01M10 6.5h.01\"/>", "plug": "<path d=\"M9 3v5M15 3v5\"/><path d=\"M6 8h12v3a6 6 0 0 1-12 0z\"/><path d=\"M12 17v4\"/>"};
 const I=(n,s=18)=>`<svg class="si" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SV[n]}</svg>`;
+Object.assign(SV,{
+  chart:'<rect x="4" y="11" width="4" height="9" rx="1.2"/><rect x="10" y="4" width="4" height="16" rx="1.2"/><rect x="16" y="8" width="4" height="12" rx="1.2"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+  alert:'<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.6h.01"/>',
+  x:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  bulb:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+  tool:'<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+  pin:'<path d="M12 21s6-5.6 6-11a6 6 0 0 0-12 0c0 5.4 6 11 6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+  bolt:'<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/>',
+  tag:'<path d="M3.5 12.2V4.5h7.7l9 9-7.7 7.7z"/><circle cx="8" cy="9" r="1.2"/>',
+  db:'<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/>'
+});
+/* AI の返事の先頭の絵文字 → デザインしたアイコンバッジ (名前, グラデーションの 2 色) */
+const CHE={"📊":["chart","#6366f1","#8b5cf6"],"📋":["list","#0ea5e9","#2563eb"],"📁":["layers","#f59e0b","#f97316"],"🗂":["layers","#f59e0b","#f97316"],
+ "🔍":["search","#14b8a6","#0ea5e9"],"🔎":["search","#14b8a6","#0ea5e9"],"✅":["check","#10b981","#059669"],"⚠":["alert","#f59e0b","#ef4444"],
+ "❌":["x","#ef4444","#dc2626"],"💡":["bulb","#eab308","#f59e0b"],"📝":["doc","#64748b","#475569"],"🔧":["tool","#64748b","#334155"],"🛠":["tool","#64748b","#334155"],
+ "📌":["pin","#ef4444","#f43f5e"],"🚀":["bolt","#8b5cf6","#ec4899"],"⚡":["bolt","#f59e0b","#ef4444"],"🔒":["lock","#334155","#0f172a"],"👤":["user","#0ea5e9","#6366f1"],
+ "🏷":["tag","#a855f7","#6366f1"],"📦":["box","#f59e0b","#d97706"],"🗄":["db","#06b6d4","#0891b2"],"🌐":["globe","#0ea5e9","#14b8a6"]};
+const CHE_RE=new RegExp("^\\s*("+Object.keys(CHE).join("|")+")\\uFE0F?\\s*");
+const chBadge=e=>{const c=CHE[e];return c?`<span class="chi" style="background:linear-gradient(135deg,${c[1]},${c[2]})">${I(c[0],15)}</span>`:""};
+/* 先頭の絵文字を切り出す: [バッジ HTML, 残りのテキスト] */
+const chLead=t=>{const m=String(t).match(CHE_RE);return m?[chBadge(m[1]),String(t).slice(m[0].length)]:["",t]};
 const L={ok:"正常",warn:"鮮度切れ",down:"異常",unknown:"未取得"},TYPE={"source-aligned":"ソースアライン型","consumer-aligned":"コンシューマーアライン型","aggregate":"集約型"};
 const TCOL={"source-aligned":"#bcd0f7","consumer-aligned":"#b5eaf2","aggregate":"#d8d2f7",application:"#dfe3ea",consumer:"#f6cdd0"};
 const TLAB={"source-aligned":"データプロダクト (ソースアライン型)","consumer-aligned":"データプロダクト (コンシューマーアライン型)",aggregate:"データプロダクト (集約型)",application:"アプリケーション",consumer:"データ利用者"};
@@ -281,9 +306,9 @@ function chatMd(src){
         if(i+1<L.length&&L[i].includes("|")&&isSep(L[i+1])&&same(cells(L[i]))){i+=2;continue}   // 同じ見出しの表が続く場合は 1 つにまとめる (見出しは先頭だけ)
         break}
       out.push('<div class="cmdt"><table><thead><tr>'+h.map(c=>"<th>"+inl(c)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+h.map((_,k)=>"<td>"+inl(r[k]||"")+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>");continue}
-    let m;if(m=l.match(/^(#{1,6})\s+(.*)$/)){const n=Math.min(m[1].length+1,5);out.push(`<h${n}>${inl(m[2])}</h${n}>`);i++;continue}
+    let m;if(m=l.match(/^(#{1,6})\s+(.*)$/)){const n=Math.min(m[1].length+1,5),[bd,rest]=chLead(m[2]);out.push(`<h${n}>${bd}${inl(rest)}</h${n}>`);i++;continue}
     if(/^\s*([-*_])\s*(\1\s*){2,}$/.test(l)){out.push("<hr>");i++;continue}
-    if(/^\s*[-*+]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*[-*+]\s+/.test(L[i]))it.push("<li>"+inl(L[i++].replace(/^\s*[-*+]\s+/,""))+"</li>");out.push("<ul>"+it.join("")+"</ul>");continue}
+    if(/^\s*[-*+]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*[-*+]\s+/.test(L[i])){const [bd,rest]=chLead(L[i++].replace(/^\s*[-*+]\s+/,""));it.push("<li>"+bd+inl(rest)+"</li>")}out.push("<ul>"+it.join("")+"</ul>");continue}
     if(/^\s*\d+[.)]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*\d+[.)]\s+/.test(L[i]))it.push("<li>"+inl(L[i++].replace(/^\s*\d+[.)]\s+/,""))+"</li>");out.push("<ol>"+it.join("")+"</ol>");continue}
     if(/^>\s?/.test(l)){const b=[];while(i<L.length&&/^>\s?/.test(L[i]))b.push(L[i++].replace(/^>\s?/,""));out.push("<blockquote>"+inl(b.join("\n")).replace(/\n/g,"<br>")+"</blockquote>");continue}
     if(!l.trim()){i++;continue}
