@@ -536,12 +536,28 @@ def om_fetch():
     return dict(configured=True, ok=True, version=ver, url=st["om_url"], items=out)
 
 _cache = (0, None)
-def snapshot():
-    global _cache
-    if time.time() - _cache[0] < 5 and _cache[1]: return _cache[1]
+_snap_lock = threading.Lock()      # 問い合わせ (Kafka / レジストリ等) は同時に 1 つだけ実行する
+_SNAP_TTL, _SNAP_MAX_STALE = 5, 60  # 5 秒を過ぎたら裏で更新し、60 秒を超えた古い値は返さず待たせる
+
+def _snap_compute():
     live = any(ENV(k) for k in ("FLINK_URL", "APICURIO_URL", "LAKEKEEPER_URL", "TRINO_URL")) or os.environ.get("KAFKA_BOOTSTRAP") or any(os.environ.get("SITE_%s_BOOTSTRAP" % x) for x in "ABC")
-    data = evaluate(collect_live() if live and os.environ.get("MOCK") != "1" else collect_mock())
-    _cache = (time.time(), data); return data
+    return evaluate(collect_live() if live and os.environ.get("MOCK") != "1" else collect_mock())
+
+def _snap_refresh():
+    """問い合わせて、キャッシュを更新する。すでに実行中なら、その完了を待つだけ (重複して実行しない)。"""
+    global _cache
+    with _snap_lock:
+        if time.time() - _cache[0] < _SNAP_TTL and _cache[1]: return _cache[1]    # 待っている間に、他が更新した
+        data = _snap_compute()
+        _cache = (time.time(), data); return data
+
+def snapshot():
+    age = time.time() - _cache[0]
+    if _cache[1] is not None and age < _SNAP_TTL: return _cache[1]
+    if _cache[1] is not None and age < _SNAP_MAX_STALE:         # 古い値をすぐ返し、裏で更新する (待たせない)
+        if not _snap_lock.locked(): threading.Thread(target=_snap_refresh, daemon=True).start()
+        return _cache[1]
+    return _snap_refresh()                                      # 初回と、長く使われなかったあとだけ待たせる
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -818,4 +834,5 @@ if __name__ == "__main__":
             except Exception as e: print("watch error:", e)
             time.sleep(int(os.environ.get("WATCH_INTERVAL", "300")))
     threading.Thread(target=_watch_loop, daemon=True).start()
+    threading.Thread(target=_snap_refresh, daemon=True).start()     # 起動時に状態を取っておき、最初の画面を待たせない
     ThreadingHTTPServer((os.environ.get("HOST", "127.0.0.1"), port), H).serve_forever()

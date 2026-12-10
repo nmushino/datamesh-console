@@ -196,6 +196,53 @@ function pageAlerts(){const l=issues().filter(i=>i.lv=="warn"||i.lv=="unknown").
 
 function pageChanges(){
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › 変更検知</div><h1>変更検知</h1><div id="proposals"></div>`;loadProposals()}
+/* ---- 監査ログ (admin のみ。orchestrator の /api/v1/audit を、ログイン済みのトークンで読む) ---- */
+const AUD_EV={auth_denied:["認証拒否","sec"],guardrail_input:["入力ガードレール","grd"],guardrail_output:["出力ガードレール","grd"],chat_request:["チャット送信","chat"],chat_response:["チャット応答","chat"],
+  approval:["承認","apr"],proposal_decision:["提案の判断","apr"],tool_call:["ツール実行","tool"],topic_register:["トピック登録","cfg"],topic_unregister:["トピック登録解除","cfg"],
+  settings_update:["設定変更","cfg"],scheduled_task_report:["定期チェック報告","cfg"],audit_read:["監査ログ参照","cfg"],websocket_connect:["WebSocket 接続","chat"]};
+const AUD_CAT={sec:["認証拒否","#ec4647"],grd:["ガードレール","#f2a600"],chat:["チャット","#257de0"],apr:["承認","#00b894"],tool:["ツール","#6a4ce2"],cfg:["設定・その他","#888780"]};
+const AUD_OUT={ok:["正常","var(--ok)"],error:["エラー","var(--down)"],denied:["拒否","var(--down)"],blocked:["ブロック","var(--down)"],flagged:["検知","var(--warn)"],redacted:["伏せ字","var(--warn)"]};
+const audCat=e=>(AUD_EV[e]||["","cfg"])[1];
+function audSum(r){const a=[];if(r.findings)a.push("検知: "+Object.entries(r.findings).map(([k,v])=>k+"×"+v).join(", "));if(r.reason)a.push(r.reason);if(r.tool)a.push(r.tool);
+  if(r.method||r.path)a.push((r.method||"")+" "+(r.path||""));if(r.intent)a.push("意図: "+r.intent);if(r.error)a.push("エラー: "+r.error);if(r.message&&r.message.preview)a.push("「"+r.message.preview+"」");
+  if(r.ms!=null)a.push(r.ms+" ms");if(r.ip)a.push(r.ip);return a.join(" · ")}
+async function pageAudit(){
+  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 監査ログ</div><h1>監査ログ</h1><p class="sub">AI エージェントの操作と、ガードレールの検知の記録 (管理者のみ)</p><div id="audbox"><div class="mut">読み込み中…</div></div>`;
+  const box=document.getElementById("audbox"),c=await authCfg();
+  if(!c.apiUrl){box.innerHTML='<div class="card mut">orchestrator の URL が設定されていません。</div>';return}
+  const tk=authToken();if(!tk){box.innerHTML='<div class="card">監査ログは、管理者 (admin ロール) のログインが必要です。<div style="margin-top:8px"><button onclick="loginRedirect()" style="'+BTNON+'">ログイン</button></div></div>';return}
+  let r;try{r=await fetch(c.apiUrl+"/api/v1/audit?limit=1000",{headers:{Authorization:"Bearer "+tk}})}catch(e){box.innerHTML='<div class="card" style="color:var(--down)">orchestrator に接続できません。</div>';return}
+  if(r.status==401){sessionStorage.removeItem(AUTHK);box.innerHTML='<div class="card">ログインの有効期限が切れました。<div style="margin-top:8px"><button onclick="loginRedirect()" style="'+BTNON+'">もう一度ログイン</button></div></div>';return}
+  if(r.status==403){box.innerHTML='<div class="card">監査ログを見るには、admin ロールが必要です。</div>';return}
+  if(!r.ok){box.innerHTML='<div class="card" style="color:var(--down)">取得に失敗しました (HTTP '+r.status+')。</div>';return}
+  window.AUD=(await r.json()).items||[];window.AUDF=window.AUDF||{ev:"",out:"",actor:"",n:100};audDraw()}
+function audDraw(){const box=document.getElementById("audbox");if(!box)return;const A=window.AUD,F=window.AUDF,J=9*36e5,H=36e5;
+  const evs=[...new Set(A.map(x=>x.event))].sort(),outs=[...new Set(A.map(x=>x.outcome))].sort(),acts=[...new Set(A.map(x=>x.actor).filter(Boolean))].sort();
+  const L=A.filter(x=>(!F.ev||x.event==F.ev)&&(!F.out||x.outcome==F.out)&&(!F.actor||x.actor==F.actor));
+  const bad=A.filter(x=>["denied","blocked","error"].includes(x.outcome)).length,grd=A.filter(x=>/^guardrail_/.test(x.event)).length;
+  const tile=(a,b,col)=>`<div style="flex:1;min-width:0;background:var(--bg);border-radius:8px;padding:8px 12px"><div class="mut" style="font-size:.8em">${a}</div><div style="font-size:1.35em;font-weight:600;${col?"color:"+col:""}">${b}</div></div>`;
+  const sel=(k,items,lab,fmt)=>`<select data-af="${k}"><option value="">${lab}: すべて</option>${items.map(v=>`<option value="${esc(v)}" ${F[k]==v?"selected":""}>${esc(fmt?fmt(v):v)}</option>`).join("")}</select>`;
+  const row=x=>{const ev=AUD_EV[x.event]||[x.event,"cfg"],o=AUD_OUT[x.outcome]||[x.outcome,"var(--mut)"],t=new Date(x.ts);
+    return `<tr><td style="white-space:nowrap">${t.toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td>
+      <td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${AUD_CAT[ev[1]][1]};margin-right:6px"></span>${esc(ev[0])}</td><td>${esc(x.actor||"-")}</td>
+      <td><b style="color:${o[1]}">${esc(o[0])}</b></td><td style="max-width:420px"><details><summary style="cursor:pointer;overflow-wrap:anywhere">${esc(audSum(x))||"(詳細)"}</summary><pre style="white-space:pre-wrap;font-size:12px;margin:6px 0">${esc(JSON.stringify(x,null,1))}</pre></details></td></tr>`};
+  box.innerHTML=`<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:10px;margin-bottom:8px">${tile("取得した件数",A.length+" 件")}${tile("拒否・ブロック・エラー",bad+" 件",bad?"var(--down)":"")}${tile("ガードレールの検知",grd+" 件",grd?"var(--warn)":"")}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:.8em;margin-bottom:6px" class="mut">${Object.values(AUD_CAT).map(c=>`<span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:${c[1]}"></span>${c[0]}</span>`).join("")}<span style="margin-left:auto">直近 24 時間 (日本時間)</span></div>
+    <div style="position:relative;height:160px"><canvas id="audcv" role="img" aria-label="監査ログの件数の推移 (分類別の積み上げ棒)"></canvas></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">${sel("ev",evs,"種類",e=>(AUD_EV[e]||[e])[0])}${sel("out",outs,"結果",o=>(AUD_OUT[o]||[o])[0])}${sel("actor",acts,"実行者")}
+      <button onclick="pageAudit()" style="${BTN}">更新</button><span class="mut" style="margin-left:auto;font-size:.85em">${L.length} 件中 ${Math.min(F.n,L.length)} 件を表示 · 再起動後も、ファイルから復元されます</span></div>
+    <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>時刻</th><th>種類</th><th>実行者</th><th>結果</th><th>概要 (クリックで全項目)</th></tr></thead><tbody>${L.slice(0,F.n).map(row).join("")||'<tr><td colspan="5" class="mut">該当する記録はありません。</td></tr>'}</tbody></table></div>
+    ${L.length>F.n?`<div style="margin-top:8px"><button onclick="window.AUDF.n+=100;audDraw()" style="${BTN}">さらに 100 件を表示</button></div>`:""}`;
+  box.querySelectorAll("[data-af]").forEach(e=>e.onchange=()=>{F[e.dataset.af]=e.value;F.n=100;audDraw()});
+  // 推移: 直近 24 時間、1 時間ごと、分類別
+  const end=Math.floor((Date.now()+J)/H)*H,st=Array.from({length:24},(_,i)=>end-(23-i)*H),cats=Object.keys(AUD_CAT),cnt=cats.map(()=>st.map(()=>0));
+  A.forEach(x=>{const k=st.indexOf(Math.floor((new Date(x.ts).getTime()+J)/H)*H);if(k>=0)cnt[cats.indexOf(audCat(x.event))][k]++});
+  window.AUDC&&window.AUDC.destroy();const cv=document.getElementById("audcv");
+  if(typeof Chart=="undefined"){cv.parentNode.innerHTML='<div class="mut">グラフ用ライブラリを読み込めませんでした</div>';return}
+  const cs=getComputedStyle(document.documentElement),mut=cs.getPropertyValue("--mut").trim()||"#888",line=cs.getPropertyValue("--line").trim()||"#ddd";
+  window.AUDC=new Chart(cv,{type:"bar",data:{labels:st.map(t=>String(new Date(t).getUTCHours()).padStart(2,"0")+":00"),datasets:cats.map((k,i)=>({label:AUD_CAT[k][0],data:cnt[i],backgroundColor:AUD_CAT[k][1],borderRadius:3,borderSkipped:false,maxBarThickness:24,stack:"s"}))},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{filter:i=>i.parsed.y>0,callbacks:{footer:it=>"合計 "+it.reduce((a,b)=>a+b.parsed.y,0)+" 件"}}},
+      scales:{x:{stacked:true,grid:{display:false},ticks:{color:mut,autoSkip:true,maxRotation:0,font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,color:mut,font:{size:11}},grid:{color:line}}}}})}
 /* ---- 変更検知のグラフ (日本時間。種類ごとの色は固定。外部ライブラリなし) ---- */
 const CHK_ORD=["app_candidate","app_analysis","app_gone","topic_added","topic_removed","schema_added","schema_changed","deployment_unhealthy","api_change"];
 const CHK_COL=["#6a4ce2","#257de0","#888780","#00b894","#f47230","#f2a600","#ee7fac","#ec4647","#008a17"];
@@ -507,7 +554,7 @@ function pageInsights(){const E=entities(),R=edges(E),P=CAT.products,sc=P.map(p=
   insBar("ins3",doms.map(d=>d.name),[{label:"公開数",data:doms.map(d=>P.filter(p=>p.domain==d.id).length),backgroundColor:doms.map(d=>d.color||"var(--acc)")}],doms.map(d=>"products?domain="+encodeURIComponent(d.id)),{max:Math.max(n,1)});
   insBar("ins4",["正常","鮮度切れ","異常","未取得"],[{label:"件数",data:[stat.ok,stat.warn,stat.down,stat.unknown],backgroundColor:["var(--ok)","var(--warn)","var(--down)","var(--unk)"]}],["ok","warn","down","unknown"].map(h=>"products?health="+h),{max:Math.max(n,1)});
   insBar("ins5",teams.map(t=>team(t)),[{label:"平均スコア",data:teams.map(t=>avg(sc.filter(x=>x.p.team==t).map(x=>x.sc.v))),backgroundColor:"var(--acc)"}],teams.map(t=>"products?team="+encodeURIComponent(t)),{max:100})}
-function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["changes","diff","変更検知"],["incidents","alert","インシデント"],["chat","bell","AI チャット"]]
+function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["changes","diff","変更検知"],["incidents","alert","インシデント"],["audit","lock","監査ログ"],["chat","bell","AI チャット"]]
   .map(([k,i,t])=>`<a href="#/${k}" class="${r==k||(r=="apps"&&k=="map")?"on":""}">${I(i,20)}${t}${k=="changes"&&window.OPENP>0?`<span class="nbadge" title="承認待ち">${window.OPENP>9?"9+":window.OPENP}</span>`:""}</a>`).join("")+`<hr><a href="/opsmanager">${I("pulse",20)}OpsManager</a>${(ST&&ST.links&&ST.links.developerhub)?`<a href="${esc(ST.links.developerhub)}" target="_blank" rel="noopener">${I("app",20)}Developer Hub ↗</a>`:`<a href="#" onclick="document.getElementById('st').click();return false" title="設定の「接続・リンク」で URL を登録">${I("app",20)}Developer Hub (未設定)</a>`}`}
 function filters(f,all){const opt=(k,items,lab)=>`<select data-f="${k}"><option value="">${lab}: すべて</option>${items.map(([v,t])=>`<option value="${esc(v)}" ${f[k]==v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
   return opt("domain",CAT.domains.filter(d=>all||CAT.products.some(p=>p.domain==d.id)).map(d=>[d.id,d.name]),"ドメイン")+opt("team",[...new Set(CAT.products.map(p=>p.team))].map(t=>[t,team(t)]),"オーナー")+
@@ -651,7 +698,7 @@ function pageDomains0(){const E=entities();$("#main").innerHTML=`<div class="cru
 
 function parse(){const h=location.hash.replace(/^#\/?/,""),[path,qs]=h.split("?"),seg=path.split("/");const q={domain:"",team:"",type:"",health:""};
   new URLSearchParams(qs||"").forEach((v,k)=>q[k]=v);route={p:seg[0]||"products",id:seg[1],q:route.p==(seg[0]||"products")&&!qs?route.q||q:q}}
-function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,incidents:pageIncidents,chat:pageChat}[route.p]||pageProducts)()}
+function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,incidents:pageIncidents,audit:pageAudit,chat:pageChat}[route.p]||pageProducts)()}
 $("#q").oninput=()=>{if(route.p=="map")pageMap();else{if(route.p!="products"||route.id)location.hash="#/products";else pageProducts()}};
 window.onhashchange=render;
 async function load(){try{[CAT,ST]=await Promise.all([fetch("/api/catalog").then(r=>r.json()),fetch("/api/status").then(r=>r.json())]);
