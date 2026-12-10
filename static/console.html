@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Datamesh Console</title>
+<title>Datamesh Console</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOSIgZmlsbD0iIzFiMWIxZiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUgNSkgc2NhbGUoLjc1KSI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTIwIDYgNyAxNHYxNGwxMyA4IDEzLThWMTR6Ii8+PHBhdGggZD0iTTIwIDZ2MzBNNyAxNGwyNiAxNE0zMyAxNCA3IDI4Ii8+PC9nPjxnIGZpbGw9IiNlZTAwMDAiPjxjaXJjbGUgY3g9IjIwIiBjeT0iNiIgcj0iMyIvPjxjaXJjbGUgY3g9IjciIGN5PSIxNCIgcj0iMyIvPjxjaXJjbGUgY3g9IjMzIiBjeT0iMTQiIHI9IjMiLz48Y2lyY2xlIGN4PSI3IiBjeT0iMjgiIHI9IjMiLz48Y2lyY2xlIGN4PSIzMyIgY3k9IjI4IiByPSIzIi8+PGNpcmNsZSBjeD0iMjAiIGN5PSIzNiIgcj0iMyIvPjwvZz48L2c+PC9zdmc+">
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--fg:#1d2433;--mut:#6b7686;--line:#e2e6ec;--acc:#4f2fe0;--accbg:#efecff;--ok:#1a7f4b;--warn:#b7791f;--down:#c0392b;--unk:#8a94a3;--okbg:#e6f4ec;--warnbg:#fbf1dc;--downbg:#fbe7e4;--unkbg:#eceff3;--grid:#d9dde5}
 @media(prefers-color-scheme:dark){:root{--bg:#10141b;--card:#1a202a;--fg:#e6eaf0;--mut:#93a0b2;--line:#2b3442;--acc:#9d8cff;--accbg:#2a2650;--ok:#4cc38a;--warn:#e0a94a;--down:#ef7b6e;--okbg:#17332a;--warnbg:#3a2f16;--downbg:#3b1f1c;--unkbg:#262d39;--grid:#2b3442}}
 *{box-sizing:border-box}body{margin:0;font:calc(14px*var(--fs,1.15))/1.5 system-ui,-apple-system,"Hiragino Sans",sans-serif;background:var(--bg);color:var(--fg)}
 a{color:inherit}.mut{color:var(--mut)}.md h2,.md h3,.md h4{margin:14px 0 6px;font-size:1.05em}.md p{margin:4px 0 10px}.md ul{margin:4px 0 10px;padding-left:22px}.md code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:4px}
 .top{display:flex;align-items:center;gap:20px;height:56px;padding:0 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.logo{display:flex;align-items:center;gap:8px;font-weight:700}.logo i{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#7b5cff,#d946ef);display:inline-block}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700}.logo img{width:28px;height:28px;display:block}
 .tabs a{padding:17px 4px;margin-right:16px;text-decoration:none;font-weight:600;color:var(--mut)}.tabs a.on{color:var(--fg);border-bottom:2px solid var(--acc)}
 .search{flex:1;max-width:520px;margin:0 auto}.search input{width:100%}
 input,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:calc(var(--r,10px) - 2px);background:var(--card);color:var(--fg)}
@@ -42,8 +42,9 @@ dl.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:0;font-si
 @keyframes fl{to{stroke-dashoffset:-24}}path.act{stroke-dasharray:7 5;animation:fl .9s linear infinite}@media(prefers-reduced-motion:reduce){path.act{animation:none}}
 @media(prefers-color-scheme:dark){.kpi .ic.k1{background:#2d2750;color:#b4a3ff}.kpi .ic.k2{background:#263056;color:#93a4ff}}
 
+.desc>.mut{font-size:calc(18px*var(--fs,1.15));font-weight:700;margin-top:8px}
 </style><script>(function(){var d=document.documentElement,g=k=>localStorage.getItem(k);d.dataset.theme=g('th')||'auto';d.dataset.round=g('rd')||'soft';d.dataset.dens=g('dn')||'normal';d.style.setProperty('--fs',g('fs')||'1.15')})()</script></head><body>
-<div class="top"><div class="logo"><i></i>Datamesh Console</div>
+<div class="top"><div class="logo"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOSIgZmlsbD0iIzFiMWIxZiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUgNSkgc2NhbGUoLjc1KSI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTIwIDYgNyAxNHYxNGwxMyA4IDEzLThWMTR6Ii8+PHBhdGggZD0iTTIwIDZ2MzBNNyAxNGwyNiAxNE0zMyAxNCA3IDI4Ii8+PC9nPjxnIGZpbGw9IiNlZTAwMDAiPjxjaXJjbGUgY3g9IjIwIiBjeT0iNiIgcj0iMyIvPjxjaXJjbGUgY3g9IjciIGN5PSIxNCIgcj0iMyIvPjxjaXJjbGUgY3g9IjMzIiBjeT0iMTQiIHI9IjMiLz48Y2lyY2xlIGN4PSI3IiBjeT0iMjgiIHI9IjMiLz48Y2lyY2xlIGN4PSIzMyIgY3k9IjI4IiByPSIzIi8+PGNpcmNsZSBjeD0iMjAiIGN5PSIzNiIgcj0iMyIvPjwvZz48L2c+PC9zdmc+" alt="">Datamesh Console</div>
 <nav class="tabs"><a class="on" href="/console">Datamesh Console</a><a href="/opsmanager">OpsManager</a></nav>
 <div class="search"><input id="q" placeholder="データプロダクトを検索 (名前・タグ・チーム)" autocomplete="off"></div><span class="mut" id="mode"></span></div>
 <div class="shell"><nav class="side" id="side"></nav><main id="main">読み込み中…</main></div>
@@ -108,14 +109,14 @@ function layout(nodes,es,band){const dep={},inE={};nodes.forEach(n=>inE[n.id]=[]
     ns.forEach(n=>{const c=cols[dep[n.id]],i=c.indexOf(n);n.x=40+dep[n.id]*(NW+GX);n.y=y+34+i*(NH+GY)});
     bands.push({dm,y,h});y+=h+26});
   return{w:80+(maxd+1)*(NW+GX)-GX,h:y,bands}}
-const PH=10,PG=4,portY=(n,k)=>n.y+NH/2-(n.ifs*PH+(n.ifs-1)*PG)/2+k*(PH+PG)+PH/2;
+const pGeo=c=>c>4?[5,3]:c>3?[7,3]:[10,4],pY=(n,c,k)=>{const[ph,g]=pGeo(c);return n.y+NH/2-(c*ph+(c-1)*g)/2+k*(ph+g)+ph/2},oCnt=n=>Math.max(1,(n.produces||[]).length),iCnt=n=>Math.max(1,(n.consumes||[]).length);
 function drawGraph(nodes,es,{band=false,hi=null,nav=true}={}){
   const lay=layout(nodes,es,band),N=Object.fromEntries(nodes.map(n=>[n.id,n]));
   const render=()=>{let s="";
   lay.bands.forEach(b=>{const c=domOf(b.dm).color;const bx=b.x??12,bw=b.w??lay.w-24;s+=`<rect x="${bx}" y="${b.y}" width="${bw}" height="${b.h}" rx="10" fill="${c}" fill-opacity=".07" stroke="${c}" stroke-dasharray="6 5"/><text x="${bx+14}" y="${b.y+20}" style="font:700 calc(12px*var(--fs,1.15)) system-ui;fill:${c};letter-spacing:.06em">${esc(domOf(b.dm).name.toUpperCase())}</text>`});
-  es.forEach(e=>{const A=N[e.a],B=N[e.b];if(!A||!B)return;const pi=A.kind=="product"&&A.ifs?Math.max(0,A.produces.indexOf(e.topic)):-1,x1=A.x+NW+(pi>=0?9:0),y1=pi>=0?portY(A,pi):A.y+NH/2,x2=B.x,y2=B.y+NH/2,m=(x1+x2)/2,on=hi&&(e.a==hi||e.b==hi||(hi.on&&hi.on.has(e.a)&&hi.on.has(e.b)));
+  es.forEach(e=>{const A=N[e.a],B=N[e.b];if(!A||!B)return;const po=Math.max(0,(A.produces||[]).indexOf(e.topic)),pc=Math.max(0,(B.consumes||[]).indexOf(e.topic)),x1=A.x+NW+9,y1=pY(A,oCnt(A),po),x2=B.x-7,y2=pY(B,iCnt(B),pc),m=(x1+x2)/2,on=hi&&(e.a==hi||e.b==hi||(hi.on&&hi.on.has(e.a)&&hi.on.has(e.b)));
     const act=A.state!="down"&&B.state!="down"&&A.state!="warn"&&A.kind=="product"?"act":"";
-    s+=`<path class="${on||pi>=0?"act":""}" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" fill="none" stroke="${on?"var(--acc)":pi>=0?"#a99bf0":"var(--unk)"}" stroke-width="${on?1.8:1.2}" opacity="${hi&&!on?.35:1}"/>`});
+    s+=`<path class="act" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" fill="none" stroke="${on?"var(--acc)":"#a99bf0"}" stroke-width="${on?1.8:1.2}" opacity="${hi&&!on?.35:1}"/>`});
   nodes.forEach(n=>{const sel=hi&&(n.id==hi),dim=hi&&!sel&&!(hi.on&&hi.on.has(n.id))&&typeof hi!="string"?0:0,col=TCOL[n.type]||"#ddd",sc={ok:"var(--ok)",warn:"var(--warn)",down:"var(--down)",unknown:"var(--unk)"}[n.state];
     const nm=n.name.length>20?n.name.slice(0,19)+"…":n.name;
     s+=`<g class="nd" style="cursor:grab" data-id="${esc(n.id)}" data-key="${esc(n.key)}" data-kind="${n.kind}" ><title>${esc(n.name)} — ${esc(team(n.team))}</title>
@@ -125,7 +126,7 @@ function drawGraph(nodes,es,{band=false,hi=null,nav=true}={}){
     <circle cx="${n.x+NW-10}" cy="${n.y+24}" r="4" fill="${sc}"/>
     <text x="${n.x+10}" y="${n.y+32}" style="font:700 calc(13px*var(--fs,1.15)) system-ui;fill:var(--fg)">${esc(nm)}</text>
     <text x="${n.x+10}" y="${n.y+46}" style="font:11px system-ui;fill:var(--mut)">${esc(team(n.team))}</text>
-    ${n.kind=="product"&&n.ifs!=null?`<g><title>出力ポート (IF) ${n.ifs} 個</title><rect x="${n.x-7}" y="${n.y+NH/2-5}" width="9" height="10" rx="2" fill="var(--line)" stroke="var(--card)"/>${Array.from({length:n.ifs},(_,k)=>`<rect x="${n.x+NW-2}" y="${portY(n,k)-PH/2}" width="11" height="${PH}" rx="2" fill="${n.ifs>=2?"#b9aef5":"#b8c0cf"}" stroke="var(--card)"/>`).join("")}</g>`:""}</g>`});
+    ${(()=>{const oc=oCnt(n),ic2=iCnt(n),mk=(c,x,w,col,title)=>Array.from({length:c},(_,k)=>{const ph=pGeo(c)[0];return `<rect x="${x}" y="${pY(n,c,k)-ph/2}" width="${w}" height="${ph}" rx="2" fill="${col}" stroke="var(--card)"/>`}).join("");return `<g><title>入力 ${(n.consumes||[]).length} / 出力 (IF) ${(n.produces||[]).length}</title>${mk(ic2,n.x-7,9,"#c9d2e0")}${mk(oc,n.x+NW-2,11,oc>=2?"#b9aef5":"#b8c0cf")}</g>`})()}</g>`});
   return s};
   return{svg:`<svg viewBox="0 0 ${lay.w} ${lay.h}" width="${lay.w}" height="${lay.h}" xmlns="http://www.w3.org/2000/svg">${render()}</svg>`,w:lay.w,h:lay.h,render,nodes:N}}
 function mountGraph(el,g,fit=true){el.innerHTML=`<div style="position:relative"><div class="gwrap" id="gw" style="max-height:70vh;min-height:150px">${g.svg}</div><div class="zb"><button data-z="in" title="拡大">＋</button><button data-z="out" title="縮小">−</button><button data-z="fit" title="全体表示">⤢</button></div></div>`;
@@ -164,7 +165,242 @@ const sev=x=>x=="down"?0:x=="warn"?1:2;
 function issueTable(list,empty){return list.length?`<table><thead><tr><th>データプロダクト</th><th>対象</th><th>種別</th><th>状態</th><th>最終更新</th></tr></thead><tbody>${list.map(i=>`<tr class="row" data-go="${i.p.id}"><td><b>${esc(i.p.title)}</b><br><span class="mut">${esc(i.p.id)}</span></td><td>${esc(i.what)}</td><td>${i.kind}</td><td>${tag(i.lv)}</td><td>${ago(i.age)}</td></tr>`).join("")}</tbody></table>`:`<div class="card">${empty}</div>`}
 function bindGo(){document.querySelectorAll("[data-go]").forEach(r=>r.onclick=()=>location.hash="#/products/"+r.dataset.go)}
 function pageAlerts(){const l=issues().filter(i=>i.lv=="warn"||i.lv=="unknown").sort((a,b)=>sev(a.lv)-sev(b.lv));
-  $("#main").innerHTML=`<div class="crumb">Datamesh Console › アラート</div><h1>アラート</h1><p class="sub">注意が必要な状態 (鮮度切れ・未取得) ${l.length} 件</p>${issueTable(l,"現在アラートはありません。")}`;bindGo()}
+  $("#main").innerHTML=`<div class="crumb">Datamesh Console › アラート</div><h1>アラート</h1><p class="sub">注意が必要な状態 (鮮度切れ・未取得) ${l.length} 件</p>${issueTable(l,"現在アラートはありません。")}<div id="proposals"></div>`;bindGo();loadProposals()}
+
+const KIND_LBL={app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)"};
+const RISK_LBL={high:["高","#c0392b"],medium:["中","#d68910"],low:["低","#1e8449"]};
+const REVIEW_ITEMS=["技術: スキーマ・型・認証・契約の互換性を確認した","意味: 既存の用語と重複・矛盾せず、項目の定義が根拠と一致する","安全: 個人情報・権限・公開範囲に問題がない","影響: 下流の連携 (リネージ) への影響を確認した","根拠: 判断した仕様・差分の該当箇所を確認した"];
+const REVIEW_IDS=["technical","semantic","safety","impact","evidence"];   // サーバー (watch.CHECKLIST_IDS) と同じ順序
+const safeUrl=u=>/^https?:\/\//.test(u||"")?u:"";
+const fmtSec=n=>n==null?"-":n<90?n+" 秒":n<5400?Math.round(n/60)+" 分":n<172800?Math.round(n/3600)+" 時間":Math.round(n/86400)+" 日";
+const AUTO_MIN=20,AUTO_RATE=0.9;   // 自動承認を検討する目安: 処理済み 20 件以上かつ承認率 90% 以上
+const metricsView=mt=>{const ks=Object.keys(mt||{});if(!ks.length)return"";
+  const row=k=>{const m=mt[k],dec=m.approved+m.rejected,rate=m.approve_rate==null?"-":Math.round(m.approve_rate*100)+"%";
+    const hint=dec<AUTO_MIN?`データ不足 (${dec}/${AUTO_MIN})`:m.approve_rate>=AUTO_RATE?"自動承認を検討できる":"まだ手動で確認";
+    return `<tr><td>${esc(KIND_LBL[k]||k)}</td><td>${m.total}</td><td>${m.open}</td><td>${m.approved}</td><td>${m.rejected}</td><td>${rate}</td><td>${m.llm_decided?`${m.llm_unchanged}/${m.llm_decided} (${Math.round(m.match_rate*100)}%)`:"-"}</td><td>${fmtSec(m.median_decision_seconds)}</td><td class="mut">${esc(hint)}</td></tr>`};
+  return `<div style="margin:0 0 10px"><b>承認の状況</b><div class="mut" style="margin:2px 0 6px">自動承認の目安: 処理済み ${AUTO_MIN} 件以上で承認率 ${AUTO_RATE*100}% 以上。承認率は「承認 ÷ (承認 + 却下)」です。</div>
+    <table><thead><tr><th>種類</th><th>件数</th><th>承認待ち</th><th>承認</th><th>却下</th><th>承認率</th><th title="AI の提案が修正なしで承認された割合">AI 一致率</th><th>承認までの中央値</th><th>自動承認の目安</th></tr></thead><tbody>${ks.map(row).join("")}</tbody></table></div>`};
+const CHG_LBL={added:"追加",removed:"削除","type-changed":"型変更",renamed:"名称変更",other:"その他"};
+const llmView=p=>{const l=p.llm;if(!l)return p.needs_llm?`<div class="mut" style="margin:6px 0">AI の再解析待ちです (定期実行で反映されます)。</div>`:"";
+  return `<div style="margin:8px 0" data-llm="1"><div class="mut">AI の再解析 — 内容を直してから承認できます。直した箇所は記録され、AI の改善に使います</div>
+    <div style="margin:4px 0">要約: <input class="llm-sum" style="width:100%" value="${esc(l.summary)}"></div>
+    ${l.semantic_changes.length?`<table style="margin:4px 0"><thead><tr><th>項目</th><th>変更</th><th>定義 (提案)</th><th>対応する用語</th><th>採用</th></tr></thead><tbody>${l.semantic_changes.map(i=>`<tr class="llm-row" data-field="${esc(i.field)}" data-change="${esc(i.change)}"><td><code>${esc(i.field)}</code></td><td>${esc(CHG_LBL[i.change]||i.change)}</td><td><input class="llm-def" style="width:100%" value="${esc(i.definition)}"></td><td><input class="llm-term" style="width:100%" value="${esc(i.term)}"></td><td><input type="checkbox" class="llm-use" checked></td></tr>`).join("")}</tbody></table>`:`<div class="mut">意味の変更候補はありません。</div>`}
+    ${l.note?`<div class="mut">根拠: ${esc(l.note)}</div>`:""}${l.risk_notes?`<div class="mut">注意: ${esc(l.risk_notes)}</div>`:""}</div>`};
+const collectLlm=card=>{const w=card&&card.querySelector("[data-llm]");if(!w)return undefined;
+  return {summary:w.querySelector(".llm-sum").value,semantic_changes:[...w.querySelectorAll(".llm-row")].filter(r=>r.querySelector(".llm-use").checked).map(r=>({field:r.dataset.field,change:r.dataset.change,definition:r.querySelector(".llm-def").value,term:r.querySelector(".llm-term").value}))}};
+const apiChangeView=p=>{const e=p.event;if(!e)return"";const rv=p.review||{},rk=RISK_LBL[rv.risk]||["-","#777"],ac=rv.auto_checks||{},pu=safeUrl(e.prUrl),ru=safeUrl(e.repoUrl);
+  return `<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="pill" style="border-color:${rk[1]};color:${rk[1]};font-weight:700">リスク ${rk[0]}</span>
+    <span class="pill">仕様 ${ac.spec_found?"あり":"なし"}</span><span class="pill">非互換 ${ac.breaking_count??0} 件</span><span class="pill">CI ${ac.pipeline_ok?"正常":"要確認"}</span>
+    <span class="pill">コミット ${esc((e.headRevision||"").slice(0,12)||"-")}</span>${pu?`<a class="pill" href="${esc(pu)}" target="_blank" rel="noopener noreferrer">差分を開く</a>`:""}${ru?`<a class="pill" href="${esc(ru)}" target="_blank" rel="noopener noreferrer">リポジトリ</a>`:""}</div>
+    ${e.breaking&&e.breaking.length?`<div style="margin:6px 0"><div class="mut">非互換の変更 (oasdiff)</div><ul style="margin:2px 0 2px 18px">${e.breaking.map(b=>`<li>${b.id?`<code>${esc(b.id)}</code> `:""}${esc(b.text)}${b.operation||b.path?` <span class="mut">(${esc(b.operation)} ${esc(b.path)})</span>`:""}</li>`).join("")}</ul></div>`:""}
+    ${e.watchedFiles&&e.watchedFiles.length?`<div style="margin:6px 0"><div class="mut">監視対象のファイルの変更</div><ul style="margin:2px 0 2px 18px">${e.watchedFiles.map(f=>`<li><code>${esc(f)}</code></li>`).join("")}</ul></div>`:""}
+    ${e.changelog&&e.changelog.length?`<details style="margin:6px 0"><summary class="mut">変更一覧 ${e.changelog.length} 件</summary><ul style="margin:2px 0 2px 18px">${e.changelog.map(c=>`<li>${esc(c.text||c.id)}</li>`).join("")}</ul></details>`:""}
+    ${llmView(p)}
+    ${e.changeType=="detect-failed"?"":`<div style="margin:8px 0"><div class="mut">承認チェックリスト (${esc(rv.checklist_version||"v0")}) — すべて確認すると承認できます</div>${REVIEW_ITEMS.map((t,i)=>`<label style="display:block;margin:2px 0"><input type="checkbox" class="rv" data-k="${REVIEW_IDS[i]}" onchange="rvToggle('${p.id}')"> ${esc(t)}</label>`).join("")}</div>`}`};
+function rvToggle(id){const c=document.querySelector('[data-p="'+id+'"]');if(!c)return;const all=[...c.querySelectorAll(".rv")];c.querySelector(".appr").disabled=!all.every(x=>x.checked)}
+const TGT_LBL={"datamesh-console":"Datamesh Console","openmetadata":"OpenMetadata","developerhub":"Developer Hub"};
+async function loadProposals(){const el=document.getElementById("proposals");if(!el)return;
+  let r;try{r=await fetch("/api/proposals").then(r=>r.json())}catch(e){el.innerHTML="";return}
+  window.PROPS=Object.fromEntries(r.proposals.map(p=>[p.id,p]));
+  let mt={};try{mt=await fetch("/api/proposals/metrics").then(r=>r.json())}catch(e){}
+  const open=r.proposals.filter(p=>p.status=="open"),done=r.proposals.filter(p=>p.status!="open").slice(0,15);
+  const topics=[...new Set(CAT.products.flatMap(p=>p.outputs).filter(t=>t.startsWith("dataproduct-")))];
+  const card=p=>{const reg=p.action.type=="register_app";
+    return `<div class="card" style="margin-bottom:8px" data-p="${p.id}"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tag">${esc(KIND_LBL[p.kind]||p.kind)}</span><b>${esc(p.title)}</b>
+      <span class="mut" style="margin-left:auto">${new Date(p.created).toLocaleString("ja-JP")}</span></div>
+      <p style="margin:6px 0">${esc(p.detail)}</p>
+      <div class="mut">反映先: ${p.targets.map(t=>esc(TGT_LBL[t]||t)).join(" / ")}${p.targets.some(t=>t!="datamesh-console")?" (OpenMetadata / Developer Hub への反映は、下のチャット用の依頼文をチャットボットに送ります)":""}</div>
+      ${reg?`<div style="margin:8px 0"><div class="mut">このアプリが使うデータプロダクト (consumes)${p.llm_note?` · AI の提案: ${esc(p.llm_note)}`:""}</div>
+        ${topics.map(t=>`<label style="display:inline-block;margin:2px 10px 2px 0"><input type="checkbox" class="cons" value="${esc(t)}" ${(p.action.app.consumes||[]).includes(t)?"checked":""}> ${esc(t)}</label>`).join("")}</div>`:""}
+      ${p.lineage&&p.lineage.length?`<div style="margin:6px 0"><div class="mut">データ系統の候補 (AI の推定。根拠はソース中の記述のみ)</div><ul style="margin:2px 0 2px 18px">${p.lineage.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+      ${p.action.app&&p.action.app.description?`<div style="margin:6px 0">説明 (AI): ${esc(p.action.app.description)}</div>`:""}
+      ${p.kind=="api_change"?apiChangeView(p):""}
+      ${p.facts?`<details style="margin:6px 0"><summary class="mut">解析結果 (事実)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(JSON.stringify(p.facts,null,1))}</pre></details><details style="margin:6px 0"><summary class="mut">Developer Hub 用 catalog-info.yaml (下書き)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.catalog_info||"")}</pre></details>`:""}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <button class="appr" onclick="decide('${p.id}','approve')" style="font-weight:700" ${p.kind=="api_change"&&p.event&&p.event.changeType!="detect-failed"?"disabled":""}>${reg?"承認してマップに追加":p.action.type=="remove_app"?"承認してマップから外す":"確認済みにする"}</button>
+        <button onclick="decide('${p.id}','reject')">却下</button>
+        ${p.suggest_prompt?`<button data-prompt="${esc(p.suggest_prompt)}" onclick="navigator.clipboard.writeText(this.dataset.prompt);this.textContent='コピーしました'">チャット用の依頼文をコピー</button>`:""}</div></div>`};
+  el.innerHTML=`<h2 style="margin-top:24px">クラスタの変更検知 (承認待ち ${open.length} 件)</h2><p class="sub">A/B/C サイトを定期的に調べ、前回との差分を提案にしています。承認したものだけを反映します。</p>${metricsView(mt)}<div class="card" style="margin-bottom:10px"><b>Quarkus アプリを解析</b><div class="mut">GitHub の URL (https://github.com/&lt;owner&gt;/&lt;repo&gt;) から、依存・設定・Kafka・REST・DB を読み取って提案にします。</div>
+    <div style="display:flex;gap:8px;margin-top:6px"><input id="gurl" style="flex:1" placeholder="https://github.com/owner/repo"><button onclick="analyze()">解析</button></div><div id="gmsg" class="mut"></div></div>
+    ${open.map(card).join("")||'<div class="card mut">承認待ちの変更はありません。</div>'}
+    ${done.length?`<details style="margin-top:10px"><summary class="mut">処理済み (${done.length})</summary>${done.map(p=>`<div class="mut" style="padding:3px 0">${esc({approved:"承認",rejected:"却下",resolved:"解消"}[p.status]||p.status)} · ${esc(p.title)}</div>`).join("")}</details>`:""}`}
+async function analyze(){const u=document.getElementById("gurl").value.trim(),m=document.getElementById("gmsg");m.textContent="解析中…";
+  const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
+  m.textContent=r.ok?"提案を作成しました":"失敗: "+(r.error||"");if(r.ok)loadProposals()}
+// ---- Keycloak ログイン (承認・却下のときだけ要る。見るだけならログイン不要) ----
+const AUTHK="dm_tok";
+async function authCfg(){return window._ac||(window._ac=await fetch("/api/auth-config").then(r=>r.json()))}
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function loginRedirect(){const c=await authCfg();if(!c.issuer){alert("認証の設定(OIDC_ISSUER)がありません");return false}
+  const ver=b64u(crypto.getRandomValues(new Uint8Array(32))),ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver))),st=b64u(crypto.getRandomValues(new Uint8Array(12)));
+  sessionStorage.setItem("dm_ver",ver);sessionStorage.setItem("dm_st",st);sessionStorage.setItem("dm_ret",location.hash||"#/alerts");
+  location.href=c.issuer+"/protocol/openid-connect/auth?"+new URLSearchParams({client_id:c.clientId,redirect_uri:location.origin+"/console",response_type:"code",scope:"openid",state:st,code_challenge:ch,code_challenge_method:"S256"});return true}
+async function handleAuthCallback(){const q=new URLSearchParams(location.search);if(!q.get("code"))return;
+  const c=await authCfg();if(q.get("state")!==sessionStorage.getItem("dm_st"))return;
+  const r=await fetch(c.issuer+"/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",client_id:c.clientId,code:q.get("code"),redirect_uri:location.origin+"/console",code_verifier:sessionStorage.getItem("dm_ver")||""})}).then(r=>r.json());
+  if(r.access_token)sessionStorage.setItem(AUTHK,JSON.stringify({t:r.access_token,exp:Date.now()+((r.expires_in||300)-20)*1000}));
+  history.replaceState(null,"",location.pathname+(sessionStorage.getItem("dm_ret")||"#/alerts"))}
+function authToken(){try{const o=JSON.parse(sessionStorage.getItem(AUTHK)||"null");return o&&o.exp>Date.now()?o.t:null}catch(e){return null}}
+let _ens=null;   // 期限切れのトークンを、非表示フレームで静かに更新する (Keycloak のセッションが生きていれば画面遷移なし)
+function ensureToken(){const t=authToken();if(t)return Promise.resolve(t);if(_ens)return _ens;
+  return _ens=(async()=>{try{const c=await authCfg();if(!c.issuer)return null;
+    const ver=b64u(crypto.getRandomValues(new Uint8Array(32))),ch=b64u(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver))),st=b64u(crypto.getRandomValues(new Uint8Array(12)));
+    sessionStorage.setItem("dm_ver",ver);sessionStorage.setItem("dm_st",st);
+    const f=document.createElement("iframe");f.style.display="none";f.src=c.issuer+"/protocol/openid-connect/auth?"+new URLSearchParams({client_id:c.clientId,redirect_uri:location.origin+"/console",response_type:"code",scope:"openid",state:st,code_challenge:ch,code_challenge_method:"S256",prompt:"none"});
+    document.body.appendChild(f);for(let i=0;i<40&&!authToken();i++)await new Promise(r=>setTimeout(r,200));f.remove();return authToken()}finally{_ens=null}})()}
+async function authHeaders(){const t=authToken();if(!t){await loginRedirect();return null}return{Authorization:"Bearer "+t}}
+async function decide(id,act){const card=document.querySelector('[data-p="'+id+'"]');
+  const consumes=card?[...card.querySelectorAll(".cons:checked")].map(x=>x.value):undefined;
+  const body=consumes?{consumes}:{};const PROPS=window.PROPS||{};
+  const rv=card?[...card.querySelectorAll(".rv")]:[];
+  if(rv.length)body.checks=Object.fromEntries(rv.map(x=>[x.dataset.k,x.checked]));          // 承認記録 (サーバー側でも全項目を検証する)
+  const fin=collectLlm(card);if(fin&&act=="approve"){const l=(PROPS[id]||{}).llm||{};body.final=Object.assign({risk_notes:l.risk_notes||"",note:l.note||""},fin)}
+  if(act=="reject"&&rv.length){const why=prompt("却下の理由 (任意。判断基準の改善に使います)","");if(why===null)return;body.reason=why}
+  const ah=await authHeaders();if(!ah)return;                 // 未ログインなら Keycloak へ(戻ったらもう一度押す)
+  const r=await fetch("/api/proposals/"+id+"/"+act,{method:"POST",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify(body)}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
+  if(r.login){sessionStorage.removeItem(AUTHK);await loginRedirect();return}
+  if(!r.ok){alert("失敗: "+(r.error||""));return}
+  if(act=="approve"){try{CAT=await fetch("/api/catalog").then(r=>r.json())}catch(e){}}
+  loadProposals()}
+// ---- AI チャット (Console に組み込み。orchestrator の API を直接使う) ----
+const LSG=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},LSS=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const LVL=[["low","低"],["medium","中"],["high","高"],["max","最高"]];
+const CHAT={busy:false,pending:"",threads:LSG("dm.threads",[]),set:Object.assign({ucl:15,acl:30,lvl:"low",think:false},LSG("dm.chatset",{})),tasks:[],hidden:LSG("dm.hiddenTasks",[]),notes:[],unread:0,open:{}};
+CHAT.active=(CHAT.threads[0]||{}).id||null;CHAT.cur={think:CHAT.set.think,lvl:CHAT.set.lvl};
+const curThread=()=>CHAT.threads.find(t=>t.id==CHAT.active)||null,saveThreads=()=>LSS("dm.threads",CHAT.threads.slice(0,100).map(t=>Object.assign({},t,{messages:t.messages.map(m=>m.typing?Object.assign({},m,{typing:false,shown:undefined}):m)})));
+function newThread(title){const n=Date.now(),t={id:crypto.randomUUID(),title:title||"新しい会話",messages:[],createdAt:n,updatedAt:n};CHAT.threads.unshift(t);CHAT.active=t.id;saveThreads();return t}
+function chatMd(src){
+  const inl=x=>esc(x).replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,"$1<i>$2</i>").replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noreferrer">$1</a>').replace(/\\n/g,"<br>");
+  const cells=l=>{l=l.trim();if(l[0]=="|")l=l.slice(1);if(l.endsWith("|")&&!l.endsWith("\\|"))l=l.slice(0,-1);return l.split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,"|").replace(/(\\n)+/g," ").replace(/\s#{1,6}\s*/g," ").replace(/^#{1,6}\s*/,""))};
+  const isSep=l=>/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l)&&l.includes("-");
+  const L=String(src||"").replace(/\r/g,"").split("\n"),out=[];let i=0;
+  while(i<L.length){const l=L[i];
+    if(/^```/.test(l)){const b=[];i++;while(i<L.length&&!/^```/.test(L[i]))b.push(L[i++]);i++;out.push("<pre>"+esc(b.join("\n"))+"</pre>");continue}
+    if(l.includes("|")&&i+1<L.length&&isSep(L[i+1])){const h=cells(l),rows=[];i+=2;const same=x=>x.length==h.length&&x.every((c,k)=>c==h[k]);
+      for(;;){while(i<L.length&&L[i].includes("|")&&L[i].trim()&&!(i+1<L.length&&isSep(L[i+1])))rows.push(cells(L[i++]));
+        if(i+1<L.length&&L[i].includes("|")&&isSep(L[i+1])&&same(cells(L[i]))){i+=2;continue}   // 同じ見出しの表が続く場合は 1 つにまとめる (見出しは先頭だけ)
+        break}
+      out.push('<div class="cmdt"><table><thead><tr>'+h.map(c=>"<th>"+inl(c)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+h.map((_,k)=>"<td>"+inl(r[k]||"")+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>");continue}
+    let m;if(m=l.match(/^(#{1,6})\s+(.*)$/)){const n=Math.min(m[1].length+1,5);out.push(`<h${n}>${inl(m[2])}</h${n}>`);i++;continue}
+    if(/^\s*([-*_])\s*(\1\s*){2,}$/.test(l)){out.push("<hr>");i++;continue}
+    if(/^\s*[-*+]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*[-*+]\s+/.test(L[i]))it.push("<li>"+inl(L[i++].replace(/^\s*[-*+]\s+/,""))+"</li>");out.push("<ul>"+it.join("")+"</ul>");continue}
+    if(/^\s*\d+[.)]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*\d+[.)]\s+/.test(L[i]))it.push("<li>"+inl(L[i++].replace(/^\s*\d+[.)]\s+/,""))+"</li>");out.push("<ol>"+it.join("")+"</ol>");continue}
+    if(/^>\s?/.test(l)){const b=[];while(i<L.length&&/^>\s?/.test(L[i]))b.push(L[i++].replace(/^>\s?/,""));out.push("<blockquote>"+inl(b.join("\n")).replace(/\n/g,"<br>")+"</blockquote>");continue}
+    if(!l.trim()){i++;continue}
+    const b=[];while(i<L.length&&L[i].trim()&&!/^(```|#{1,6}\s|\s*[-*+]\s|\s*\d+[.)]\s|>)/.test(L[i])&&!(L[i].includes("|")&&i+1<L.length&&isSep(L[i+1])))b.push(L[i++]);
+    out.push("<p>"+inl(b.join("\n")).replace(/\n/g,"<br>")+"</p>")}
+  return out.join("")}
+const jst=t=>{const d=new Date(t);return isNaN(d)?(t||""):d.toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})};
+const BTN="padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer";
+const BTNON="padding:3px 10px;border:1px solid var(--acc);border-radius:6px;background:var(--accbg);color:var(--acc);cursor:pointer;font-weight:700";
+function drawThreads(){const el=document.getElementById("thlist");if(!el)return;
+  el.innerHTML=CHAT.threads.map(t=>`<div data-t="${t.id}" style="display:flex;align-items:center;gap:4px;padding:7px 9px;border-radius:7px;cursor:pointer;margin-bottom:3px;${t.id==CHAT.active?"background:var(--accbg);color:var(--acc);font-weight:700":""}"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.title)}">${esc(t.title)}</span><span class="mut" data-del="${t.id}" title="削除" style="padding:0 4px">×</span></div>`).join("")||'<div class="mut" style="padding:8px">会話はまだありません</div>';
+  el.querySelectorAll("[data-t]").forEach(x=>x.onclick=e=>{if(e.target.dataset.del){if(!confirm("この会話を削除しますか?"))return;CHAT.threads=CHAT.threads.filter(t=>t.id!=e.target.dataset.del);if(CHAT.active==e.target.dataset.del)CHAT.active=null;saveThreads()}else CHAT.active=x.dataset.t;drawThreads();drawLog()})}
+function drawLog(){const box=document.getElementById("chatlog");if(!box)return;const t=curThread();
+  const msg=(m,i)=>{const lim=m.role=="user"?CHAT.set.ucl:CHAT.set.acl,long=(m.content||"").split("\n").length>lim,open=CHAT.open[m.id];
+    return `<div style="display:flex;justify-content:${m.role=="user"?"flex-end":"flex-start"};margin:8px 0"><div style="max-width:96%;min-width:0;padding:9px 13px;border-radius:12px;background:${m.role=="user"?"var(--acc)":"var(--card)"};color:${m.role=="user"?"#fff":"var(--fg)"};border:1px solid ${m.err?"var(--down)":"var(--line)"}"><div class="cmd-wrap" id="bt-${m.id}" style="${long&&!open?"display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:"+lim+";overflow:hidden":""}">${chatMd(m.typing?(m.shown||""):m.content)}</div>${long?`<a href="#" data-more="${m.id}" style="font-size:.85em;opacity:.8">${open?"折りたたむ":"続きを表示"}</a>`:""}${m.tokenUsage?`<div style="font-size:.75em;opacity:.65;margin-top:4px">${m.tokenUsage} tokens</div>`:""}</div></div>`};
+  box.innerHTML=((t&&t.messages.length)?t.messages.map(msg).join(""):'<div class="mut" style="padding:20px">質問を入力してください。例:「サイトAのトピック一覧を見せて」「承認待ちの提案は?」</div>')+(CHAT.busy?`<div style="display:flex;margin:8px 0"><div style="padding:9px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)"><div style="display:flex;align-items:center;gap:10px"><span style="display:inline-flex;gap:3px"><i class="pdot"></i><i class="pdot" style="animation-delay:-.12s"></i><i class="pdot" style="animation-delay:-.24s"></i></span><span id="pendmeta" class="mut" style="font-size:.85em;font-style:italic;font-variant-numeric:tabular-nums">考え中… ${CHAT.pt||0} tokens / ${((Date.now()-(CHAT.t0||Date.now()))/1000).toFixed(1)}s</span></div>${CHAT.pending&&CHAT.pending!="考えています…"?`<div class="mut" style="margin-top:6px;font-size:.85em">${esc(CHAT.pending)}</div>`:""}</div></div>`:"");
+  box.querySelectorAll("[data-more]").forEach(a=>a.onclick=e=>{e.preventDefault();CHAT.open[a.dataset.more]=!CHAT.open[a.dataset.more];drawLog()});box.scrollTop=box.scrollHeight}
+function drawOpts(){const el=document.getElementById("chatopts");if(!el)return;
+  const pill=(on)=>`padding:3px 12px;border:0;border-radius:14px;cursor:pointer;background:${on?"var(--acc)":"transparent"};color:${on?"#fff":"var(--fg)"}`;
+  el.innerHTML=`<span class="mut" style="font-size:.85em">利用モデル: <span id="chatmodel">${esc(CHAT.model||"…")}</span></span><span class="mut">|</span><button id="optth" style="padding:2px 12px;border:1px solid var(--line);border-radius:14px;background:${CHAT.cur.think?"var(--accbg)":"var(--card)"};color:${CHAT.cur.think?"var(--acc)":"var(--fg)"};cursor:pointer" title="Thinking (推論過程) のオン/オフ">Thinking: ${CHAT.cur.think?"ON":"OFF"}</button><span style="display:inline-flex;background:var(--bg);border-radius:16px;padding:2px" role="group" aria-label="応答の長さ">`+LVL.map(([k,l])=>`<button data-l="${k}" style="${pill(CHAT.cur.lvl==k)}" title="応答の長さ: ${l}">${l}</button>`).join("")+`</span><button id="optset" style="${BTN};margin-left:auto">設定</button>`;
+  document.getElementById("optth").onclick=()=>{CHAT.cur.think=!CHAT.cur.think;drawOpts()};el.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{CHAT.cur.lvl=b.dataset.l;drawOpts()});document.getElementById("optset").onclick=openSettings}
+async function chatSend(){const inp=document.getElementById("chatin"),txt=inp.value.trim();if(!txt||CHAT.busy)return;
+  const cfg=await authCfg(),tk=await ensureToken();
+  if(!tk){sessionStorage.setItem("dm_pend",txt);sessionStorage.setItem("dm_ret","#/chat");await loginRedirect();return}   // 戻ってきたら自動で送る
+  const t=curThread()||newThread(),now=Date.now();inp.value="";CHAT.busy=true;
+  if(!t.messages.length)t.title=txt.slice(0,24);t.messages.push({id:crypto.randomUUID(),role:"user",content:txt,createdAt:now});t.updatedAt=now;CHAT.pending="考えています…";CHAT.t0=Date.now();CHAT.pt=0;clearInterval(CHAT.tick);CHAT.tick=setInterval(()=>{CHAT.pt+=Math.floor(Math.random()*3)+1;const e=document.getElementById("pendmeta");if(e)e.textContent="考え中… "+CHAT.pt+" tokens / "+((Date.now()-CHAT.t0)/1000).toFixed(1)+"s"},220);saveThreads();drawThreads();drawLog();
+  let out;try{const h={"Content-Type":"application/json",Authorization:"Bearer "+tk};
+    const res=await fetch(cfg.apiUrl+"/api/v1/chat",{method:"POST",headers:h,body:JSON.stringify({message:txt,thread_id:t.id,enable_thinking:CHAT.cur.think,max_tokens_level:CHAT.cur.lvl})});
+    if(res.status==401||res.status==403){sessionStorage.removeItem(AUTHK);throw new Error(res.status==401?"ログインの有効期限が切れました。もう一度送信してください":"この操作の権限がありません")}
+    if(!res.ok||!res.body)throw new Error("HTTP "+res.status);
+    const rd=res.body.getReader(),dec=new TextDecoder();let buf="",final=null;
+    while(!final){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf("\n\n"))!==-1){const raw=buf.slice(0,i);buf=buf.slice(i+2);const line=raw.split("\n").find(l=>l.startsWith("data:"));if(!line)continue;
+        const d=JSON.parse(line.slice(5).trim());if(d.error)throw new Error(d.error);if(d.status&&!d.reply){CHAT.pending=d.status;drawLog();continue}final=d;break}}
+    if(!final)throw new Error("応答がありませんでした");out={content:final.reply||"(空の応答)",tokenUsage:final.token_usage||0}
+  }catch(e){out={content:"エラー: "+e.message,err:true}}
+  clearInterval(CHAT.tick);const am=Object.assign({id:crypto.randomUUID(),role:"assistant",createdAt:Date.now()},out);if(!out.err&&out.content.length<4000){am.typing=true;am.shown=""}
+  t.messages.push(am);t.updatedAt=Date.now();CHAT.pending="";CHAT.busy=false;saveThreads();drawLog();drawSide();
+  if(am.typing){let i=0;const step=Math.max(1,Math.ceil(am.content.length/400)),id=setInterval(()=>{i+=step;am.shown=am.content.slice(0,i);const e=document.getElementById("bt-"+am.id);if(e)e.innerHTML=chatMd(am.shown);const bx=document.getElementById("chatlog");if(bx&&curThread()&&curThread().id==t.id)bx.scrollTop=bx.scrollHeight;
+    if(i>=am.content.length){clearInterval(id);delete am.typing;delete am.shown;saveThreads();drawLog()}},12)}}
+function drawTasks(){const el=document.getElementById("chattasks");if(!el)return;const ST={ok:["OK","var(--ok)"],changed:["変更あり","var(--warn)"],error:["エラー","var(--down)"]};
+  el.innerHTML=`<h3 style="margin:14px 0 8px;font-size:1em">定期チェック実行履歴</h3>`+(CHAT.tasks.length?CHAT.tasks.slice(0,10).map(k=>{const st=ST[k.status]||[k.status,"var(--mut)"];return `<div data-k="${esc(k.id)}" style="border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin-bottom:6px;background:var(--card);cursor:pointer;font-size:.88em"><div style="display:flex;gap:6px;align-items:center"><b style="color:${st[1]}">${esc(st[0])}</b><span class="mut" style="flex:1">${new Date(k.timestamp).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</span><span class="mut" data-x="${esc(k.id)}" title="削除">×</span></div><div style="overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3">${esc(k.message)}</div></div>`}).join(""):'<div class="mut">まだ実行履歴はありません</div>');
+  el.querySelectorAll("[data-k]").forEach(d=>d.onclick=e=>{const id=d.dataset.k;if(e.target.dataset.x){CHAT.hidden.push(id);LSS("dm.hiddenTasks",CHAT.hidden.slice(-200));CHAT.tasks=CHAT.tasks.filter(x=>x.id!=id);drawTasks();return}
+    const k=CHAT.tasks.find(x=>x.id==id);if(!k)return;let t=CHAT.threads.find(x=>x.title=="定期チェック")||newThread("定期チェック");CHAT.active=t.id;
+    t.messages.push({id:crypto.randomUUID(),role:"assistant",createdAt:Date.now(),content:`### 定期チェック実行結果\n\n- **タスク**: ${k.task_name}\n- **対象**: ${k.fqn}\n- **ステータス**: ${k.status}\n- **時刻**: ${new Date(k.timestamp).toLocaleString("ja-JP")}\n\n${k.message}`});saveThreads();drawThreads();drawLog()})}
+function taskMerge(items){const m=new Map(CHAT.tasks.map(t=>[t.id,t]));items.forEach(t=>{if(!CHAT.hidden.includes(t.id))m.set(t.id,t)});const seen=new Set();
+  CHAT.tasks=[...m.values()].sort((a,b)=>String(b.timestamp).localeCompare(String(a.timestamp))).filter(t=>{const k=[t.task_name,t.fqn,t.status,t.message].join("|");if(seen.has(k))return false;seen.add(k);return true}).slice(0,50)}
+async function drawSide(){const el=document.getElementById("chatside");if(!el)return;
+  const ps=await fetch("/api/proposals").then(r=>r.json()).then(j=>j.proposals||[]).catch(()=>[]);const open=ps.filter(p=>p.status=="open");
+  el.innerHTML=`<h3 style="margin:0 0 8px;font-size:1em">承認待ち (${open.length})</h3>`+(open.length?open.map(p=>{const simple=p.kind=="topic_added"||p.kind=="topic_removed";
+    return `<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--card)"><div style="font-size:.92em">${esc(p.title)}</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">`+(simple?`<button class="appr" data-d="${p.id}" data-a="approve" style="font-weight:700">承認</button><button data-d="${p.id}" data-a="reject">却下</button>`:"")+`<a href="#/alerts" class="mut" style="align-self:center">詳細レビュー</a></div></div>`}).join(""):'<div class="mut">承認待ちはありません</div>')+'<div id="chattasks"></div>';
+  el.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{const k=ps.find(x=>x.id==b.dataset.d);
+    if(b.dataset.a=="approve"&&!confirm((k.kind=="topic_added"?"次のトピックを OpenMetadata / Console / Developer Hub に登録します。\n":"次のトピックを登録から外します。\n")+k.title))return;
+    b.disabled=true;await decide(b.dataset.d,b.dataset.a);drawSide()});drawTasks()}
+async function pageChat(){const cfg=await authCfg();
+  $("#main").innerHTML=`<style>.cmd-wrap p{margin:4px 0 8px}.cmd-wrap h2,.cmd-wrap h3,.cmd-wrap h4,.cmd-wrap h5{margin:12px 0 6px;font-size:1.05em}.cmd-wrap ul,.cmd-wrap ol{margin:4px 0 8px;padding-left:22px}.cmd-wrap pre{overflow:auto;background:rgba(127,127,127,.12);padding:8px;border-radius:6px;margin:6px 0}.cmd-wrap code{background:rgba(127,127,127,.15);padding:1px 5px;border-radius:4px}.cmd-wrap blockquote{margin:6px 0;padding:2px 10px;border-left:3px solid var(--line);color:var(--mut)}.cmd-wrap hr{border:0;border-top:1px solid var(--line)}.cmd-wrap a{color:var(--acc)}.cmdt{overflow:auto;margin:6px 0 10px;max-width:100%}.cmdt table{width:auto;min-width:100%;font-size:.88em;border-radius:6px}.cmdt th,.cmdt td{padding:6px 10px;vertical-align:top;border-bottom:1px solid var(--line);text-align:left}.cmdt th{background:var(--bg);white-space:nowrap}.cmdt td{min-width:90px;max-width:340px;overflow-wrap:anywhere}.pdot{width:6px;height:6px;border-radius:50%;background:#999;display:inline-block;animation:pbounce 1.1s infinite ease-in-out both}@keyframes pbounce{0%,80%,100%{transform:scale(.6);opacity:.5}40%{transform:scale(1);opacity:1}}</style><div class="crumb">Datamesh Console › AI チャット</div><h1>AI チャット</h1><p class="sub" id="chatsub">データメッシュについて質問できます。承認待ちの提案も、ここから承認・却下できます${authToken()?"":' · <a href="#" id="chatlogin">ログイン</a> すると操作者が記録されます'}</p>
+  <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="width:210px;flex:none"><button id="thnew" class="appr" style="width:100%;font-weight:700;margin-bottom:8px">＋ 新しい会話</button><div id="thlist"></div></div>
+  <div style="flex:1 1 380px;min-width:300px"><div id="chatlog" style="height:calc(100vh - 380px);min-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--bg)"></div>
+  <div style="margin-top:10px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:10px 14px"><div id="chatopts" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"></div>
+  <div style="display:flex;gap:10px;align-items:flex-end"><textarea id="chatin" rows="3" placeholder="メッセージを入力... (Enterキーを3回連続で送信、またはボタンをクリック)" style="flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);font:inherit;resize:vertical"></textarea><button id="chatgo" title="送信" style="width:44px;height:44px;border:0;border-radius:50%;background:var(--acc);color:#fff;cursor:pointer;display:grid;place-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></div></div></div>
+  <div id="chatside" style="width:300px;flex:none"></div></div>`;
+  const li=document.getElementById("chatlogin");if(li)li.onclick=e=>{e.preventDefault();sessionStorage.setItem("dm_ret","#/chat");loginRedirect()};
+  document.getElementById("thnew").onclick=()=>{newThread();drawThreads();drawLog();document.getElementById("chatin").focus()};
+  document.getElementById("chatgo").onclick=chatSend;let enters=0;document.getElementById("chatin").onkeydown=e=>{if(e.isComposing)return;if(e.key!="Enter"||e.shiftKey){enters=0;return}enters++;if(enters>=3){e.preventDefault();enters=0;const v=e.target.value.replace(/\n+$/,"");e.target.value=v;chatSend()}};
+  drawThreads();drawOpts();drawLog();drawSide();
+  const pend=sessionStorage.getItem("dm_pend");if(pend&&authToken()){sessionStorage.removeItem("dm_pend");document.getElementById("chatin").value=pend;chatSend()}
+  fetch(cfg.apiUrl+"/api/v1/model").then(r=>r.json()).then(j=>{CHAT.model=j.chat||"";drawOpts()}).catch(()=>{})}
+// ---- 通知 (ベル) と定期チェックのリアルタイム受信 ----
+function drawBell(){const b=document.getElementById("bellc");if(!b)return;
+  if(CHAT.unread>0){b.textContent=CHAT.unread>9?"9+":CHAT.unread;b.style.cssText="position:absolute;top:-6px;right:-8px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center"}else{b.textContent="";b.style.cssText="display:none"}}
+function toggleNotes(e){e.preventDefault();let p=document.getElementById("notepanel");if(p){p.remove();return}CHAT.unread=0;drawBell();
+  p=document.createElement("div");p.id="notepanel";p.style.cssText="position:fixed;top:44px;right:14px;width:380px;max-height:70vh;overflow:auto;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:10px 12px";
+  p.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>通知</b><a href="#" id="noteclose">閉じる</a></div>`+(CHAT.notes.length?CHAT.notes.map(n=>{const st=String(n.status||"info").toLowerCase(),er=st=="error"||st=="failed",okk=st=="success";return `<div style="border-top:1px solid var(--line);padding:7px 0"><div><b style="color:${er?"var(--down)":okk?"var(--ok)":"var(--mut)"}">${esc(n.status||"INFO")}</b> <span class="mut">${esc(n.pipeline||"")}</span></div><div style="${er?"color:var(--down)":""}">${esc(n.message||"")}</div>${n.timestamp?`<div class="mut" style="font-size:.8em">${esc(jst(n.timestamp))}</div>`:""}</div>`}).join(""):'<div class="mut">通知はありません</div>');
+  document.body.appendChild(p);document.getElementById("noteclose").onclick=ev=>{ev.preventDefault();p.remove()}}
+function chatSse(path,cb){let stop=false;(async()=>{const c=await authCfg();while(!stop){try{const tk=await ensureToken();if(!tk){await new Promise(r=>setTimeout(r,15000));continue}
+    const res=await fetch(c.apiUrl+path,{headers:{Accept:"text/event-stream",Authorization:"Bearer "+tk}});if(res.status==401||res.status==403)sessionStorage.removeItem(AUTHK);if(!res.ok||!res.body)throw new Error(res.status);
+    const rd=res.body.getReader(),dec=new TextDecoder();let buf="";for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf("\n\n"))!==-1){const raw=buf.slice(0,i);buf=buf.slice(i+2);const line=raw.split("\n").find(l=>l.startsWith("data:"));if(!line)continue;try{cb(JSON.parse(line.slice(5).trim()))}catch(e){}}}
+  }catch(e){}await new Promise(r=>setTimeout(r,5000))}})();return()=>{stop=true}}
+async function chatLive(){if(CHAT.live)return;CHAT.live=true;const c=await authCfg();if(!c.apiUrl)return;
+  const top=document.querySelector(".top");if(top&&!document.getElementById("bell")){const gear=document.getElementById("st");
+    top.insertAdjacentHTML("beforeend",'<button type="button" class="gear" id="bell" title="通知" aria-label="通知" style="position:relative;margin-left:auto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3a5 5 0 0 0-5 5v3.2c0 .5-.2 1-.5 1.4L5 14.5c-.7.9-.1 2.5 1 2.5h12c1.1 0 1.7-1.6 1-2.5l-1.5-2c-.3-.4-.5-.9-.5-1.4V8a5 5 0 0 0-5-5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="bellc" style="display:none"></span></button>');
+    const bl=document.getElementById("bell");if(gear){gear.style.marginLeft="0";top.insertBefore(bl,gear)}bl.onclick=toggleNotes}
+  const tk=await ensureToken();if(!tk)return;       // ログインしていなければ通知は購読しない (ログイン後に画面が読み込まれたとき開始)
+  const H={Authorization:"Bearer "+tk},get=u=>fetch(c.apiUrl+u,{headers:H}).then(r=>r.ok?r.json():{}).catch(()=>({}));
+  CHAT.notes=(await get("/api/v1/notifications/recent")).notifications||[];taskMerge((await get("/api/v1/scheduled-tasks/recent")).tasks||[]);drawTasks();
+  chatSse("/api/v1/notifications/stream",n=>{CHAT.notes=[n,...CHAT.notes].slice(0,50);CHAT.unread++;drawBell()});
+  chatSse("/api/v1/scheduled-tasks/stream",t=>{taskMerge([t]);drawTasks()})}
+// ---- 設定 (定期チェック頻度・トークン上限・表示) ----
+async function openSettings(){const c=await authCfg(),api=c.apiUrl;document.getElementById("setmodal")?.remove();
+  const get=u=>fetch(api+u).then(r=>r.ok?r.json():null).catch(()=>null);
+  let ts=await get("/api/v1/settings/scheduled-task"),mt=await get("/api/v1/settings/max-tokens"),tab="common";
+  const ov=document.createElement("div");ov.id="setmodal";ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:grid;place-items:center";document.body.appendChild(ov);
+  const field=(id,label,v,min)=>`<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><span style="flex:1">${label}</span><input id="${id}" type="number" min="${min}" value="${v}" style="width:120px;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)"></label>`;
+  const draw=()=>{ov.innerHTML=`<div style="background:var(--card);color:var(--fg);border-radius:12px;width:min(520px,92vw);max-height:86vh;overflow:auto;padding:16px 20px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">設定</h2><a href="#" id="setx" style="font-size:1.4em;text-decoration:none">×</a></div>
+    <div style="display:flex;gap:6px;margin:12px 0"><button data-tab="common" style="${tab=="common"?BTNON:BTN}">共通設定</button><button data-tab="token" style="${tab=="token"?BTNON:BTN}">トークン</button></div>
+    ${tab=="common"?`<h3>定期チェック実行履歴</h3>${ts?"":'<p style="color:var(--down)">設定の取得に失敗しました。バックエンドの接続を確認してください。</p>'}
+      <label style="display:flex;align-items:center;gap:10px;margin:8px 0"><span style="flex:1">定期実行</span><button id="s_en" style="${ts&&ts.enabled?BTNON:BTN}">定期実行: ${ts&&ts.enabled?"ON":"OFF"}</button></label>
+      ${field("s_int","実行頻度(秒)",ts?ts.interval_seconds:600,60)}${field("s_bt","連続エラー何回でチェック頻度を延ばすか",ts?ts.backoff_failure_threshold:5,1)}${field("s_bi","延長後のチェック頻度(秒)",ts?ts.backoff_interval_seconds:3600,60)}
+      <h3>メッセージの折りたたみ</h3>${field("s_ucl","メッセージ表示(行)",CHAT.set.ucl,1)}${field("s_acl","回答表示(行)",CHAT.set.acl,1)}`
+    :`<h3>トークン表示MAX設定(各レベルの設定値)</h3>${mt?"":'<p style="color:var(--down)">設定の取得に失敗しました。バックエンドの接続を確認してください。</p>'}
+      ${LVL.map(([k,l])=>field("s_t_"+k,l+"　現在の設定値",mt?mt[k]:1024,1)).join("")}
+      <h3>既定の応答の長さ</h3><div style="display:flex;gap:6px">${LVL.map(([k,l])=>`<button data-dl="${k}" style="${CHAT.set.lvl==k?BTNON:BTN}">${l}</button>`).join("")}</div>
+      <h3>Thinking標準値</h3><button id="s_th" style="${CHAT.set.think?BTNON:BTN}">Thinking: ${CHAT.set.think?"ON":"OFF"}</button>`}
+    <div style="text-align:right;margin-top:14px"><span id="setmsg" class="mut" style="margin-right:10px"></span><button id="setsave" class="appr" style="font-weight:700">保存</button></div></div>`;
+    ov.onclick=e=>{if(e.target==ov)ov.remove()};document.getElementById("setx").onclick=e=>{e.preventDefault();ov.remove()};
+    ov.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw()});
+    const msg=t=>{document.getElementById("setmsg").textContent=t},num=id=>Number(document.getElementById(id).value);
+    if(tab=="common"){const en=document.getElementById("s_en");en.onclick=async()=>{const ah=await authHeaders();if(!ah)return;const r=await fetch(api+"/api/v1/settings/scheduled-task",{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify({enabled:!(ts&&ts.enabled)})});if(r.ok){ts=await r.json();draw()}else msg(r.status==401||r.status==403?"権限がありません (admin が必要です)":"保存に失敗しました ("+r.status+")")}}
+    else{ov.querySelectorAll("[data-dl]").forEach(b=>b.onclick=()=>{CHAT.set.lvl=b.dataset.dl;CHAT.cur.lvl=b.dataset.dl;LSS("dm.chatset",CHAT.set);draw();drawOpts()});document.getElementById("s_th").onclick=()=>{CHAT.set.think=!CHAT.set.think;CHAT.cur.think=CHAT.set.think;LSS("dm.chatset",CHAT.set);draw();drawOpts()}}
+    document.getElementById("setsave").onclick=async()=>{
+      if(tab=="common"){CHAT.set.ucl=Math.max(1,num("s_ucl")||15);CHAT.set.acl=Math.max(1,num("s_acl")||30);LSS("dm.chatset",CHAT.set);drawLog()}
+      const ah=await authHeaders();if(!ah)return;
+      const body=tab=="common"?{interval_seconds:num("s_int"),backoff_failure_threshold:num("s_bt"),backoff_interval_seconds:num("s_bi")}:Object.fromEntries(LVL.map(([k])=>[k,num("s_t_"+k)]));
+      const r=await fetch(api+"/api/v1/settings/"+(tab=="common"?"scheduled-task":"max-tokens"),{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify(body)});
+      if(r.ok){const j=await r.json();if(tab=="common")ts=j;else mt=j;msg("保存済み")}else msg(r.status==401||r.status==403?"権限がありません (admin が必要です)":"保存に失敗しました ("+r.status+")")}};
+  draw()}
 function pageIncidents(){const l=issues().filter(i=>i.lv=="down").sort((a,b)=>(b.age||0)-(a.age||0));
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › インシデント</div><h1>インシデント</h1><p class="sub">対応が必要な異常 ${l.length} 件 (現在の状態から算出。履歴は保存していません)</p>${issueTable(l,"現在インシデントはありません。")}`;bindGo()}
 function pageQuality(){const rows=CAT.products.map(p=>({p,sc:score(p,stOf(p.id))})),names=rows[0]?rows[0].sc.checks.map(x=>x[0]):[],avg=rows.length?Math.round(rows.reduce((a,r)=>a+r.sc.v,0)/rows.length):0;
@@ -200,7 +436,7 @@ function pageInsights(){const E=entities(),R=edges(E),P=CAT.products,sc=P.map(p=
   <h2>信頼性</h2><div class="grid"><div class="card"><b>チーム別の平均スコア</b><table><thead><tr><th>チーム</th><th>平均スコア</th><th>データプロダクト</th></tr></thead><tbody>${teams.map(t=>{const l=sc.filter(x=>x.p.team==t),v=avg(l.map(x=>x.sc.v)),[a,c]=lab(v);return`<tr class="lnk" data-to="products?team=${encodeURIComponent(t)}"><td>${esc(team(t))}</td><td><b style="color:${c}">${v}</b> ${a}</td><td>${l.length}</td></tr>`}).join("")}</tbody></table></div>
   <div class="card"><b>チーム別の平均スコア (棒)</b>${bar(teams.map(t=>[team(t),avg(sc.filter(x=>x.p.team==t).map(x=>x.sc.v)),"var(--acc)","products?team="+encodeURIComponent(t)]),100)}</div></div>
   ${Object.keys(certs).length?`<h2>認証 (OpenMetadata)</h2><div class="card"><table><thead><tr><th>チーム</th><th>認証</th></tr></thead><tbody>${Object.entries(certs).map(([t,m])=>`<tr><td>${esc(team(t))}</td><td>${Object.entries(m).map(([k,v])=>esc(k)+" × "+v).join(", ")}</td></tr>`).join("")}</tbody></table></div>`:""}`;document.querySelectorAll("#main .lnk").forEach(e=>e.onclick=()=>location.hash="#/"+e.dataset.to)}
-function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["incidents","alert","インシデント"]]
+function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["incidents","alert","インシデント"],["chat","bell","AI チャット"]]
   .map(([k,i,t])=>`<a href="#/${k}" class="${r==k||(r=="apps"&&k=="map")?"on":""}">${I(i,20)}${t}</a>`).join("")+`<hr><a href="/opsmanager">${I("pulse",20)}OpsManager</a>${(ST&&ST.links&&ST.links.developerhub)?`<a href="${esc(ST.links.developerhub)}" target="_blank" rel="noopener">${I("app",20)}Developer Hub ↗</a>`:`<a href="#" onclick="document.getElementById('st').click();return false" title="設定の「接続・リンク」で URL を登録">${I("app",20)}Developer Hub (未設定)</a>`}`}
 function filters(f,all){const opt=(k,items,lab)=>`<select data-f="${k}"><option value="">${lab}: すべて</option>${items.map(([v,t])=>`<option value="${esc(v)}" ${f[k]==v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
   return opt("domain",CAT.domains.filter(d=>all||CAT.products.some(p=>p.domain==d.id)).map(d=>[d.id,d.name]),"ドメイン")+opt("team",[...new Set(CAT.products.map(p=>p.team))].map(t=>[t,team(t)]),"オーナー")+
@@ -219,7 +455,60 @@ function pageProducts(){const f=route.q,view=localStorage.getItem("pv")||"list",
   document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{localStorage.setItem("pv",b.dataset.v);pageProducts()});
   document.querySelectorAll("[data-go]").forEach(r=>r.onclick=()=>location.hash="#/products/"+r.dataset.go)}
 
-function pageDetail(id){const p=prod(id);if(!p){$("#main").innerHTML="見つかりません";return}
+function contractCard(p,s){
+  const c=p.contract_om;
+  if(!c){return p.contract&&p.contract.length?`<h2>契約内容</h2><p class="sub">SLA とデータ品質の約束</p><div class="card" style="margin-bottom:10px"><dl class="kv">${p.contract.map(x=>`<dt>${esc(x.k)}</dt><dd>${esc(x.v)}</dd>`).join("")}</dl></div>`:""}
+  const ages=(s.outs||[]).map(o=>o.age).filter(a=>a!=null),age=ages.length?Math.min(...ages):null;
+  const dt=t=>t?new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"-";
+  const st=(ok,t)=>`<span class="tag" style="background:var(--bg);color:var(--${ok?"ok":"warn"})">${t}</span>`;
+  const fresh=(it)=>age==null?`<span class="mut">実測なし</span>`:`${st(age<=it.sec,age<=it.sec?"達成":"超過")} <span class="mut">実測 ${ago(age)}</span>`;
+  const row=it=>{let r="";
+    if(it.key=="latency"||it.key=="refresh")r=fresh(it);
+    else if(it.key=="avail")r=st(s.state=="ok",s.state=="ok"?"稼働中":"要確認")+` <span class="mut">${esc(s.state=="ok"?"正常":"確認が必要")}</span>`;
+    return `<tr><td class="mut">${esc(it.k)}</td><td><b>${esc(it.v)}</b></td><td>${r}</td></tr>`};
+  const res=c.result=="Success"?st(true,"検証 成功"):c.result?st(false,"検証 "+esc(c.result)):"";
+  return `<h2>データ契約</h2><p class="sub">OpenMetadata の契約と SLA の達成状況</p>
+  <div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(c.name||"")}</b><span><span class="pill">v${esc(c.version)}</span> ${c.status?`<span class="pill">${esc(c.status)}</span>`:""} ${res}</span></div>
+  <div class="mut" style="font-size:calc(12px*var(--fs,1.15));margin:4px 0 8px">更新 ${dt(c.updated_at)} · ${esc(c.updated_by||"-")}${c.result_at?` · 最終検証 ${dt(c.result_at)}`:""}</div>
+  <table style="border:0"><tbody>${c.sla.map(row).join("")}</tbody></table>
+  <div style="margin-top:6px"><a class="lk" href="${esc(c.link)}" target="_blank" rel="noopener">OpenMetadata で契約を開く ↗</a></div></div>`}
+function jsType(sc){if(!sc)return"";if(sc.oneOf)return sc.oneOf.map(jsType).join(" | ");let t=sc.type||"";if(t=="array")t="array<"+jsType(sc.items)+">";return t+(sc.format?` (${sc.format})`:"")}
+function flatProps(sc,pre=""){let r=[];if(!sc||typeof sc!="object")return r;const pr=sc.properties||{};Object.keys(pr).forEach(k=>{const v=pr[k],req=(sc.required||[]).includes(k);r.push({n:pre+k,t:jsType(v),d:v.description||"",req});if(v.type=="object")r=r.concat(flatProps(v,pre+k+"."))});return r}
+function renderOps(p,list){const el=document.getElementById("apiops");if(!el)return;
+  if(!list.length){el.innerHTML='<div class="card mut">公開している Kafka 出力トピックの API 定義はありません</div>';return}
+  const dh=(CAT.links||{}).developerhub;
+  el.innerHTML=list.map(o=>{const ch=Object.entries(o.doc.channels||{});return ch.map(([topic,c])=>["subscribe","publish"].filter(k=>c[k]).map(k=>{const op=c[k],m=op.message||{},rows=flatProps(m.payload);
+    return `<details class="card" style="margin-bottom:8px;padding:0" open><summary style="cursor:pointer;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="tag" style="background:${k=="subscribe"?"#1a7f4b":"#b8860b"};color:#fff">${k=="subscribe"?"SUBSCRIBE":"PUBLISH"}</span><b style="font-family:ui-monospace,monospace">${esc(topic)}</b><span class="mut">${esc(op.operationId||"")}</span></summary>
+    <div style="padding:0 14px 12px"><div class="mut" style="margin-bottom:6px">${esc(c.description||"")} · メッセージ: <b>${esc(m.name||"")}</b> (${esc(m.contentType||"")})</div>
+    ${rows.length?`<table style="border:0"><thead><tr><th>フィールド</th><th>型</th><th>必須</th><th>説明</th></tr></thead><tbody>${rows.map(r=>`<tr><td><code>${esc(r.n)}</code></td><td>${esc(r.t)}</td><td>${r.req?"○":""}</td><td class="mut">${esc(r.d)}</td></tr>`).join("")}</tbody></table>`:'<div class="mut">ペイロードのスキーマは Apicurio Registry を参照</div>'}
+    ${dh?`<div style="margin-top:8px"><a class="lk" href="${esc(dh)}/catalog/default/api/${encodeURIComponent(o.key)}/definition" target="_blank" rel="noopener">Developer Hub で API 定義を開く ↗</a></div>`:""}</div></details>`}).join("")).join("")}).join("")}
+
+const SMP_LANGS=[["python","Python"],["java","Java"],["javascript","JavaScript"],["cli","Kafka CLI"],["curl","curl (スキーマ)"]];
+let SMP={};
+function smpCopy(btn,id){const t=document.getElementById(id).innerText;navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>{const o=btn.textContent;btn.textContent="コピーしました";setTimeout(()=>btn.textContent=o,1200)})}
+function smpTab(ti,lang){const s=SMP[ti];if(!s)return;document.getElementById("smp-code-"+ti).textContent=s.codes[lang];document.querySelectorAll("#smp-tabs-"+ti+" button").forEach(b=>b.style.fontWeight=b.dataset.l==lang?"700":"400")}
+async function smpLive(ti,n){const out=document.getElementById("smp-live-"+ti),s=SMP[ti];if(!out)return;out.textContent="取得中...";
+  try{const r=await fetch("/api/sample/"+encodeURIComponent(s.topic)+"?n="+n).then(r=>r.json());
+    if(!r.ok){out.innerHTML='<span style="color:#c0504d">'+esc(r.error||"失敗")+'</span>';return}
+    const t=new Date(r.sampled_at).toLocaleTimeString("ja-JP");
+    out.innerHTML='<div class="mut" style="margin-bottom:4px">'+esc(r.site)+'サイト / '+esc(r.topic)+' · '+r.records.length+' 件 · 取得 '+t+(r.masked?' · '+esc(r.masked):'')+(r.note?' · '+esc(r.note):'')+'</div><pre style="max-height:320px;overflow:auto;margin:0">'+esc(r.records.map(x=>JSON.stringify({partition:x.partition,offset:x.offset,time:x.timestamp?new Date(x.timestamp).toISOString():null,key:x.key,value:x.value},null,2)).join("\n"))+'</pre>'}
+  catch(e){out.textContent="取得に失敗: "+e}}
+const SMP_TIMERS={};
+function smpAuto(ti,on){clearInterval(SMP_TIMERS[ti]);if(on){const n=document.getElementById("smp-n-"+ti).value;smpLive(ti,n);SMP_TIMERS[ti]=setInterval(()=>{if(!document.getElementById("smp-live-"+ti)){clearInterval(SMP_TIMERS[ti]);return}smpLive(ti,document.getElementById("smp-n-"+ti).value)},5000)}}
+function renderSamples(list){const el=document.getElementById("apisamples");if(!el)return;SMP={};
+  if(!list.length){el.innerHTML='<div class="card mut">出力トピックがありません</div>';return}
+  el.innerHTML=list.map((s,i)=>{SMP[i]=s;return `<div class="card" style="margin-bottom:10px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><b style="font-family:ui-monospace,monospace">${esc(s.topic)}</b><span class="tag">${esc(s.site)}サイト</span>
+      <span class="mut">bootstrap: <code>${esc(s.bootstrap)}</code></span><span class="mut">registry: <code>${esc(s.registry)}</code></span>${s.discovered?"":'<span class="mut">(接続先は未検出: 再デプロイで自動入力)</span>'}</div>
+    <div id="smp-tabs-${i}" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${SMP_LANGS.map(([k,n])=>`<button data-l="${k}" onclick="smpTab(${i},'${k}')">${n}</button>`).join("")}<button onclick="smpCopy(this,'smp-code-${i}')" style="margin-left:auto">コピー</button></div>
+    <pre id="smp-code-${i}" style="max-height:340px;overflow:auto;margin:0"></pre>
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>ライブサンプル</b>
+      <select id="smp-n-${i}"><option>5</option><option>10</option><option>20</option></select><span class="mut">件</span>
+      <button onclick="smpLive(${i},document.getElementById('smp-n-${i}').value)">今すぐ取得</button>
+      <label class="mut"><input type="checkbox" onchange="smpAuto(${i},this.checked)"> 5 秒ごとに更新</label></div>
+    <div id="smp-live-${i}" style="margin-top:6px" class="mut">「今すぐ取得」で、トピックの直近のレコードを表示します</div></div>`}).join("");
+  list.forEach((s,i)=>smpTab(i,"python"))}
+function pageDetail(id){const p=prod(id);setTimeout(()=>fetch("/api/asyncapi/"+encodeURIComponent(id)).then(r=>r.json()).then(l=>renderOps(p,l)).catch(()=>{}),0);setTimeout(()=>fetch("/api/samples/"+encodeURIComponent(id)).then(r=>r.json()).then(renderSamples).catch(()=>{}),0);if(!p){$("#main").innerHTML="見つかりません";return}
   const s=stOf(id),sc=score(p,s),E=entities(),R=edges(E),me="p:"+id,rel=related(E,R,me),ids=new Set([me,...rel.up,...rel.dn]);
   const nodes=E.filter(e=>ids.has(e.id)).map(e=>({...e})),es=R.filter(e=>ids.has(e.a)&&ids.has(e.b));
   const g=drawGraph(nodes,es,{hi:me}),LK=ST.links||{},kafkaUrl=t=>LK.kafka?(LK.kafka.includes("{topic}")?LK.kafka.replace("{topic}",encodeURIComponent(t)):LK.kafka):null;
@@ -229,19 +518,21 @@ function pageDetail(id){const p=prod(id);if(!p){$("#main").innerHTML="見つか�
   $("#main").innerHTML=`<div class="crumb"><a href="#/products">Datamesh Console</a> › <a href="#/products">データプロダクト</a> › ${esc(p.title)}</div>
   <div class="hd"><div class="hico">${I("box",28)}</div><div style="flex:1"><h1>${esc(p.title)}</h1><div class="mut" style="font-size:calc(17px*var(--fs,1.15))">${esc(p.id)}</div>
   <div class="chips"><span>${I("users",16)} ${esc(team(p.team))}</span><span>${I("globe",16)} ${esc(domOf(p.domain).name)}</span><span>${I("layers",16)} ${TYPE[p.type]}</span></div>
-  <div class="chips"><span><b>IF ${p.outputs.length} 個</b> (出力ポート${p.outputs.length>=2?": 2 つ以上":": 1 つ"})</span><span>${p.iceberg.length?"Iceberg "+p.iceberg.length+" テーブル":""}</span><span>[v${esc(p.version)}]</span><span>${I("flag",16)} ${p.status=="active"?"稼働中":esc(p.status)}</span><span>${tag(s.state)}</span>${p.om?`<a class="lk" href="${esc(p.om.link)}" target="_blank" rel="noopener" title="OpenMetadata から同期: ${esc(p.om.synced.join(', '))}">OpenMetadata と同期 ↗</a>`:""}</div></div></div>
+  <div class="chips"><span><b>IF ${p.outputs.length} 個</b> (出力ポート${p.outputs.length>=2?": 2 つ以上":": 1 つ"})</span><span>${p.iceberg.length?"Iceberg "+p.iceberg.length+" テーブル":""}</span><span>[v${esc(p.version)}]</span><span>${I("flag",16)} ${p.status=="active"?"稼働中":esc(p.status)}</span><span>${tag(s.state)}</span>${p.om?`<a class="lk" href="${esc(p.contract_om?p.contract_om.link:p.om.link)}" target="_blank" rel="noopener" title="OpenMetadata から同期: ${esc(p.om.synced.join(', '))}">OpenMetadata と同期 ↗</a>`:""}</div></div></div>
   <div style="margin:14px 0" id="gbox"></div>
   <div class="two"><div>
-   ${p.contract&&p.contract.length?`<h2>契約内容</h2><p class="sub">SLA とデータ品質の約束</p><div class="grid" style="margin-bottom:16px">${p.contract.map(c=>`<div class="card"><div class="mut">${esc(c.k)}</div><div style="font-size:1.25em;font-weight:600;margin-top:4px">${esc(c.v)}</div></div>`).join("")}</div>`:""}
-   <h2>説明</h2><p class="sub">目的と利用条件</p><div class="card"><div class="mut">目的</div>${md(p.description)}<div class="mut">利用方法</div>${md(p.usage)}<div class="mut">タグ</div><p style="margin:4px 0">${p.tags.map(t=>`<span class="pill">● ${esc(t)}</span>`).join("")}</p></div>
+   <h2>説明</h2><p class="sub">目的と利用条件</p><div class="card desc"><div class="mut">目的</div>${md(p.description)}<div class="mut">利用方法</div>${md(p.usage)}<div class="mut">タグ</div><p style="margin:4px 0">${p.tags.map(t=>`<span class="pill">● ${esc(t)}</span>`).join("")}</p></div>
    <h2>出力ポート <span class="pill" style="font-size:.7em;vertical-align:middle">IF ${p.outputs.length} 個</span></h2><p class="sub">このデータプロダクトの公開先 (Kafka トピックの鮮度つき)。IF が 2 つ以上のものは、トピックごとに別の API として公開されます</p><div class="card" style="padding:0"><table style="border:0"><thead><tr><th>トピック</th><th>状態</th><th>件数</th><th>最終書き込み</th><th></th></tr></thead><tbody>${ports}</tbody></table></div>
    ${p.iceberg.length||p.trino.length?`<div class="card" style="margin-top:10px"><dl class="kv"><dt>Iceberg</dt><dd>${p.iceberg.map(esc).join(", ")||"-"}</dd><dt>Trino ビュー</dt><dd>${p.trino.map(esc).join(", ")||"-"}</dd><dt>スキーマ</dt><dd>${s.schemas.map(x=>esc(x.subject)+" "+tag(x.state)).join(" ")||"-"}</dd></dl></div>`:""}
    <h2>パイプライン (運用)</h2><p class="sub">Flink ジョブ</p><div class="card"><dl class="kv"><dt>ジョブ</dt><dd>${esc(p.flink_job)}</dd><dt>状態</dt><dd>${tag(s.flink.state)} ${esc(s.flink.detail)}</dd><dt>入力</dt><dd>${p.inputs.map(esc).join(", ")}</dd></dl></div>
+   <h2>API オペレーション</h2><p class="sub">Kafka 出力トピックの AsyncAPI (Developer Hub の API 定義と同じ内容)</p><div id="apiops"><div class="card mut">読み込み中...</div></div>
+   <h2>取得サンプルコード / ライブサンプル</h2><p class="sub">対象クラスタの接続先を埋めたコード例と、トピックの直近レコードをリアルタイムに取得します (個人情報は一部伏せ表示)</p><div id="apisamples"><div class="card mut">読み込み中...</div></div>
   </div><div>
    <h2>インサイト</h2><p class="sub">データプロダクトの KPI</p>
    <div class="kpi"><div class="ic k1">${I("users",28)}</div><div class="b"><small>利用者</small><div class="n">${consumers.length}</div><small>${consumers.map(c=>esc(c.name)).join(", ")||"なし"}</small></div></div>
    <div class="kpi" id="scorebox"><div class="ic k2">${I("trophy",28)}</div><div class="b" style="flex:1"><small>データプロダクトスコア</small><div class="n">${sc.v} <span style="font-size:calc(14px*var(--fs,1.15));color:${sc.col}">${sc.label}</span></div><div class="bar"><i style="width:${sc.v}%;background:${sc.col}"></i></div></div></div>
    <div class="card" style="margin-bottom:10px;padding:10px 14px"><small class="mut">スコアの内訳</small>${sc.checks.map(c=>`<div style="display:flex;justify-content:space-between;font-size:calc(13px*var(--fs,1.15))"><span>${c[1]?`<span style="color:var(--ok)">${I("check",15)}</span>`:`<span class="mut">${I("circle",15)}</span>`} ${esc(c[0])}</span><span class="mut">${c[1]?c[2]:0}/${c[2]}</span></div>`).join("")}</div>
+   ${contractCard(p,s)}
    <h2>サポート</h2><p class="sub">連絡先</p><div class="card"><b>${esc(team(p.team))}</b><br><span class="mut">このデータプロダクトを所有するチームに連絡してください。</span></div>
    <h2>ユースケース</h2><p class="sub">このデータプロダクトが生む価値</p><div class="card">${consumers.length?consumers.map(c=>`<div>• ${esc(c.name)} <span class="mut">(${esc(domOf(c.domain).name)})</span></div>`).join(""):'<span class="mut">まだ利用されていません。</span>'}</div>
    <h2>関連リンク</h2><p class="sub">基盤コンソールと OpenMetadata</p><div class="card">
@@ -282,19 +573,20 @@ function pageMap(){const f=route.q,q=$("#q").value,E=entities(),R=edges(E);
   document.querySelectorAll("#mapmode [data-m]").forEach(b=>b.onclick=()=>{MAPMODE=b.dataset.m;localStorage.setItem("mapmode",MAPMODE);pageMap()});
   document.querySelectorAll("[data-f]").forEach(s=>s.onchange=()=>{route.q[s.dataset.f]=s.value;pageMap()});mountGraph($("#gbox"),g)}
 
-function pageDomains(){const E=entities();$("#main").innerHTML=`<div class="crumb">Datamesh Console › ドメイン</div><h1>ドメイン</h1><p class="sub">データの所有範囲 (ドメイン) ごとの状況</p>
+function pageDomains(){pageDomains0();const T=(CAT.topics||[]);if(T.length)$("#main").insertAdjacentHTML("beforeend",`<h2 style="margin-top:22px">承認済みの Kafka トピック (${T.length})</h2><p class="sub">チャットボットで承認し、OpenMetadata / Developer Hub に登録したトピック</p><div class="grid">${T.map(t=>`<div class="card pc"><b style="font-family:ui-monospace,monospace">${esc(t.name)}</b><p>${esc(t.description||"")}</p><div><span class="pill">${esc(t.site)}サイト</span></div></div>`).join("")}</div>`)}
+function pageDomains0(){const E=entities();$("#main").innerHTML=`<div class="crumb">Datamesh Console › ドメイン</div><h1>ドメイン</h1><p class="sub">データの所有範囲 (ドメイン) ごとの状況</p>
   <div class="grid">${CAT.domains.map(d=>{const ps=CAT.products.filter(p=>p.domain==d.id),bad=ps.filter(p=>stOf(p.id)?.state!="ok").length,apps=CAT.apps.filter(a=>a.domain==d.id);
    return`<a class="card pc dom" style="border-left-color:${d.color}" href="#/products?domain=${d.id}"><b>${esc(d.name)}</b><p>${esc(d.description)}</p><div><span class="pill">データプロダクト ${ps.length}</span><span class="pill">アプリ/利用者 ${apps.length}</span></div><div style="margin-top:6px">${ps.length?(bad?`<span class="tag t-warn">要確認 ${bad} 件</span>`:'<span class="tag t-ok">すべて正常</span>'):'<span class="mut" style="font-size:calc(12px*var(--fs,1.15))">データプロダクトなし</span>'}</div></a>`}).join("")}</div>`}
 
 function parse(){const h=location.hash.replace(/^#\/?/,""),[path,qs]=h.split("?"),seg=path.split("/");const q={domain:"",team:"",type:"",health:""};
   new URLSearchParams(qs||"").forEach((v,k)=>q[k]=v);route={p:seg[0]||"products",id:seg[1],q:route.p==(seg[0]||"products")&&!qs?route.q||q:q}}
-function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,incidents:pageIncidents}[route.p]||pageProducts)()}
+function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,incidents:pageIncidents,chat:pageChat}[route.p]||pageProducts)()}
 $("#q").oninput=()=>{if(route.p=="map")pageMap();else{if(route.p!="products"||route.id)location.hash="#/products";else pageProducts()}};
 window.onhashchange=render;
 async function load(){try{[CAT,ST]=await Promise.all([fetch("/api/catalog").then(r=>r.json()),fetch("/api/status").then(r=>r.json())]);
   try{const o=await fetch("/api/openmetadata").then(r=>r.json());OM=o.ok?o.items:[]}catch(e){}
   $("#mode").textContent=ST.mock?"モックデータ":"";render()}catch(e){$("#main").textContent="読み込み失敗: "+e}}
-load();setInterval(async()=>{if(route.p=="products"&&!route.id||route.p=="domains"){try{ST=await fetch("/api/status").then(r=>r.json());render()}catch(e){}}},30000);
+handleAuthCallback().catch(()=>{}).then(()=>{if(window.top!==window)return;load();chatLive()});setInterval(async()=>{if(route.p=="products"&&!route.id||route.p=="domains"){try{ST=await fetch("/api/status").then(r=>r.json());render()}catch(e){}}},30000);
 
 
 </script><script src="/settings.js"></script></body></html>

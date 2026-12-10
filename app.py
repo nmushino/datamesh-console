@@ -6,7 +6,7 @@ import re, html
   LAKEKEEPER_URL=http://dataproducts-lakekeeper:8181  TRINO_URL=http://trino:8080  MINIO_URL=http://minio:9000
   KAFKA_BOOTSTRAP=host:9092 (kafka-python が入っている場合のみ。トピックの件数/鮮度)
 """
-import json, os, time, urllib.request, urllib.parse, urllib.error, concurrent.futures as cf
+import json, os, time, threading, urllib.request, urllib.parse, urllib.error, concurrent.futures as cf
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -78,26 +78,52 @@ def c_lakekeeper(): return _multi("LAKEKEEPER_URL", "/health")
 def c_simple(env, path):
     return lambda: _multi(env, path)
 
-def c_kafka():
-    b = os.environ.get("KAFKA_BOOTSTRAP")
-    if not b: return None
+def _kafka_site(bootstrap, want):
+    """1 サイト分: 対象トピックの件数と最終レコード時刻 (confluent-kafka。外部リスナーは認証なし)。"""
+    from confluent_kafka import Consumer, TopicPartition
+    c = Consumer({"bootstrap.servers": bootstrap, "group.id": "datamesh-console-status", "enable.auto.commit": False,
+                  "socket.timeout.ms": 5000, "session.timeout.ms": 10000})
     try:
-        from kafka import KafkaConsumer, TopicPartition
-        c = KafkaConsumer(bootstrap_servers=b, request_timeout_ms=4000, consumer_timeout_ms=3000)
-        topics = {}
-        for t in c.topics():
-            tps = [TopicPartition(t, p) for p in (c.partitions_for_topic(t) or [])]
-            end = c.end_offsets(tps); beg = c.beginning_offsets(tps)
-            count = sum(end[p] - beg[p] for p in tps); last = None
-            for tp in tps:                      # 最終レコードの時刻 = 鮮度
-                if end[tp] > beg[tp]:
-                    c.assign([tp]); c.seek(tp, end[tp] - 1)
-                    for m in c.poll(timeout_ms=1500).get(tp, []): last = max(last or 0, m.timestamp)
-            topics[t] = dict(count=count, last_ts=last)
+        md = c.list_topics(timeout=6)
+        topics, tail = {}, []
+        for t, tm in md.topics.items():
+            if t not in want or tm.error is not None: continue
+            count = 0
+            for pid in tm.partitions:
+                lo, hi = c.get_watermark_offsets(TopicPartition(t, pid), timeout=4)
+                count += hi - lo
+                if hi > lo: tail.append(TopicPartition(t, pid, hi - 1))
+            topics[t] = dict(count=count, last_ts=None)
+        if tail:                                   # 最終レコードの時刻 = 鮮度 (全パーティションをまとめて 1 回で読む)
+            c.assign(tail); got, end = 0, time.time() + 4
+            while got < len(tail) and time.time() < end:
+                m = c.poll(0.5)
+                if m is None or m.error(): continue
+                got += 1; ts = m.timestamp()[1]
+                if ts and m.topic() in topics: topics[m.topic()]["last_ts"] = max(topics[m.topic()]["last_ts"] or 0, ts)
+        return topics
+    finally:
         c.close()
-        return dict(reachable=True, topics=topics)
-    except ImportError: return dict(reachable=None, error="kafka-python 未導入", topics={})
-    except Exception as e: return dict(reachable=False, error=str(e)[:120], topics={})
+
+def c_kafka():
+    sites = [os.environ["SITE_%s_BOOTSTRAP" % x] for x in "ABC" if os.environ.get("SITE_%s_BOOTSTRAP" % x)]
+    if not sites and os.environ.get("KAFKA_BOOTSTRAP"): sites = [os.environ["KAFKA_BOOTSTRAP"]]
+    if not sites: return None
+    want = {t for p in DEF["products"] for t in p["inputs"] + p["outputs"]} | {t for a in DEF["apps"] for t in a["produces"] + a["consumes"]}
+    try:
+        import confluent_kafka  # noqa: F401
+    except ImportError: return dict(reachable=None, error="confluent-kafka 未導入", topics={})
+    topics, errs = {}, []
+    with cf.ThreadPoolExecutor(len(sites)) as ex:
+        futs = [ex.submit(_kafka_site, b, want) for b in sites]
+        for f in futs:
+            try:
+                for t, v in f.result().items():
+                    o = topics.get(t)
+                    topics[t] = v if not o else dict(count=o["count"] + v["count"], last_ts=max(o["last_ts"] or 0, v["last_ts"] or 0) or None)
+            except Exception as e: errs.append(str(e)[:80])
+    if not topics and errs: return dict(reachable=False, error=errs[0], topics={})
+    return dict(reachable=True, topics=topics, sites=len(sites), errors=errs)
 
 def collect_live():
     with cf.ThreadPoolExecutor(8) as ex:
@@ -160,7 +186,7 @@ def evaluate(raw):
                 run = [j for j in r["jobs"] if j["state"] == "RUNNING"]
                 st = "ok" if run else "down"; d = f"RUNNING ジョブ {len(run)} / {len(r['jobs'])}"
             if p["id"] == "apicurio": d = f"スキーマ {len(r['subjects'])} 件"
-            if p["id"] == "kafka": d = f"トピック {len(r['topics'])} 件"
+            if p["id"] == "kafka": d = f"トピック {len(r['topics'])} 件 / {r.get('sites', 1)} サイト" + (" (一部接続不可)" if r.get("errors") else "")
         plat[p["id"]] = dict(p, state=st, detail=d)
     products = []
     for p in DEF["products"]:
@@ -282,11 +308,29 @@ def catalog_yaml():
             links = "  links:\n    - url: %s\n      title: OpenMetadata データカタログ\n" % q(om + "/dataProduct") if om else ""
             docs.append("apiVersion: backstage.io/v1alpha1\nkind: API\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n%s\n%s  tags:\n    - kafka\n    - kafka-topic\nspec:\n  type: asyncapi\n  lifecycle: production\n  owner: group:default/admins\n  definition: %s\n"
                         % (key, q(key), q(p.get("description") or p["title"]), "\n".join(ann), links, q(json.dumps(asyncapi_doc(p, t, tops, key), ensure_ascii=False))))
+    # 承認済みトピックも API (asyncapi) として載せる (Developer Hub が次回の取り込みで拾う)
+    for t in cat.get("topics", []):
+        key = re.sub(r"[^A-Za-z0-9._-]", "-", "%s-%s" % (t["name"], t["site"].lower() + "site"))[:63].strip("-._")
+        desc = t.get("description") or "%sサイトの Kafka トピック" % t["site"]
+        doc = {"asyncapi": "2.6.0", "info": {"title": t["name"], "version": "1.0", "description": desc},
+               "channels": {t["name"]: {"description": desc, "subscribe": {"operationId": "consume_" + re.sub(r"\W", "_", t["name"]), "message": {"name": t["name"] + "-value", "contentType": "application/json", "payload": {"type": "object"}}}}}}
+        docs.append("apiVersion: backstage.io/v1alpha1\nkind: API\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n    datamesh/site: %s\n  tags:\n    - kafka\n    - kafka-topic\nspec:\n  type: asyncapi\n  lifecycle: production\n  owner: group:default/admins\n  definition: %s\n"
+                    % (key, q(t["name"] + " (" + t["site"] + "サイト)"), q(desc), q(t["site"]), q(json.dumps(doc, ensure_ascii=False))))
     # データプロダクト自体は Resource (type: data-product) として別メニュー「DataProduct」に出す
     for p in cat["products"]:
         docs.append("apiVersion: backstage.io/v1alpha1\nkind: Resource\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n    datamesh/product-id: %s\n  tags:\n    - data-product\nspec:\n  type: data-product\n  lifecycle: production\n  owner: group:default/admins\n"
                     % ("dataproduct-" + p["id"] if not p["id"].startswith("dataproduct-") else p["id"], q(p["title"]), q(p.get("description") or p["title"]), q(p["id"])))
     return "\n---\n".join(docs).encode()
+
+def asyncapi_ops(pid):
+    """データプロダクトの出力トピックごとの AsyncAPI (Developer Hub の API 定義と同じ内容) を返す。"""
+    cat = catalog(); p = next((x for x in cat["products"] if x["id"] == pid), None)
+    if not p: return None
+    tops = [t for t in p.get("outputs", []) if t.startswith("dataproduct-")]
+    ents = [(t, t) for t in tops]
+    if p.get("source_app"):
+        ents += [(t, "%s-%s" % (t, p["source_app"])) for t in p.get("outputs", []) if not t.startswith("dataproduct-")]
+    return [dict(key=k, topic=t, doc=asyncapi_doc(p, t, tops, k)) for t, k in ents]
 
 # ---- OpenMetadata 連携 (設定は settings.json に 0600 で保存。トークンは画面に返さない) ----
 SETTINGS_FILE = os.environ.get("SETTINGS_FILE", os.path.join(HERE, "settings.json"))
@@ -335,10 +379,99 @@ def om_raw(st):
     if items is not None: _OMC = (time.time(), (st["om_url"], items))
     return items, last
 
+_OMCT = {}
+def om_contract(st, dpid):
+    """OpenMetadata のデータ契約 (バージョン/状態/SLA/検証結果) を取得 (30 秒キャッシュ)。無ければ None。"""
+    k = (st["om_url"], dpid); hit = _OMCT.get(k)
+    if hit and time.time() - hit[0] < 30: return hit[1]
+    try: c = om_get("/api/v1/dataContracts/entity?entityId=%s&entityType=dataProduct&fields=*" % dpid, st)
+    except Exception: c = None
+    _OMCT[k] = (time.time(), c); return c
+
+_UNIT = {"second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000, "year": 31536000}
+def contract_view(c, link):
+    """画面用に整形。sla は項目名を日本語にして秒換算 (latency_sec) も持たせる。"""
+    if not c: return None
+    sla = c.get("sla") or {}; items = []
+    def dur(d): return "%s %s" % (d.get("value", d.get("interval", d.get("period"))), d.get("unit", "")) if d else ""
+    def sec(d):
+        n = d.get("value", d.get("interval", d.get("period"))) if d else None
+        return n * _UNIT.get(d.get("unit", ""), 0) if n is not None else None
+    if sla.get("maxLatency"): items.append(dict(key="latency", k="最大レイテンシ (データ鮮度)", v=dur(sla["maxLatency"]), sec=sec(sla["maxLatency"])))
+    if sla.get("refreshFrequency"): items.append(dict(key="refresh", k="更新頻度", v=dur(sla["refreshFrequency"]), sec=sec(sla["refreshFrequency"])))
+    if sla.get("availabilityTime"): items.append(dict(key="avail", k="可用性", v=str(sla["availabilityTime"])))
+    if sla.get("retention"): items.append(dict(key="retention", k="保持期間", v=dur(sla["retention"])))
+    if sla.get("timezone"): items.append(dict(key="tz", k="タイムゾーン", v=sla["timezone"]))
+    cls = (c.get("security") or {}).get("dataClassification")
+    if cls: items.append(dict(key="class", k="データ分類", v=cls))
+    lr = c.get("latestResult") or {}
+    return dict(name=c.get("displayName") or c.get("name"), version=c.get("version"), status=c.get("entityStatus"),
+                updated_at=c.get("updatedAt"), updated_by=c.get("updatedBy"), result=lr.get("status"), result_at=lr.get("timestamp"),
+                sla=items, link=link)
+
 def om_name(x): return x.get("displayName") or x.get("name") or ""
+# ---- 実行時に追加されたアプリ (チャットボット等から POST /api/apps で登録。products.json は書き換えない) ----
+APPS_FILE = os.environ.get("APPS_FILE", "/tmp/extra-apps.json")
+APPS_TOKEN = os.environ.get("APPS_API_TOKEN", "")
+_APP_ID = __import__("re").compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+
+def load_extra_apps():
+    try: return json.load(open(APPS_FILE))
+    except Exception: return []
+
+def save_extra_apps(apps):
+    tmp = APPS_FILE + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f: json.dump(apps, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, APPS_FILE)
+
+# ---- 承認されたトピック (チャットボットの承認ボタンから POST /api/topics で登録。Console と Developer Hub に載る) ----
+TOPICS_FILE = os.environ.get("TOPICS_FILE", "/tmp/extra-topics.json")
+_TOPIC_NAME = __import__("re").compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$")
+
+def load_extra_topics():
+    try: return json.load(open(TOPICS_FILE))
+    except Exception: return []
+
+def save_extra_topics(items):
+    tmp = TOPICS_FILE + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f: json.dump(items, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, TOPICS_FILE)
+
+def validate_topic(b):
+    if not isinstance(b, dict): raise ValueError("JSON オブジェクトが必要です")
+    site = str(b.get("site") or "").upper(); name = str(b.get("name") or "").strip()
+    if site not in ("A", "B", "C"): raise ValueError("site は A / B / C のいずれかにしてください")
+    if not _TOPIC_NAME.match(name): raise ValueError("トピック名が不正です")
+    return dict(site=site, name=name, description=str(b.get("description") or "")[:500], added=_now_iso())
+
+def _now_iso(): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+def validate_app(b):
+    """登録内容を検証して正規化する。consumes はデータプロダクトの出力トピック、feeds は既存アプリの id でなければならない。"""
+    if not isinstance(b, dict): raise ValueError("JSON オブジェクトが必要です")
+    aid = str(b.get("id") or "").strip()
+    if not _APP_ID.match(aid): raise ValueError("id は英小文字・数字・ハイフン (63 文字以内) にしてください")
+    if aid in {a["id"] for a in DEF["apps"]}: raise ValueError("id '%s' は組み込みアプリです (上書きできません)" % aid)
+    topics = {t for p in DEF["products"] for t in p["inputs"] + p["outputs"]} | {t for a in DEF["apps"] for t in a["produces"]}
+    app_ids = {a["id"] for a in DEF["apps"]} | {a["id"] for a in load_extra_apps()} | {aid}
+    lst = lambda k: [str(x) for x in (b.get(k) or [])] if isinstance(b.get(k) or [], list) else (_ for _ in ()).throw(ValueError(k + " は配列にしてください"))
+    consumes, produces, feeds = lst("consumes"), lst("produces"), lst("feeds")
+    bad = [t for t in consumes + produces if t not in topics]
+    if bad: raise ValueError("未知のトピック: " + ", ".join(bad))
+    badf = [f for f in feeds if f not in app_ids]
+    if badf: raise ValueError("未知のアプリ (feeds): " + ", ".join(badf))
+    dom = str(b.get("domain") or "homeoffice"); team = str(b.get("team") or dom)
+    if dom not in {d["id"] for d in DEF["domains"]}: raise ValueError("未知のドメイン: " + dom)
+    return dict(id=aid, name=str(b.get("name") or aid)[:80], type=str(b.get("type") or "consumer"), domain=dom, team=team,
+                produces=produces, consumes=consumes, feeds=feeds, url=str(b.get("url") or "")[:300], added=True)
+
 def catalog():
     """products.json (配線情報) に OpenMetadata のメタ情報 (名称・説明・ドメイン・オーナー・タグ) を重ねる。書き込みはしない。"""
     cat = json.loads(json.dumps(DEF)); st = load_settings()
+    cat["apps"] = cat["apps"] + load_extra_apps()
+    cat["topics"] = load_extra_topics()
     if not st["om_url"]: return cat
     try: items, _ = om_raw(st)
     except Exception: items = None
@@ -372,6 +505,10 @@ def catalog():
         if tg: p["tags"] = tg; synced.append("tags")
         cert = ((dp.get("certification") or {}).get("tagLabel") or {}).get("tagFQN", "")
         if cert: p["certification"] = cert.split(".")[-1]; synced.append("certification")
+        ctv = contract_view(om_contract(st, dp.get("id")), st["om_url"].rstrip("/") + "/dataProduct/" + urllib.parse.quote(dp.get("fullyQualifiedName") or dp.get("name") or "", safe="") + "/contract")
+        if ctv:
+            p["contract_om"] = ctv; synced.append("contract-om")
+            if ctv.get("version") is not None: p["version"] = str(ctv["version"])
         p["om"] = dict(fqn=dp.get("fullyQualifiedName") or dp.get("name"), synced=synced,
                        link=st["om_url"].rstrip("/") + "/dataProduct/" + urllib.parse.quote(dp.get("fullyQualifiedName") or dp.get("name") or "", safe=""))
     return cat
@@ -402,7 +539,7 @@ _cache = (0, None)
 def snapshot():
     global _cache
     if time.time() - _cache[0] < 5 and _cache[1]: return _cache[1]
-    live = any(ENV(k) for k in ("FLINK_URL", "APICURIO_URL", "LAKEKEEPER_URL", "TRINO_URL")) or os.environ.get("KAFKA_BOOTSTRAP")
+    live = any(ENV(k) for k in ("FLINK_URL", "APICURIO_URL", "LAKEKEEPER_URL", "TRINO_URL")) or os.environ.get("KAFKA_BOOTSTRAP") or any(os.environ.get("SITE_%s_BOOTSTRAP" % x) for x in "ABC")
     data = evaluate(collect_live() if live and os.environ.get("MOCK") != "1" else collect_mock())
     _cache = (time.time(), data); return data
 
@@ -411,7 +548,193 @@ class H(BaseHTTPRequestHandler):
     def send(self, code, body, ct):
         self.send_response(code); self.send_header("Content-Type", ct); self.send_header("Cache-Control", "no-store")
         self.end_headers(); self.wfile.write(body)
+    # ---- 承認の認証: Keycloak の署名付きトークン (ロール admin) か、サービス間の X-Console-Token ----
+    _JWKS = None
+    def _jwks(self):
+        if H._JWKS is None:
+            import jwt
+            iss = os.environ.get("OIDC_ISSUER", "").rstrip("/")
+            H._JWKS = jwt.PyJWKClient(os.environ.get("OIDC_JWKS_URL") or iss + "/protocol/openid-connect/certs", cache_keys=True, lifespan=3600)
+        return H._JWKS
+    def _verified_claims(self):
+        auth = self.headers.get("Authorization", "")
+        iss = os.environ.get("OIDC_ISSUER", "").rstrip("/")
+        if not iss or not auth.lower().startswith("bearer "): return None
+        try:
+            import jwt
+            tok = auth.split(" ", 1)[1]
+            c = jwt.decode(tok, self._jwks().get_signing_key_from_jwt(tok).key, algorithms=["RS256"], issuer=iss, options={"verify_aud": False})
+            allowed = [x for x in os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",") if x]
+            return c if (not allowed or c.get("azp") in allowed) else None
+        except Exception as e:
+            print("token verification failed:", str(e)[:120]); return None
+    def _decider(self):
+        """承認・却下をしてよいか判定して、操作者名を返す。不可なら 401/403 を返して None。
+        AUTH_ENFORCE=true で強制。false の間は警告を出して通す。"""
+        import hmac
+        enforce = os.environ.get("AUTH_ENFORCE", "false").lower() == "true"
+        need = set(x for x in os.environ.get("APPROVER_ROLES", "admin").split(",") if x)
+        svc = self.headers.get("X-Console-Token", "")
+        if APPS_TOKEN and svc and hmac.compare_digest(svc, APPS_TOKEN):      # orchestrator 等。操作者は X-Actor (検証済みのユーザー名) を受け取る
+            return self.headers.get("X-Actor") or "service"
+        c = self._verified_claims()
+        if c is None:
+            if enforce: self.send(401, json.dumps(dict(ok=False, error="ログインが必要です (Keycloak)", login=True)).encode(), "application/json"); return None
+            print("WARN: 未認証の承認操作 (AUTH_ENFORCE=false)"); return self.headers.get("X-Forwarded-Email") or self.headers.get("X-Forwarded-User") or "anonymous"
+        who = c.get("preferred_username") or c.get("sub", "unknown")
+        if need and not (need & set(c.get("realm_access", {}).get("roles", []))):
+            if enforce: self.send(403, json.dumps(dict(ok=False, error="承認には役割 %s が必要です" % ",".join(sorted(need)))).encode(), "application/json"); return None
+            print("WARN: ロール不足 (AUTH_ENFORCE=false):", who)
+        return who
+    def _registration(self, pr, approve):
+        """トピック追加/削除の承認で、OpenMetadata・Console・Developer Hub の登録/削除を orchestrator に依頼する。
+        承認した人のトークンをそのまま渡す(orchestrator 側でも検証・操作者を記録)。失敗なら例外。"""
+        kind = pr.get("kind")
+        if not approve or kind not in ("topic_added", "topic_removed"): return None
+        base = os.environ.get("ORCHESTRATOR_URL", "").rstrip("/")
+        if not base: raise ValueError("ORCHESTRATOR_URL が未設定のため、トピックの登録ができません")
+        path = "/api/v1/topics/register" if kind == "topic_added" else "/api/v1/topics/unregister"
+        hdr = {"Content-Type": "application/json"}
+        if self.headers.get("Authorization"): hdr["Authorization"] = self.headers["Authorization"]
+        req = urllib.request.Request(base + path, json.dumps(dict(site=pr["site"], topic=pr["key"])).encode(), hdr, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r: res = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            raise ValueError("登録に失敗しました (HTTP %s): %s" % (e.code, e.read()[:200].decode("utf-8", "replace")))
+        except Exception as e:
+            raise ValueError("登録に失敗しました: %s" % e)
+        if not res.get("ok"): raise ValueError("登録に失敗しました: %s" % json.dumps({k: res.get(k) for k in ("openmetadata", "console")}, ensure_ascii=False))
+        return res
+    def _apps_auth(self):
+        if not APPS_TOKEN: self.send(403, json.dumps(dict(ok=False, error="APPS_API_TOKEN が未設定のためアプリ登録 API は無効です")).encode(), "application/json"); return False
+        import hmac
+        if not hmac.compare_digest(self.headers.get("X-Console-Token", ""), APPS_TOKEN): self.send(401, json.dumps(dict(ok=False, error="トークンが違います")).encode(), "application/json"); return False
+        return True
+    def do_DELETE(self):
+        if self.path.startswith("/api/topics/"):
+            if not self._apps_auth(): return
+            parts = urllib.parse.unquote(self.path.split("/api/topics/", 1)[1].split("?")[0]).split("/", 1)
+            if len(parts) != 2: return self.send(400, json.dumps(dict(ok=False, error="/api/topics/<site>/<name> の形式で指定してください")).encode(), "application/json")
+            site, name = parts[0].upper(), parts[1]
+            cur = load_extra_topics(); new = [t for t in cur if not (t["site"] == site and t["name"] == name)]
+            if len(new) == len(cur): return self.send(404, json.dumps(dict(ok=False, error="登録されたトピックがありません")).encode(), "application/json")
+            save_extra_topics(new); globals()["_cache"] = (0, None)
+            return self.send(200, json.dumps(dict(ok=True, removed=name, site=site)).encode(), "application/json")
+        if not self.path.startswith("/api/apps/"): return self.send(404, b"{}", "application/json")
+        if not self._apps_auth(): return
+        aid = urllib.parse.unquote(self.path.split("/api/apps/", 1)[1].split("?")[0])
+        cur = load_extra_apps(); new = [a for a in cur if a["id"] != aid]
+        if len(new) == len(cur): return self.send(404, json.dumps(dict(ok=False, error="登録されたアプリがありません (組み込みは削除できません)")).encode(), "application/json")
+        save_extra_apps(new); globals()["_cache"] = (0, None)
+        self.send(200, json.dumps(dict(ok=True, removed=aid)).encode(), "application/json")
+    def _json_body(self):
+        return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
     def do_POST(self):
+        if self.path == "/api/watch/k8s":
+            if not self._apps_auth(): return
+            try:
+                import watch
+                b = self._json_body()
+                if b.get("site") not in ("A", "B", "C"): raise ValueError("site は A / B / C")
+                n = watch.ingest_k8s(b["site"], b, DEF["apps"] + load_extra_apps())
+                return self.send(200, json.dumps(dict(ok=True, open=n)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/api-change":     # Tekton (api-change-detection) が送る API 変更イベント。提案を作るだけで、反映は承認後
+            if not self._apps_auth(): return
+            try:
+                import watch
+                p = watch.ingest_api_change(self._json_body())
+                return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None, skipped=p is None)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/api-change/enrich":    # LLM の再解析結果 (watcher が書き込む)。承認前に人が確認・修正する
+            if not self._apps_auth(): return
+            try:
+                import watch
+                b = self._json_body()
+                p = watch.enrich_api_change(str(b.get("id")), b)
+                return self.send(200 if p else 404, json.dumps(dict(ok=bool(p))).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/analyze":          # 人が画面から GitHub の URL を渡す (提案を作るだけ。反映は承認後)
+            try:
+                import analyzer, watch
+                b = self._json_body()
+                url = str(b.get("url", "")).strip()
+                facts = analyzer.analyze(analyzer.fetch(url, os.environ.get("GITHUB_TOKEN", "")))
+                app = analyzer.draft(facts, url)
+                p = watch.add_analysis(url, app, facts, analyzer.catalog_info(app, facts, url))
+                return self.send(200, json.dumps(dict(ok=True, id=p["id"])).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/enrich":
+            if not self._apps_auth(): return
+            try:
+                import watch, analyzer
+                b = self._json_body()
+                pr = watch.get(str(b.get("id")))
+                if not pr or pr["kind"] != "app_analysis": return self.send(404, json.dumps(dict(ok=False)).encode(), "application/json")
+                doms = {d["id"] for d in DEF.get("domains", [])}
+                dom = str(b.get("domain") or "")
+                app = dict(pr["action"]["app"]); app["description"] = str(b.get("description") or "")[:300]; app["team"] = str(b.get("team") or "")[:60]
+                lineage = [str(x)[:120] for x in (b.get("lineage") or []) if isinstance(x, (str,))]
+                p = watch.enrich(pr["id"], app["description"], dom if dom in doms else "", app["team"], lineage, str(b.get("note") or ""),
+                                 analyzer.catalog_info(app, pr["facts"], pr["action"]["app"].get("source", "")))
+                return self.send(200, json.dumps(dict(ok=bool(p))).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/suggest":
+            if not self._apps_auth(): return
+            try:
+                import watch
+                b = self._json_body()
+                known = {t for pr in DEF["products"] for t in pr["outputs"]}
+                cons = [t for t in (b.get("consumes") or []) if t in known]          # 未知のトピックは捨てる
+                p = watch.suggest(str(b.get("id")), cons, str(b.get("note") or ""))
+                return self.send(200 if p else 404, json.dumps(dict(ok=bool(p), consumes=cons)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        m = re.match(r"^/api/proposals/([0-9a-f]{12})/(approve|reject)$", self.path)
+        if m:                                           # 人が画面で承認/却下する
+            import watch
+            who = self._decider()                       # 認証を最初に行う (提案の有無を未認証者に教えない)
+            if who is None: return
+            pr = watch.get(m.group(1))
+            if not pr or pr["status"] != "open": return self.send(404, json.dumps(dict(ok=False, error="対象の提案がありません (処理済み)")).encode(), "application/json")
+            if m.group(2) == "reject":
+                try:
+                    b = self._json_body()
+                    d = watch.make_decision(pr, "rejected", b.get("checks"), b.get("reason"), who)
+                    watch.set_status(pr["id"], "rejected", note=d["reason"], decision=d)
+                    return self.send(200, json.dumps(dict(ok=True)).encode(), "application/json")
+                except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+            try:
+                b = self._json_body()
+                decision = watch.make_decision(pr, "approved", b.get("checks"), b.get("reason"), who, b.get("final"))    # API 変更はチェックリスト未確認なら 400
+                act = pr["action"]
+                reg = self._registration(pr, True)       # トピック追加/削除は、先に登録(失敗したら承認しない)
+                if act["type"] == "register_app":
+                    app_in = dict(act["app"])
+                    if isinstance(b.get("consumes"), list): app_in["consumes"] = [str(x) for x in b["consumes"]]   # 承認時に人が調整できる
+                    a = validate_app(app_in)
+                    save_extra_apps([x for x in load_extra_apps() if x["id"] != a["id"]] + [a])
+                elif act["type"] == "remove_app":
+                    save_extra_apps([x for x in load_extra_apps() if x["id"] != act["id"]])
+                globals()["_cache"] = (0, None)
+                watch.set_status(pr["id"], "approved", decision=decision)
+                return self.send(200, json.dumps(dict(ok=True, action=act["type"], by=who, registration=reg)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/topics":
+            if not self._apps_auth(): return
+            try:
+                t = validate_topic(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}"))
+                cur = [x for x in load_extra_topics() if not (x["site"] == t["site"] and x["name"] == t["name"])] + [t]
+                save_extra_topics(cur); globals()["_cache"] = (0, None)
+                return self.send(200, json.dumps(dict(ok=True, topic=t)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/apps":
+            if not self._apps_auth(): return
+            try:
+                a = validate_app(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}"))
+                cur = [x for x in load_extra_apps() if x["id"] != a["id"]] + [a]
+                save_extra_apps(cur); globals()["_cache"] = (0, None)
+                return self.send(200, json.dumps(dict(ok=True, app=a)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path != "/api/settings": return self.send(404, b"{}", "application/json")
         try:
             b = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
@@ -432,7 +755,34 @@ class H(BaseHTTPRequestHandler):
         except Exception as e: self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
     def do_GET(self):
         if self.path.startswith("/api/status"): return self.send(200, json.dumps(snapshot()).encode(), "application/json")
+        if self.path == "/api/auth-config":
+            return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",")[0] or "chat-ui"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
         if self.path.startswith("/catalog/dataproducts.yaml"): return self.send(200, catalog_yaml(), "text/yaml; charset=utf-8")
+        if self.path.split("?")[0] == "/api/proposals/metrics":     # 承認率・承認までの時間 (kind ごと)
+            import watch
+            return self.send(200, json.dumps(watch.metrics()).encode(), "application/json")
+        if self.path.startswith("/api/proposals"):
+            import watch
+            q =urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            ps = watch.list_proposals((q.get("status") or [None])[0], bool(q.get("needs_llm")))
+            return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]))).encode(), "application/json")
+        if self.path.startswith("/api/samples/"):
+            import samples
+            pid = urllib.parse.unquote(self.path.split("/api/samples/", 1)[1].split("?")[0])
+            pr = next((x for x in catalog()["products"] if x["id"] == pid), None)
+            return self.send(200 if pr else 404, json.dumps(samples.samples_for(DEF, pr) if pr else []).encode(), "application/json")
+        if self.path.startswith("/api/sample/"):
+            import samples
+            u = urllib.parse.urlparse(self.path)
+            topic = urllib.parse.unquote(u.path.split("/api/sample/", 1)[1])
+            known = {t for p in DEF["products"] for t in p["outputs"]}
+            if topic not in known:
+                return self.send(404, json.dumps(dict(ok=False, error="未知のトピック")).encode(), "application/json")
+            n = (urllib.parse.parse_qs(u.query).get("n") or ["5"])[0]
+            return self.send(200, json.dumps(samples.live_sample(DEF, topic, n if n.isdigit() else 5), default=str).encode(), "application/json")
+        if self.path.startswith("/api/asyncapi/"):
+            r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
+            return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
         if self.path == "/api/catalog": return self.send(200, json.dumps(catalog()).encode(), "application/json")
         if self.path.split("?")[0].rstrip("/") == "/marketplace":   # 旧 URL は /console へ転送 (#以降はブラウザが引き継ぐ)
             self.send_response(301); self.send_header("Location", "/console"); self.end_headers(); return
@@ -456,4 +806,14 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8088"))
     print(f"Datamesh Console http://localhost:{port}/console  OpsManager http://localhost:{port}/opsmanager  (mode: {'mock' if snapshot()['mock'] else 'live'})")
+    def _watch_loop():          # Kafka トピック / Apicurio スキーマの変化を定期的に検知 (提案を作るだけで、反映は人の承認後)
+        import watch, samples
+        time.sleep(30)
+        while True:
+            try:
+                watch.collect_own(["A", "B", "C"], lambda x: samples.site_info(x)["registry"] if os.environ.get("SITE_%s_REGISTRY" % x) else "",
+                                  lambda x: os.environ.get("SITE_%s_BOOTSTRAP" % x, ""))
+            except Exception as e: print("watch error:", e)
+            time.sleep(int(os.environ.get("WATCH_INTERVAL", "300")))
+    threading.Thread(target=_watch_loop, daemon=True).start()
     ThreadingHTTPServer((os.environ.get("HOST", "127.0.0.1"), port), H).serve_forever()

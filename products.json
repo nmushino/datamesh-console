@@ -468,5 +468,21 @@
       "consumes": [],
       "feeds": []
     }
-  ]
+  ],
+  "topic_sites": {
+    "dataproduct-order-events": "A",
+    "dataproduct-assembly-dispatch": "B",
+    "dataproduct-assembly-order-work": "B",
+    "dataproduct-component-stock-decrement": "B",
+    "dataproduct-component-stock-quantity": "B",
+    "dataproduct-customer-360": "B",
+    "dataproduct-inventory-events": "B",
+    "dataproduct-stockout-risk": "B",
+    "inventory_turnover": "B",
+    "orders-up": "B",
+    "dataproduct-assembly-lead-time-qdca10": "C",
+    "dataproduct-assembly-lead-time-qdca10pro": "C",
+    "dataproduct-sales-trends-5m": "C",
+    "dataproduct-sales-trends-daily": "C"
+  }
 }

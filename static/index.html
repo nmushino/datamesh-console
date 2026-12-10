@@ -205,9 +205,15 @@ async function loadOM(){const el=document.getElementById("omsec");let r;try{r=aw
   if(!r.ok){el.innerHTML=`<h2>OpenMetadata のデータプロダクト</h2><div class="banner" style="border-radius:8px">OpenMetadata に接続できません: ${esc(r.error)} (「設定」から URL / トークンを確認してください)</div>`;return}
   const st=id=>LAST?.products.find(p=>p.id==id);
   el.innerHTML=`<h2>OpenMetadata のデータプロダクト (${r.items.length}) <span class="mut" style="text-transform:none">v${esc(r.version)} · ${esc(r.url)}</span></h2><div class="omg">`+r.items.map(i=>{const p=st(i.local);
-    return `<div class="omc"><b>${esc(i.name)} ${p?tag(p.state):'<span class="tag t-unknown">基盤と未対応</span>'}</b><p>${esc(i.description||"説明なし")}</p>
+    return `<div class="omc"><b>${esc(i.name)} ${p?tag(p.state):'<span class="tag t-unknown">基盤と未対応</span>'}</b><p title="${esc(i.description||"")}">${esc(shortDesc(i.description))}</p>
     <p>ドメイン: ${esc(i.domains.join(", ")||"-")} / オーナー: ${esc(i.owners.join(", ")||"-")} / アセット ${i.assets} 件${p?` / 対応: ${esc(p.title)}`:""}</p><a href="${esc(i.link)}" target="_blank" rel="noopener">OpenMetadata で開く ↗</a></div>`}).join("")+"</div>"}
 
+function shortDesc(t){if(!t)return"説明なし";
+  let s=t.split(/\s*#{1,4}\s/)[0];                       // 見出し (契約内容など) より前だけ
+  s=s.replace(/[*_`>]+/g,"").replace(/\s+/g," ").trim();
+  const m=s.match(/^(.{1,70}?[。.!?！？])(\s|$)/);       // 最初の一文
+  if(m)return m[1];
+  return s.length>70?s.slice(0,70)+"…":(s||"説明なし")}
 const LKN={flink:"Flink Web UI",kafka:"Kafka コンソール",apicurio:"Apicurio Registry",lakekeeper:"Lakekeeper (Iceberg REST)",minio:"MinIO",trino:"Trino"};
 async function load(){try{render(await (await fetch("api/status")).json())}catch(e){document.getElementById("ts").textContent="取得失敗: "+e}}
 window.addEventListener("settings-saved",()=>{load()});document.getElementById("rf").onclick=load;load();setInterval(load,15000);
