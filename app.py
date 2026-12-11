@@ -75,6 +75,33 @@ def _multi(env, path):
 
 def c_lakekeeper(): return _multi("LAKEKEEPER_URL", "/health")
 
+_SA = "/var/run/secrets/kubernetes.io/serviceaccount/"
+
+def c_skupper():
+    """Skupper (VAN) の状態。DH の Site リソースの status.network には、ネットワークに参加している全サイトと
+    そのリンクの稼働が入っているので、この 1 回の読み取りで A/B/C との接続をまとめて確認できる。
+    SKUPPER_NAMESPACE / SKUPPER_SITE (Site の名前) が未設定なら確認しない。"""
+    ns, name = os.environ.get("SKUPPER_NAMESPACE", "").strip(), os.environ.get("SKUPPER_SITE", "").strip()
+    if not ns or not name: return None
+    import ssl
+    try:
+        tok = open(_SA + "token").read().strip()
+        ctx = ssl.create_default_context(cafile=_SA + "ca.crt")
+        url = f"https://{os.environ['KUBERNETES_SERVICE_HOST']}:{os.environ.get('KUBERNETES_SERVICE_PORT', '443')}/apis/skupper.io/v2alpha1/namespaces/{ns}/sites/{name}"
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "Bearer " + tok}), timeout=6, context=ctx) as r:
+            st = (json.loads(r.read()) or {}).get("status") or {}
+    except urllib.error.HTTPError as e:
+        return dict(reachable=False, error=f"Site を読めません (HTTP {e.code}。権限か名前を確認)")
+    except Exception as e:
+        return dict(reachable=False, error=str(e)[:120])
+    ready = next((c for c in st.get("conditions", []) if c.get("type") == "Ready"), {})
+    sites = {}
+    for n in st.get("network") or []:
+        links = n.get("links") or []
+        sites[n.get("name", "")] = dict(links=len(links), up=sum(1 for l in links if l.get("operational")))
+    return dict(reachable=True, ready=ready.get("status") == "True", message=ready.get("message") or st.get("message", ""),
+                sites=sites, count=st.get("sitesInNetwork"), me=name)
+
 def c_simple(env, path):
     return lambda: _multi(env, path)
 
@@ -129,7 +156,7 @@ def collect_live():
     with cf.ThreadPoolExecutor(8) as ex:
         fs = dict(flink=ex.submit(c_flink), apicurio=ex.submit(c_apicurio), lakekeeper=ex.submit(c_lakekeeper),
                   trino=ex.submit(c_simple("TRINO_URL", "/v1/info")), minio=ex.submit(c_simple("MINIO_URL", "/minio/health/live")),
-                  kafka=ex.submit(c_kafka))
+                  kafka=ex.submit(c_kafka), skupper=ex.submit(c_skupper))
         return {k: v.result() for k, v in fs.items()}
 
 def collect_mock():
@@ -146,6 +173,8 @@ def collect_mock():
     subs = sorted({s for p in DEF["products"] for s in p["subjects"]} - {"qdca10pro-lead-time-value"})
     return dict(flink=dict(reachable=True, jobs=[j for j in jobs if "qdca10pro" not in j["name"]]),
                 apicurio=dict(reachable=True, subjects=subs), lakekeeper=dict(reachable=True),
+                skupper=dict(reachable=True, ready=True, message="OK", count=4, me="skupper-rhdh",
+                             sites={"skupper-rhdh": dict(links=6, up=6), "skupper-asite": dict(links=4, up=4), "skupper-bsite": dict(links=2, up=2), "skupper-csite": dict(links=0, up=0)}),
                 trino=dict(reachable=True), minio=dict(reachable=True), kafka=dict(reachable=True, topics=topics), _mock=True)
 
 # ---- 判定 ----
@@ -173,6 +202,18 @@ def _flink_out(t, p, js):
     return dict(topic=t, state=st, count=count, age=a, rate=rate, source="flink",
                 detail="Flink シンクの書き込み件数 (ジョブ開始後の累計)")
 
+def _skupper_state(r):
+    """Skupper の判定。Site が Ready でない、または期待するサイトが見えない → down。
+    全サイトが見えていて、稼働していないリンクがある → warn (冗長なリンクの不通を含む)。"""
+    want = [x.strip() for x in os.environ.get("SKUPPER_EXPECT", "skupper-asite,skupper-bsite,skupper-csite").split(",") if x.strip()]
+    sites = r.get("sites") or {}
+    missing = [w for w in want if w not in sites]
+    links = sum(v["links"] for v in sites.values()); up = sum(v["up"] for v in sites.values())
+    if not r.get("ready"): return "down", f"Site が Ready ではありません: {r.get('message') or '不明'}"
+    if missing: return "down", "見えないサイト: " + ", ".join(missing)
+    msg = f"{len(sites)} サイト接続 / リンク {up}/{links} 稼働"
+    return ("ok", msg) if up == links else ("warn", msg + " (未稼働のリンクあり)")
+
 def evaluate(raw):
     plat = {}
     for p in DEF["platform"]:
@@ -186,6 +227,7 @@ def evaluate(raw):
                 run = [j for j in r["jobs"] if j["state"] == "RUNNING"]
                 st = "ok" if run else "down"; d = f"RUNNING ジョブ {len(run)} / {len(r['jobs'])}"
             if p["id"] == "apicurio": d = f"スキーマ {len(r['subjects'])} 件"
+            if p["id"] == "skupper": st, d = _skupper_state(r)
             if p["id"] == "kafka": d = f"トピック {len(r['topics'])} 件 / {r.get('sites', 1)} サイト" + (" (一部接続不可)" if r.get("errors") else "")
         plat[p["id"]] = dict(p, state=st, detail=d)
     products = []
@@ -379,6 +421,16 @@ def om_raw(st):
     if items is not None: _OMC = (time.time(), (st["om_url"], items))
     return items, last
 
+_OMD = (0, None)
+def om_domains(st):
+    """OpenMetadata のドメイン一覧 (30 秒キャッシュ)。取れなければ None。"""
+    global _OMD
+    if _OMD[1] and _OMD[1][0] == st["om_url"] and time.time() - _OMD[0] < 30: return _OMD[1][1]
+    try: items = om_get("/api/v1/domains?limit=100", st).get("data", [])
+    except Exception: return None
+    _OMD = (time.time(), (st["om_url"], items))
+    return items
+
 _OMCT = {}
 def om_contract(st, dpid):
     """OpenMetadata のデータ契約 (バージョン/状態/SLA/検証結果) を取得 (30 秒キャッシュ)。無ければ None。"""
@@ -511,6 +563,12 @@ def catalog():
             if ctv.get("version") is not None: p["version"] = str(ctv["version"])
         p["om"] = dict(fqn=dp.get("fullyQualifiedName") or dp.get("name"), synced=synced,
                        link=st["om_url"].rstrip("/") + "/dataProduct/" + urllib.parse.quote(dp.get("fullyQualifiedName") or dp.get("name") or "", safe=""))
+    # データプロダクトがまだ入っていない OpenMetadata のドメインも、一覧に載せる (OpenMetadata のドメインがすべて見えるように)
+    for d in om_domains(st) or []:
+        nm = om_name(d)
+        if not nm or dom_by.get(norm(nm)) or dom_by.get(norm(d.get("name"))): continue
+        did = norm(nm); dom_by[did] = did
+        cat["domains"].append(dict(id=did, name=nm, color=pal[len(cat["domains"]) % len(pal)], description=html.unescape((d.get("description") or "").strip())[:300] or "OpenMetadata のドメイン"))
     return cat
 
 def om_fetch():
@@ -661,6 +719,13 @@ class H(BaseHTTPRequestHandler):
                 import watch
                 p = watch.ingest_api_change(self._json_body())
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None, skipped=p is None)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/gpu-stall":      # watcher の GPU ノード待機が長引いたときの通知 (提案として表示するだけ)
+            if not self._apps_auth(): return
+            try:
+                import watch
+                p = watch.ingest_gpu_stall(self._json_body())
+                return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/api-change/enrich":    # LLM の再解析結果 (watcher が書き込む)。承認前に人が確認・修正する
             if not self._apps_auth(): return

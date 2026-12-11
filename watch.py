@@ -224,6 +224,28 @@ CHECKLIST_VERSION = "v0"
 CHECKLIST_IDS = ("technical", "semantic", "safety", "impact", "evidence")    # 画面の REVIEW_ITEMS と同じ順序
 
 
+def checklist_plan(ctype, bcount, changelog, watched):
+    """変更の影響がある確認項目だけを必須にする。戻り値: (必須の id 一覧, {対象外の id: 理由})。
+    API・スキーマの差分が無く設定ファイルだけの変更なら、技術・意味の確認は対象外にする。"""
+    api = bool(bcount) or bool(changelog) or ctype in ("breaking", "initial")
+    sql = any(re.search(r"\.sql$|db/|schema/|migration", f) for f in watched)
+    skipped = {}
+    if not (api or sql):
+        skipped["technical"] = "API・スキーマの差分なし (設定ファイル等の変更のみ)"
+        skipped["semantic"] = "項目の定義・用語に影響する差分なし"
+    if not (api or sql or watched):
+        skipped["safety"] = "利用者・権限・公開範囲に影響する変更なし"
+        skipped["impact"] = "下流の連携に影響する変更なし"
+    return [k for k in CHECKLIST_IDS if k not in skipped], skipped
+
+
+def required_checks(p):
+    """承認に必要な確認項目。記録が無い古い提案は全項目 (対象外は検知時に決めたものだけ)。"""
+    req = (p.get("review") or {}).get("checklist_required")
+    ok = [k for k in req if k in CHECKLIST_IDS] if isinstance(req, list) else []
+    return ok or list(CHECKLIST_IDS)
+
+
 def needs_checklist(p):
     """API 変更の提案は、承認時にチェックリスト全項目の確認が必要 (検知失敗は対象外)。"""
     return p.get("kind") == "api_change" and (p.get("event") or {}).get("changeType") != "detect-failed"
@@ -263,7 +285,7 @@ def make_decision(p, outcome, checks, reason, who, final=None):
     """承認/却下の記録を作る。承認で必要なチェックが揃っていなければ ValueError。"""
     checks = checks if isinstance(checks, dict) else {}
     if outcome == "approved" and needs_checklist(p):
-        missing = [k for k in CHECKLIST_IDS if checks.get(k) is not True]
+        missing = [k for k in required_checks(p) if checks.get(k) is not True]
         if missing:
             raise ValueError("チェックリストが未確認です: %s" % ", ".join(missing))
     llm = None
@@ -372,6 +394,21 @@ def _s(v, n):
     return str(v if v is not None else "")[:n]
 
 
+_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def _commits(v, n=30):
+    """コミット履歴 (sha と件名)。sha は 16 進のみ、件名は表示専用でチャットへの依頼文には入れない。"""
+    out = []
+    for c in (v if isinstance(v, list) else [])[:n]:
+        if isinstance(c, dict) and _SHA_RE.match(_s(c.get("sha"), 40)):
+            d = dict(sha=_s(c.get("sha"), 40), subject=_s(c.get("subject"), 120))
+            if c.get("body"):
+                d["body"] = _s(c.get("body"), 600)       # コミット本文 (変更の理由。表示と AI の再解析用)
+            out.append(d)
+    return out
+
+
 def _items(v, n):
     """oasdiff の変更一覧を表示用に絞る (id は英数字記号のみ。説明文は表示専用で、チャットへの依頼文には入れない)。"""
     out = []
@@ -422,12 +459,16 @@ def ingest_api_change(ev):
         if p["status"] == "open" and "event" not in p:   # 処理済み (承認/却下) や再送 (同じコミット) は上書きしない
             p["event"] = dict(app=app, changeType=ctype, specPath=_s(ev.get("specPath"), 200), graphqlPath=_s(ev.get("graphqlPath"), 200), baseRevision=_s(ev.get("baseRevision"), 64),
                               headRevision=head, repoUrl=_s(ev.get("repoUrl"), 300), prUrl=_s(ev.get("prUrl"), 300),
-                              breaking=breaking, breakingCount=bcount, changelog=_items(ev.get("changelog"), 50), watchedFiles=watched,
+                              breaking=breaking, breakingCount=bcount, changelog=_items(ev.get("changelog"), 50), watchedFiles=watched, commits=_commits(ev.get("commits")),
+                              schemaDiff=_s(ev.get("schemaDiff"), 20000), sourceDiff=_s(ev.get("sourceDiff"), 20000),   # AI の再解析用 (CI 側で秘密情報は伏せ済み)
                               pipelineRun=_s(ev.get("pipelineRun"), 63), pipelineStatus=pstatus, detectedAt=_s(ev.get("detectedAt"), 40))
             # 承認者 (データプラットフォームエンジニア) が最初に見る、機械で判定済みの項目
             p["review"] = dict(risk="high" if (ctype in ("breaking", "detect-failed") or bcount) else ("medium" if watched else "low"),
                                auto_checks=dict(spec_found=bool(ev.get("specPath") or ev.get("graphqlPath")), breaking_count=bcount, pipeline_ok=(pstatus in ("Succeeded", "Completed", ""))),
                                checklist_version="v0")
+            req, skipped = checklist_plan(ctype, bcount, p["event"]["changelog"], watched)
+            p["review"]["checklist_required"] = req
+            p["review"]["checklist_skipped"] = skipped
         st["updated"] = _now()
         _save(st)
         return p
@@ -446,5 +487,52 @@ def enrich_api_change(pid, analysis):
         p["llm"] = clean_analysis(analysis)
         p["llm"]["at"] = _now()
         p["needs_llm"] = False
+        _save(st)
+        return p
+
+
+# ---------------- GPU マシン起動の滞り (watcher が送る) ----------------
+_MS_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$")
+_GPU_STATES = {"waiting": "滞っています", "timeout": "確保できませんでした", "ready": "完了しました"}
+
+
+def ingest_gpu_stall(ev):
+    """ウォッチャーの GPU ノード待機が長引いたときの通知。ジョブごとに 1 件の提案 (key=MachineSet@ジョブ) を作り、
+    続報は同じ提案を更新する。GPU が起動したら自動で解消済みにする。通知だけで、何も操作しない。"""
+    ev = ev if isinstance(ev, dict) else {}
+    ms = _s(ev.get("machineSet"), 63)
+    if not _MS_RE.match(ms):
+        raise ValueError("machineSet が不正です")
+    job = _s(ev.get("job"), 63)
+    job = job if _MS_RE.match(job) else "-"
+    state = _s(ev.get("state"), 10)
+    if state not in _GPU_STATES:
+        raise ValueError("state が不正です")
+    num = lambda k: ev.get(k) if isinstance(ev.get(k), int) and 0 <= ev.get(k) < 10**7 else 0
+    waited, limit = num("waitedSeconds"), num("limitSeconds")
+    info = dict(machineSet=ms, job=job, state=state, waitedSeconds=waited, limitSeconds=limit,
+                progress=_s(ev.get("progress"), 200), machinePhase=_s(ev.get("machinePhase"), 40),
+                machineMessage=_s(ev.get("machineMessage"), 300), updatedAt=_now())
+    detail = "MachineSet %s の GPU ノードが %d 分経っても使えません (待機の上限 %d 分)。" % (ms, waited // 60, limit // 60)
+    if info["machinePhase"]:
+        detail += " マシンの状態: %s。" % info["machinePhase"]
+    if info["machineMessage"]:
+        detail += " 理由: %s" % info["machineMessage"]
+    detail += " クラウドの容量やクォータ、ウォッチャーのジョブ (%s) を確認してください。" % job
+    with _LOCK:
+        st = _load()
+        key = "%s@%s" % (ms, job)
+        if state == "ready":
+            _resolve(st, "gpu_stall", "-", key)
+            p = next((x for x in st["proposals"] if x["id"] == _pid("gpu_stall", "-", key)), None)
+        else:
+            p = _add(st, "gpu_stall", "-", key, "GPU マシンの起動が%s: %s" % (_GPU_STATES[state], ms), detail)
+            if p["status"] in ("open", "resolved"):         # 承認済み (確認済み) のものは書き換えない
+                p["status"] = "open"
+                p["title"] = "GPU マシンの起動が%s: %s" % (_GPU_STATES[state], ms)
+                p["detail"] = detail
+        if p is not None and p["status"] != "approved":
+            p["gpu"] = info
+        st["updated"] = _now()
         _save(st)
         return p

@@ -29,6 +29,11 @@
       "id": "trino",
       "name": "Trino",
       "kind": "trino"
+    },
+    {
+      "id": "skupper",
+      "name": "Skupper (サイト間接続)",
+      "kind": "skupper"
     }
   ],
   "products": [

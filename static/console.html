@@ -2,8 +2,8 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Datamesh Console</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOSIgZmlsbD0iIzFiMWIxZiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUgNSkgc2NhbGUoLjc1KSI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTIwIDYgNyAxNHYxNGwxMyA4IDEzLThWMTR6Ii8+PHBhdGggZD0iTTIwIDZ2MzBNNyAxNGwyNiAxNE0zMyAxNCA3IDI4Ii8+PC9nPjxnIGZpbGw9IiNlZTAwMDAiPjxjaXJjbGUgY3g9IjIwIiBjeT0iNiIgcj0iMyIvPjxjaXJjbGUgY3g9IjciIGN5PSIxNCIgcj0iMyIvPjxjaXJjbGUgY3g9IjMzIiBjeT0iMTQiIHI9IjMiLz48Y2lyY2xlIGN4PSI3IiBjeT0iMjgiIHI9IjMiLz48Y2lyY2xlIGN4PSIzMyIgY3k9IjI4IiByPSIzIi8+PGNpcmNsZSBjeD0iMjAiIGN5PSIzNiIgcj0iMyIvPjwvZz48L2c+PC9zdmc+">
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--fg:#1d2433;--mut:#6b7686;--line:#e2e6ec;--acc:#4f2fe0;--accbg:#efecff;--ok:#1a7f4b;--warn:#b7791f;--down:#c0392b;--unk:#8a94a3;--okbg:#e6f4ec;--warnbg:#fbf1dc;--downbg:#fbe7e4;--unkbg:#eceff3;--grid:#d9dde5}
-@media(prefers-color-scheme:dark){:root{--bg:#10141b;--card:#1a202a;--fg:#e6eaf0;--mut:#93a0b2;--line:#2b3442;--acc:#9d8cff;--accbg:#2a2650;--ok:#4cc38a;--warn:#e0a94a;--down:#ef7b6e;--okbg:#17332a;--warnbg:#3a2f16;--downbg:#3b1f1c;--unkbg:#262d39;--grid:#2b3442}}
+:root{--pendbg:#fff8d6;--bg:#f5f6f8;--card:#fff;--fg:#1d2433;--mut:#6b7686;--line:#e2e6ec;--acc:#4f2fe0;--accbg:#efecff;--ok:#1a7f4b;--warn:#b7791f;--down:#c0392b;--unk:#8a94a3;--okbg:#e6f4ec;--warnbg:#fbf1dc;--downbg:#fbe7e4;--unkbg:#eceff3;--grid:#d9dde5}
+@media(prefers-color-scheme:dark){:root{--pendbg:#3a3418;--bg:#10141b;--card:#1a202a;--fg:#e6eaf0;--mut:#93a0b2;--line:#2b3442;--acc:#9d8cff;--accbg:#2a2650;--ok:#4cc38a;--warn:#e0a94a;--down:#ef7b6e;--okbg:#17332a;--warnbg:#3a2f16;--downbg:#3b1f1c;--unkbg:#262d39;--grid:#2b3442}}
 *{box-sizing:border-box}body{margin:0;font:calc(14px*var(--fs,1.15))/1.5 system-ui,-apple-system,"Hiragino Sans",sans-serif;background:var(--bg);color:var(--fg)}
 a{color:inherit}.mut{color:var(--mut)}.md h2,.md h3,.md h4{margin:14px 0 6px;font-size:1.05em}.nbadge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}.chi{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;margin-right:9px;vertical-align:-6px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.25)}.chi svg{width:15px;height:15px;stroke-width:2}.md p{margin:4px 0 10px}.md ul{margin:4px 0 10px;padding-left:22px}.md code{background:rgba(127,127,127,.18);padding:1px 5px;border-radius:4px}
 .top{display:flex;align-items:center;gap:20px;height:56px;padding:0 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
@@ -21,6 +21,7 @@ h1{margin:0;font-size:calc(28px*var(--fs,1.15));line-height:1.2}h2{font-size:cal
 .chips{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0;color:var(--mut)}.chips span{display:inline-flex;align-items:center;gap:5px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r,10px);padding:14px 16px}
 .tag{font-size:calc(11px*var(--fs,1.15));padding:1px 8px;border-radius:99px;font-weight:600;display:inline-block}
+.ktag{font-size:calc(14px*var(--fs,1.15));padding:2px 12px}   /* 提案カード・お知らせの種類ラベル (タイトルと並ぶので大きめ) */
 .t-ok{background:var(--okbg);color:var(--ok)}.t-warn{background:var(--warnbg);color:var(--warn)}.t-down{background:var(--downbg);color:var(--down)}.t-unknown{background:var(--unkbg);color:var(--unk)}.t-acc{background:var(--accbg);color:var(--acc)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--unk)}.s-ok .dot,.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.down{background:var(--down)}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#fl{display:flex;flex-wrap:wrap;gap:8px 10px}.seg{margin-left:auto;display:flex}.seg button{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:6px 12px;cursor:pointer}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}.seg button.on{background:var(--accbg);color:var(--acc)}
@@ -47,7 +48,7 @@ dl.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:0;font-si
 <script>(function(){var d=document.documentElement,g=k=>localStorage.getItem(k);d.dataset.theme=g('th')||'auto';d.dataset.round=g('rd')||'soft';d.dataset.dens=g('dn')||'normal';d.style.setProperty('--fs',g('fs')||'1.15')})()</script></head><body>
 <div class="top"><div class="logo"><svg class="lg" viewBox="6 5.5 28 31" role="img" aria-label="Datamesh Console"><g transform="translate(5 5) scale(.75)"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 7 14v14l13 8 13-8V14z"/><path d="M20 6v30M7 14l26 14M33 14 7 28"/></g><g fill="#ee0000"><circle cx="20" cy="6" r="3.2"/><circle cx="7" cy="14" r="3.2"/><circle cx="33" cy="14" r="3.2"/><circle cx="7" cy="28" r="3.2"/><circle cx="33" cy="28" r="3.2"/><circle cx="20" cy="36" r="3.2"/></g></g></svg><span class="lt"><small>Data Integration Migration</small><b>Datamesh Console</b></span></div>
 <nav class="tabs"><a class="on" href="/console">Datamesh Console</a><a href="/opsmanager">OpsManager</a></nav>
-<div class="search"><input id="q" placeholder="データプロダクトを検索 (名前・タグ・チーム)" autocomplete="off"></div><span class="mut" id="mode"></span></div>
+<div class="search"><input id="q" placeholder="データプロダクトを検索 (名前・タグ・チーム)" autocomplete="off"></div><span class="mut" id="mode"></span><button type="button" class="gear" id="bell" title="通知" aria-label="通知" style="position:relative;margin-left:auto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3a5 5 0 0 0-5 5v3.2c0 .5-.2 1-.5 1.4L5 14.5c-.7.9-.1 2.5 1 2.5h12c1.1 0 1.7-1.6 1-2.5l-1.5-2c-.3-.4-.5-.9-.5-1.4V8a5 5 0 0 0-5-5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="bellc" style="display:none"></span></button><span id="stph" style="width:34px;height:34px;flex:none"></span></div>
 <div class="shell"><nav class="side" id="side"></nav><main id="main">読み込み中…</main></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -263,14 +264,37 @@ function chgDraw(){const cv=document.getElementById("chgcv"),d=window.CHD;if(win
   const cs=getComputedStyle(document.documentElement),mut=cs.getPropertyValue("--mut").trim()||"#888",line=cs.getPropertyValue("--line").trim()||"#ddd";
   window.CHCH=new Chart(cv,{type:"bar",data:{labels:d.labels,datasets:d.present.map(k=>({label:KIND_LBL[k]||k,data:d.cols.map(c=>c[k]||0),backgroundColor:CHK_COL[CHK_ORD.indexOf(k)],borderRadius:3,borderSkipped:false,maxBarThickness:24,stack:"s"}))},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
-      plugins:{legend:{display:false},tooltip:{filter:i=>i.parsed.y>0,callbacks:{title:i=>i[0].label+(d.mode=="h"?" 台":""),footer:items=>"合計 "+items.reduce((a,b)=>a+b.parsed.y,0)+" 件"}}},
+      plugins:{legend:{display:false},tooltip:{filter:i=>i.parsed.y>0,callbacks:{title:i=>{const l=i.length?i[0].label:"";return l+(d.mode=="h"&&l?" 台":"")},footer:items=>items.length?"合計 "+items.reduce((a,b)=>a+b.parsed.y,0)+" 件":"検知なし"}}},
       scales:{x:{stacked:true,grid:{display:false},ticks:{color:mut,autoSkip:true,maxRotation:0,font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,color:mut,font:{size:11}},grid:{color:line}}}}})}
 function chgToggle(i){const c=window.CHCH;if(!c)return;c.setDatasetVisibility(i,!c.isDatasetVisible(i));c.update();const e=document.querySelector('[data-lg="'+i+'"]');if(e)e.style.opacity=c.isDatasetVisible(i)?1:.4}
 function chgSet(m){window.CHMODE=m;const e=document.getElementById("chgc");if(e){e.innerHTML=chgView(window.PLIST||[]);chgDraw()}}
-const KIND_LBL={app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)"};
+const KIND_LBL={app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",gpu_stall:"GPU 起動の滞り"};
 const RISK_LBL={high:["高","#c0392b"],medium:["中","#d68910"],low:["低","#1e8449"]};
 const REVIEW_ITEMS=["技術: スキーマ・型・認証・契約の互換性を確認した","意味: 既存の用語と重複・矛盾せず、項目の定義が根拠と一致する","安全: 個人情報・権限・公開範囲に問題がない","影響: 下流の連携 (リネージ) への影響を確認した","根拠: 判断した仕様・差分の該当箇所を確認した"];
-const REVIEW_IDS=["technical","semantic","safety","impact","evidence"];   // サーバー (watch.CHECKLIST_IDS) と同じ順序
+const REVIEW_IDS=["technical","semantic","safety","impact","evidence"];
+const REVIEW_SHORT={technical:"技術",semantic:"意味",safety:"安全",impact:"影響",evidence:"根拠"};
+// GitHub のリポジトリ URL からだけリンクを組み立てる (それ以外は URL を作らない)。sha は 16 進のみ許可
+const ghBase=u=>{const m=/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(u||"");return m?"https://github.com/"+m[1]+"/"+m[2]:""};
+const isSha=x=>/^[0-9a-f]{7,40}$/.test(x||"");
+const encPath=pth=>String(pth||"").split("/").map(encodeURIComponent).join("/");
+const refLinks=e=>{const gh=ghBase(e.repoUrl),h=isSha(e.headRevision)?e.headRevision:"",b=isSha(e.baseRevision)&&!/^0+$/.test(e.baseRevision)?e.baseRevision:"";
+  const L={compare:gh&&h&&b?["コミット間の差分",gh+"/compare/"+b+"..."+h]:null,commits:[],specs:[],files:[]};
+  if(gh)for(const c of (e.commits||[]).slice(0,5))L.commits.push(["コミット "+c.sha.slice(0,7)+(c.subject?" "+c.subject.slice(0,40):""),gh+"/commit/"+c.sha]);
+  if(gh&&h){for(const sp of [e.specPath,e.graphqlPath].filter(Boolean)){L.specs.push(["仕様 "+sp,gh+"/blob/"+h+"/"+encPath(sp)]);if(b)L.specs.push(["変更前の "+sp,gh+"/blob/"+b+"/"+encPath(sp)])}
+    for(const f of (e.watchedFiles||[]))L.files.push([f+" の変更履歴",gh+"/commits/"+h+"/"+encPath(f)])}
+  return L};
+const refsFor=(k,e)=>{const L=refLinks(e);let a=[];
+  if(k=="technical")a=[L.compare,...L.specs];else if(k=="semantic")a=[...L.specs.slice(0,2),L.compare];
+  else if(k=="safety")a=[...L.files,...L.specs.filter((_,i)=>i%2==0)];else if(k=="impact")a=[L.compare,...L.specs.slice(0,1)];
+  else a=[...L.commits,L.compare,...L.files];
+  const seen=new Set();return a.filter(x=>x&&!seen.has(x[1])&&seen.add(x[1]))};
+const refHtml=(k,e)=>{const r=refsFor(k,e);return r.length?`<div class="mut" style="margin:0 0 4px 22px;font-size:12px">参照: ${r.map(x=>`<a href="${esc(x[1])}" target="_blank" rel="noopener noreferrer">${esc(x[0])}</a>`).join(" · ")}</div>`:""};
+const commitsView=e=>{const cs=e.commits||[];if(!cs.length)return"";const gh=ghBase(e.repoUrl),cmp=refLinks(e).compare;
+  return `<details style="margin:6px 0"><summary class="mut">コミット履歴 ${cs.length} 件${cmp?` — <a href="${esc(cmp[1])}" target="_blank" rel="noopener noreferrer">GitHub で差分を開く</a>`:""}</summary><ul style="margin:2px 0 2px 18px">${cs.map(c=>`<li>${gh?`<a href="${esc(gh+"/commit/"+c.sha)}" target="_blank" rel="noopener noreferrer"><code>${esc(c.sha.slice(0,7))}</code></a>`:`<code>${esc(c.sha.slice(0,7))}</code>`} ${esc(c.subject)}</li>`).join("")}</ul></details>`};
+const checklistView=(p,e,rv)=>{const req=Array.isArray(rv.checklist_required)&&rv.checklist_required.length?rv.checklist_required:REVIEW_IDS,sk=rv.checklist_skipped||{};
+  const skipped=REVIEW_IDS.filter(k=>!req.includes(k));
+  return `<div style="margin:8px 0"><div class="mut">承認チェックリスト (${esc(rv.checklist_version||"v0")}) — 影響のある項目をすべて確認すると承認できます</div>${REVIEW_IDS.filter(k=>req.includes(k)).map(k=>`<label style="display:block;margin:2px 0"><input type="checkbox" class="rv" data-k="${k}" onchange="rvToggle('${p.id}')"> ${esc(REVIEW_ITEMS[REVIEW_IDS.indexOf(k)])}</label>${refHtml(k,e)}`).join("")}
+    ${skipped.length?`<details style="margin:4px 0"><summary class="mut">確認不要 ${skipped.length} 件 (変更の影響なし)</summary><ul style="margin:2px 0 2px 18px">${skipped.map(k=>`<li><b>${esc(REVIEW_SHORT[k])}</b> <span class="mut">${esc(sk[k]||"影響なし")}</span></li>`).join("")}</ul></details>`:""}</div>`};   // サーバー (watch.CHECKLIST_IDS) と同じ順序
 const safeUrl=u=>/^https?:\/\//.test(u||"")?u:"";
 const fmtSec=n=>n==null?"-":n<90?n+" 秒":n<5400?Math.round(n/60)+" 分":n<172800?Math.round(n/3600)+" 時間":Math.round(n/86400)+" 日";
 const AUTO_MIN=20,AUTO_RATE=0.9;   // 自動承認を検討する目安: 処理済み 20 件以上かつ承認率 90% 以上
@@ -281,33 +305,40 @@ const metricsView=mt=>{const ks=Object.keys(mt||{});if(!ks.length)return"";
   return `<div style="margin:0 0 10px"><b>承認の状況</b><div class="mut" style="margin:2px 0 6px">自動承認の目安: 処理済み ${AUTO_MIN} 件以上で承認率 ${AUTO_RATE*100}% 以上。承認率は「承認 ÷ (承認 + 却下)」です。</div>
     <table><thead><tr><th>種類</th><th>件数</th><th>承認待ち</th><th>承認</th><th>却下</th><th>承認率</th><th title="AI の提案が修正なしで承認された割合">AI 一致率</th><th>承認までの中央値</th><th>自動承認の目安</th></tr></thead><tbody>${ks.map(row).join("")}</tbody></table></div>`};
 const CHG_LBL={added:"追加",removed:"削除","type-changed":"型変更",renamed:"名称変更",other:"その他"};
-const llmView=p=>{const l=p.llm;if(!l)return p.needs_llm?`<div class="mut" style="margin:6px 0">AI の再解析待ちです (定期実行で反映されます)。</div>`:"";
+// AI の判定の状態。API の変更はすべて AI が再解析する (検知失敗を除く)。付いていないのは「まだ」であって、不要という意味ではない
+const aiState=p=>p.llm?"done":(p.event&&p.event.changeType=="detect-failed")?"na":p.needs_llm?"pending":"none";
+const AI_PILL={done:["AI 判定済み","#2e7d32"],pending:["AI 判定待ち","#b26a00"],na:["AI 判定の対象外","#777"],none:["AI 判定なし","#777"]};
+const llmView=p=>{const l=p.llm;if(!l){const st=aiState(p);
+  if(st=="pending")return `<div style="margin:8px 0;padding:8px 10px;border:1px solid #b26a00;border-left-width:4px;border-radius:6px;background:rgba(178,106,0,.08)"><b style="color:#b26a00">AI の判定待ちです</b><div style="margin-top:2px">API の変更は、承認の前に AI が要約と意味の変更候補を作ります (検知の失敗を除く)。この提案はまだ作られていないので、下の「AI の再解析」欄はありません。GPU の確保に時間がかかることがあり、定期実行 (15 分ごと) で反映されます。</div><div class="mut" style="margin-top:2px">待たずに承認することもできます。その場合は AI の補助なしで判断してください (AI の一致率の記録には入りません)。</div></div>`;
+  if(st=="na")return `<div class="mut" style="margin:6px 0">AI の判定の対象外です (変更の検知 (CI) が失敗したため、比較する差分がありません)。</div>`;
+  return `<div class="mut" style="margin:6px 0">AI の判定はありません (再解析を実行できませんでした)。AI の補助なしで判断してください。</div>`};
   return `<div style="margin:8px 0" data-llm="1"><div class="mut">AI の再解析 — 内容を直してから承認できます。直した箇所は記録され、AI の改善に使います</div>
-    <div style="margin:4px 0">要約: <input class="llm-sum" style="width:100%" value="${esc(l.summary)}"></div>
+    <div style="margin:4px 0">要約: <textarea class="llm-sum" rows="${Math.min(8,Math.max(2,Math.ceil(String(l.summary||"").length/70)))}" style="width:100%;box-sizing:border-box;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);resize:vertical;line-height:1.5">${esc(l.summary)}</textarea></div>
     ${l.semantic_changes.length?`<table style="margin:4px 0"><thead><tr><th>項目</th><th>変更</th><th>定義 (提案)</th><th>対応する用語</th><th>採用</th></tr></thead><tbody>${l.semantic_changes.map(i=>`<tr class="llm-row" data-field="${esc(i.field)}" data-change="${esc(i.change)}"><td><code>${esc(i.field)}</code></td><td>${esc(CHG_LBL[i.change]||i.change)}</td><td><input class="llm-def" style="width:100%" value="${esc(i.definition)}"></td><td><input class="llm-term" style="width:100%" value="${esc(i.term)}"></td><td><input type="checkbox" class="llm-use" checked></td></tr>`).join("")}</tbody></table>`:`<div class="mut">意味の変更候補はありません。</div>`}
     ${l.note?`<div class="mut">根拠: ${esc(l.note)}</div>`:""}${l.risk_notes?`<div class="mut">注意: ${esc(l.risk_notes)}</div>`:""}</div>`};
 const collectLlm=card=>{const w=card&&card.querySelector("[data-llm]");if(!w)return undefined;
   return {summary:w.querySelector(".llm-sum").value,semantic_changes:[...w.querySelectorAll(".llm-row")].filter(r=>r.querySelector(".llm-use").checked).map(r=>({field:r.dataset.field,change:r.dataset.change,definition:r.querySelector(".llm-def").value,term:r.querySelector(".llm-term").value}))}};
 const apiChangeView=p=>{const e=p.event;if(!e)return"";const rv=p.review||{},rk=RISK_LBL[rv.risk]||["-","#777"],ac=rv.auto_checks||{},pu=safeUrl(e.prUrl),ru=safeUrl(e.repoUrl);
   return `<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="pill" style="border-color:${rk[1]};color:${rk[1]};font-weight:700">リスク ${rk[0]}</span>
-    <span class="pill">仕様 ${ac.spec_found?"あり":"なし"}</span><span class="pill">非互換 ${ac.breaking_count??0} 件</span><span class="pill">CI ${ac.pipeline_ok?"正常":"要確認"}</span>
+    <span class="pill" style="border-color:${AI_PILL[aiState(p)][1]};color:${AI_PILL[aiState(p)][1]};font-weight:700">${AI_PILL[aiState(p)][0]}</span><span class="pill">仕様 ${ac.spec_found?"あり":"なし"}</span><span class="pill">非互換 ${ac.breaking_count??0} 件</span><span class="pill">CI ${ac.pipeline_ok?"正常":"要確認"}</span>
     <span class="pill">コミット ${esc((e.headRevision||"").slice(0,12)||"-")}</span>${pu?`<a class="pill" href="${esc(pu)}" target="_blank" rel="noopener noreferrer">差分を開く</a>`:""}${ru?`<a class="pill" href="${esc(ru)}" target="_blank" rel="noopener noreferrer">リポジトリ</a>`:""}</div>
     ${e.breaking&&e.breaking.length?`<div style="margin:6px 0"><div class="mut">非互換の変更 (oasdiff)</div><ul style="margin:2px 0 2px 18px">${e.breaking.map(b=>`<li>${b.id?`<code>${esc(b.id)}</code> `:""}${esc(b.text)}${b.operation||b.path?` <span class="mut">(${esc(b.operation)} ${esc(b.path)})</span>`:""}</li>`).join("")}</ul></div>`:""}
     ${e.watchedFiles&&e.watchedFiles.length?`<div style="margin:6px 0"><div class="mut">監視対象のファイルの変更</div><ul style="margin:2px 0 2px 18px">${e.watchedFiles.map(f=>`<li><code>${esc(f)}</code></li>`).join("")}</ul></div>`:""}
+    ${commitsView(e)}
     ${e.changelog&&e.changelog.length?`<details style="margin:6px 0"><summary class="mut">変更一覧 ${e.changelog.length} 件</summary><ul style="margin:2px 0 2px 18px">${e.changelog.map(c=>`<li>${esc(c.text||c.id)}</li>`).join("")}</ul></details>`:""}
     ${llmView(p)}
-    ${e.changeType=="detect-failed"?"":`<div style="margin:8px 0"><div class="mut">承認チェックリスト (${esc(rv.checklist_version||"v0")}) — すべて確認すると承認できます</div>${REVIEW_ITEMS.map((t,i)=>`<label style="display:block;margin:2px 0"><input type="checkbox" class="rv" data-k="${REVIEW_IDS[i]}" onchange="rvToggle('${p.id}')"> ${esc(t)}</label>`).join("")}</div>`}`};
+    ${e.changeType=="detect-failed"?"":checklistView(p,e,rv)}`};
 function rvToggle(id){const c=document.querySelector('[data-p="'+id+'"]');if(!c)return;const all=[...c.querySelectorAll(".rv")];c.querySelector(".appr").disabled=!all.every(x=>x.checked)}
 const TGT_LBL={"datamesh-console":"Datamesh Console","openmetadata":"OpenMetadata","developerhub":"Developer Hub"};
 async function loadProposals(){const el=document.getElementById("proposals");if(!el)return;
   let r;try{r=await fetch("/api/proposals").then(r=>r.json())}catch(e){el.innerHTML="";return}
   window.PROPS=Object.fromEntries(r.proposals.map(p=>[p.id,p]));window.PLIST=r.proposals;
   let mt={};try{mt=await fetch("/api/proposals/metrics").then(r=>r.json())}catch(e){}
-  const open=r.proposals.filter(p=>p.status=="open"),done=r.proposals.filter(p=>p.status!="open").slice(0,15);
+  const open=r.proposals.filter(p=>p.status=="open"),doneAll=r.proposals.filter(p=>p.status!="open").sort((a,b)=>(b.decided||b.resolved||b.created)-(a.decided||a.resolved||a.created)),done=doneAll.slice(0,window.DONEN||50);
   window.OPENL=open;if(window.OPENP!==open.length){window.OPENP=open.length;nav()}drawBell();
   const topics=[...new Set(CAT.products.flatMap(p=>p.outputs).filter(t=>t.startsWith("dataproduct-")))];
   const card=p=>{const reg=p.action.type=="register_app";
-    return `<div class="card" style="margin-bottom:8px" data-p="${p.id}"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tag">${esc(KIND_LBL[p.kind]||p.kind)}</span><b>${esc(p.title)}</b>
+    return `<div class="card" style="margin-bottom:8px" data-p="${p.id}"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tag ktag">${esc(KIND_LBL[p.kind]||p.kind)}</span><b>${esc(p.title)}</b>
       <span class="mut" style="margin-left:auto">${new Date(p.created).toLocaleString("ja-JP")}</span></div>
       <p style="margin:6px 0">${esc(p.detail)}</p>
       <div class="mut">反映先: ${p.targets.map(t=>esc(TGT_LBL[t]||t)).join(" / ")}${p.targets.some(t=>t!="datamesh-console")?" (OpenMetadata / Developer Hub への反映は、下のチャット用の依頼文をチャットボットに送ります)":""}</div>
@@ -324,7 +355,7 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
   el.innerHTML=`<h2 style="margin-top:24px">クラスタの変更検知 (承認待ち ${open.length} 件)</h2><p class="sub">A/B/C サイトを定期的に調べ、前回との差分を提案にしています。承認したものだけを反映します。</p><div id="chgc">${chgView(r.proposals)}</div>${metricsView(mt)}<div class="card" style="margin-bottom:10px"><b>Quarkus アプリを解析</b><div class="mut">GitHub の URL (https://github.com/&lt;owner&gt;/&lt;repo&gt;) から、依存・設定・Kafka・REST・DB を読み取って提案にします。</div>
     <div style="display:flex;gap:8px;margin-top:6px"><input id="gurl" style="flex:1" placeholder="https://github.com/owner/repo"><button onclick="analyze()">解析</button></div><div id="gmsg" class="mut"></div></div>
     ${open.map(card).join("")||'<div class="card mut">承認待ちの変更はありません。</div>'}
-    ${done.length?`<details style="margin-top:10px"><summary class="mut">処理済み (${done.length})</summary>${done.map(p=>`<div class="mut" style="padding:3px 0">${esc({approved:"承認",rejected:"却下",resolved:"解消"}[p.status]||p.status)} · ${esc(p.title)}</div>`).join("")}</details>`:""}`;chgDraw()}
+    ${done.length?`<details style="margin-top:10px"><summary class="mut">処理済み (${doneAll.length} 件${doneAll.length>done.length?"中 新しい "+done.length+" 件を表示":""})</summary>${done.map(p=>{const t=(p.decision&&p.decision.at)||p.decided||p.resolved,tm=t?new Date(t).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"-",who=p.decision&&p.decision.by?" · "+esc(p.decision.by):"";return `<div class="mut" style="padding:3px 0"><span style="white-space:nowrap">${tm}</span> · ${esc({approved:"承認",rejected:"却下",resolved:"解消"}[p.status]||p.status)}${who} · ${esc(p.title)}</div>`}).join("")}${doneAll.length>done.length?`<button onclick="window.DONEN=(window.DONEN||50)+50;loadProposals()" style="${BTN};margin-top:6px">さらに 50 件を表示</button>`:""}</details>`:""}`;chgDraw()}
 async function analyze(){const u=document.getElementById("gurl").value.trim(),m=document.getElementById("gmsg");m.textContent="解析中…";
   const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
   m.textContent=r.ok?"提案を作成しました":"失敗: "+(r.error||"");if(r.ok)loadProposals()}
@@ -436,7 +467,7 @@ function taskMerge(items){const m=new Map(CHAT.tasks.map(t=>[t.id,t]));items.for
 async function drawSide(){const el=document.getElementById("chatside");if(!el)return;
   const ps=await fetch("/api/proposals").then(r=>r.json()).then(j=>j.proposals||[]).catch(()=>[]);const open=ps.filter(p=>p.status=="open");
   el.innerHTML=`<h3 style="margin:0 0 8px;font-size:1em">承認待ち (${open.length})</h3>`+(open.length?open.map(p=>{const simple=p.kind=="topic_added"||p.kind=="topic_removed";
-    return `<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--card)"><div style="font-size:.92em">${esc(p.title)}</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">`+(simple?`<button class="appr" data-d="${p.id}" data-a="approve" style="font-weight:700">承認</button><button data-d="${p.id}" data-a="reject">却下</button>`:"")+`<a href="#/changes" class="mut" style="align-self:center">詳細レビュー</a></div></div>`}).join(""):'<div class="mut">承認待ちはありません</div>')+'<div id="chattasks"></div>';
+    return `<div style="border:1px solid #e6c84a;border-left-width:4px;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--pendbg,#fff8d6)"><div style="font-size:.92em">${esc(p.title)}</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">`+(simple?`<button class="appr" data-d="${p.id}" data-a="approve" style="font-weight:700">承認</button><button data-d="${p.id}" data-a="reject">却下</button>`:"")+`<a href="#/changes" class="mut" style="align-self:center">詳細レビュー</a></div></div>`}).join(""):'<div class="mut">承認待ちはありません</div>')+'<div id="chattasks"></div>';
   el.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{const k=ps.find(x=>x.id==b.dataset.d);
     if(b.dataset.a=="approve"&&!confirm((k.kind=="topic_added"?"次のトピックを OpenMetadata / Console / Developer Hub に登録します。\n":"次のトピックを登録から外します。\n")+k.title))return;
     b.disabled=true;await decide(b.dataset.d,b.dataset.a);drawSide()});drawTasks()}
@@ -459,16 +490,20 @@ function drawBell(){const b=document.getElementById("bellc");if(!b)return;const 
 function toggleNotes(e){e.preventDefault();let p=document.getElementById("notepanel");if(p){p.remove();return}CHAT.unread=0;drawBell();
   p=document.createElement("div");p.id="notepanel";p.style.cssText="position:fixed;top:44px;right:14px;width:380px;max-height:70vh;overflow:auto;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:10px 12px";
   const ap=window.OPENL||[];
-  p.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>通知</b><a href="#" id="noteclose">閉じる</a></div>`+(ap.length?`<div style="border:1px solid var(--acc);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--accbg)"><div style="display:flex;justify-content:space-between;align-items:center"><b>承認待ち ${ap.length} 件</b><a href="#/changes" id="noteappr">変更検知を開く</a></div>`+ap.slice(0,5).map(x=>`<div style="padding:4px 0;border-top:1px solid var(--line);margin-top:4px"><span class="tag">${esc(KIND_LBL[x.kind]||x.kind)}</span> ${esc(x.title)}</div>`).join("")+(ap.length>5?`<div class="mut" style="font-size:.85em">ほか ${ap.length-5} 件</div>`:"")+`</div>`:"")+(CHAT.notes.length?CHAT.notes.map(n=>{const st=String(n.status||"info").toLowerCase(),er=st=="error"||st=="failed",okk=st=="success";return `<div style="border-top:1px solid var(--line);padding:7px 0"><div><b style="color:${er?"var(--down)":okk?"var(--ok)":"var(--mut)"}">${esc(n.status||"INFO")}</b> <span class="mut">${esc(n.pipeline||"")}</span></div><div style="${er?"color:var(--down)":""}">${esc(n.message||"")}</div>${n.timestamp?`<div class="mut" style="font-size:.8em">${esc(jst(n.timestamp))}</div>`:""}</div>`}).join(""):'<div class="mut">通知はありません</div>');
-  document.body.appendChild(p);document.getElementById("noteclose").onclick=ev=>{ev.preventDefault();p.remove()};const na=document.getElementById("noteappr");if(na)na.onclick=()=>p.remove()}
+  p.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>通知</b><a href="#" id="noteclose">閉じる</a></div>`+(ap.length?`<div style="border:1px solid var(--acc);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--accbg)"><div style="display:flex;justify-content:space-between;align-items:center"><b>承認待ち ${ap.length} 件</b><a href="#/changes" id="noteappr">変更検知を開く</a></div>`+ap.slice(0,5).map(x=>`<div style="padding:4px 0;border-top:1px solid var(--line);margin-top:4px"><span class="tag ktag">${esc(KIND_LBL[x.kind]||x.kind)}</span> ${esc(x.title)}</div>`).join("")+(ap.length>5?`<div class="mut" style="font-size:.85em">ほか ${ap.length-5} 件</div>`:"")+`</div>`:"")+(CHAT.notes.length?CHAT.notes.map(n=>{const st=String(n.status||"info").toLowerCase(),er=st=="error"||st=="failed",okk=st=="success";return `<div style="border-top:1px solid var(--line);padding:7px 0"><div><b style="color:${er?"var(--down)":okk?"var(--ok)":"var(--mut)"}">${esc(n.status||"INFO")}</b> <span class="mut">${esc(n.pipeline||"")}</span></div><div style="${er?"color:var(--down)":""}">${esc(n.message||"")}</div>${n.timestamp?`<div class="mut" style="font-size:.8em">${esc(jst(n.timestamp))}</div>`:""}</div>`}).join(""):'<div class="mut">通知はありません</div>');
+  document.body.appendChild(p);document.getElementById("noteclose").onclick=ev=>{ev.preventDefault();p.remove()};const na=document.getElementById("noteappr");if(na)na.onclick=ev=>{p.remove();if(route.p=="changes"){ev.preventDefault();pageChanges()}}}   // すでに変更検知を開いているときは、同じ URL なので再描画しないと新しい提案が出ない
 function chatSse(path,cb){let stop=false;(async()=>{const c=await authCfg();while(!stop){try{const tk=await ensureToken();if(!tk){await new Promise(r=>setTimeout(r,15000));continue}
     const res=await fetch(c.apiUrl+path,{headers:{Accept:"text/event-stream",Authorization:"Bearer "+tk}});if(res.status==401||res.status==403)sessionStorage.removeItem(AUTHK);if(!res.ok||!res.body)throw new Error(res.status);
     const rd=res.body.getReader(),dec=new TextDecoder();let buf="";for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
       while((i=buf.indexOf("\n\n"))!==-1){const raw=buf.slice(0,i);buf=buf.slice(i+2);const line=raw.split("\n").find(l=>l.startsWith("data:"));if(!line)continue;try{cb(JSON.parse(line.slice(5).trim()))}catch(e){}}}
   }catch(e){}await new Promise(r=>setTimeout(r,5000))}})();return()=>{stop=true}}
-async function pollApprovals(){try{const r=await fetch("/api/proposals").then(r=>r.json());const open=(r.proposals||[]).filter(p=>p.status=="open");window.OPENL=open;if(window.OPENP!==open.length){window.OPENP=open.length;nav()}drawBell()}catch(e){}}
+async function pollApprovals(){try{const r=await fetch("/api/proposals").then(r=>r.json());const open=(r.proposals||[]).filter(p=>p.status=="open");window.OPENL=open;if(window.OPENP!==open.length){window.OPENP=open.length;nav()}drawBell()
+    const sig=r.proposals.map(p=>p.id+":"+p.status).join(",");     // 提案の増減・状態の変化を、変更検知を開いたまま反映する (確認中のチェックを消さないよう、チェックが入っていれば再描画しない)
+    if(window.PSIG!==undefined&&window.PSIG!==sig&&route.p=="changes"&&!document.querySelector("#proposals input:checked, #proposals textarea:focus, #proposals input:focus"))loadProposals();
+    window.PSIG=sig}catch(e){}}
 async function chatLive(){if(CHAT.live)return;CHAT.live=true;const c=await authCfg();if(!c.apiUrl)return;
-  const top=document.querySelector(".top");if(top&&!document.getElementById("bell")){const gear=document.getElementById("st");
+  const top=document.querySelector(".top");if(top&&document.getElementById("bell")&&!document.getElementById("bell").onclick){document.getElementById("bell").onclick=toggleNotes}
+  if(top&&!document.getElementById("bell")){const gear=document.getElementById("st");
     top.insertAdjacentHTML("beforeend",'<button type="button" class="gear" id="bell" title="通知" aria-label="通知" style="position:relative;margin-left:auto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3a5 5 0 0 0-5 5v3.2c0 .5-.2 1-.5 1.4L5 14.5c-.7.9-.1 2.5 1 2.5h12c1.1 0 1.7-1.6 1-2.5l-1.5-2c-.3-.4-.5-.9-.5-1.4V8a5 5 0 0 0-5-5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="bellc" style="display:none"></span></button>');
     const bl=document.getElementById("bell");if(gear){gear.style.marginLeft="0";top.insertBefore(bl,gear)}bl.onclick=toggleNotes}
   pollApprovals();if(!window.APPRT)window.APPRT=setInterval(pollApprovals,30000);
@@ -732,6 +767,8 @@ function pageDomains0(){const E=entities();$("#main").innerHTML=`<div class="cru
 function parse(){const h=location.hash.replace(/^#\/?/,""),[path,qs]=h.split("?"),seg=path.split("/");const q={domain:"",team:"",type:"",health:""};
   new URLSearchParams(qs||"").forEach((v,k)=>q[k]=v);route={p:seg[0]||"products",id:seg[1],q:route.p==(seg[0]||"products")&&!qs?route.q||q:q}}
 function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,incidents:pageIncidents,audit:pageAudit,chat:pageChat}[route.p]||pageProducts)()}
+{const sq=new URLSearchParams(location.search).get("q");if(sq){$("#q").value=sq;history.replaceState(null,"","/console"+(location.hash||""));if(!/^#\/products/.test(location.hash))location.hash="#/products"}}  // OpsManager の検索から
+$("#bell").onclick=toggleNotes;
 $("#q").oninput=()=>{if(route.p=="map")pageMap();else{if(route.p!="products"||route.id)location.hash="#/products";else pageProducts()}};
 window.onhashchange=render;
 async function load(){try{[CAT,ST]=await Promise.all([fetch("/api/catalog").then(r=>r.json()),fetch("/api/status").then(r=>r.json())]);
