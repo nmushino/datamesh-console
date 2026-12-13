@@ -682,9 +682,9 @@ def _ap_one(u):
         items = [dict(id=a["id"], group=a.get("groupId") or "default", type=a.get("type"), state=a.get("state"), versions=(counts[i] if i < len(counts) else None),
                       modified=a.get("modifiedOn"), created=a.get("createdOn")) for i, a in enumerate(arts)]
         items.sort(key=lambda x: x["modified"] or "", reverse=True)
-        return dict(url=u, ok=True, version=info.get("version"), rules=rules, items=items)
+        return dict(url=u, site=site_label(u), ok=True, version=info.get("version"), rules=rules, items=items)
     except Exception as e:
-        return dict(url=u, ok=False, error=(type(e).__name__ + ": " + str(e))[:160], items=[])
+        return dict(url=u, site=site_label(u), ok=False, error=(type(e).__name__ + ": " + str(e))[:160], items=[])
 
 def apicurio_detail():
     global _ap_cache
