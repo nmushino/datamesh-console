@@ -118,6 +118,8 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const nl=e=>GN[e];const jump=ids=>ids.length?ids.map(i=>`<a href="#" data-jump="${esc(i)}">${esc(GN[i].label)}</a>`).join(", "):"なし";
   const ups=GE.filter(e=>e[1]==n.id).map(e=>e[0]),downs=GE.filter(e=>e[0]==n.id).map(e=>e[1]);
   const rows=[["種別",esc(kind)],["状態",esc(L_[n.state])],...(n.info||[]).map(r=>[r[0],esc(r[1])])];
+  const tdSite=n.kind=="topic"&&(LAST.topic_links||{})[n.label]?LAST.topic_links[n.label].site[0]:null;
+  if(tdSite)rows.push(["トピックの状態 ("+tdSite+" サイト)",`<div id="tdbox" class="mut">読み込み中…</div>`]);
   if(n.sites){const ss=n.sites.sites||[],mr=n.sites.mirrors||[],has=ss.filter(x=>x.count>0),org=has.length?has.map(x=>x.site).join(" / "):"データなし";
     const lt=x=>x.last_ts?` <span class="mut">/ 最終 ${esc(ago(Math.max(0,(Date.now()-x.last_ts)/1000))||"-")}</span>`:"";
     rows.push(["発生元サイト",`<b>${esc(org)}</b> <span class="mut">(接頭辞なしのトピックにデータがあるサイト)</span>`]);
@@ -127,7 +129,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   rows.push(["上流",jump(ups)],["下流",jump(downs)]);
   if(n.final)rows.push(["最終到達","このトピックが行き着き先です (これより下流のジョブはありません)"]);
   else{const f=finalsOf(n.id);rows.push(["最終到達トピック",f.length?jump(f):"なし"])}
-  const LK=LAST.links||{},a=(u,t,k)=>`<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">${ic(k)}${esc(t)} ↗</a>`,miss=(t,k)=>`<a href="#" data-set="1" class="lk off" title="クリックして設定">${ic(k)}${esc(t)} (未設定)</a>`;
+  const LK=Object.assign({},LAST.links||{},tdSite&&(LAST.site_links||{})[tdSite]||{}),a=(u,t,k)=>`<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">${ic(k)}${esc(t)} ↗</a>`,miss=(t,k)=>`<a href="#" data-set="1" class="lk off" title="クリックして設定">${ic(k)}${esc(t)} (未設定)</a>`;
   const prod=LAST.products.find(p=>p.id==n.pid),sub=prod?.schemas||[],deep=[];
   const kafka=t=>(LAST.topic_links||{})[t]?a(LAST.topic_links[t].url,"Kafka: "+t+" ("+LAST.topic_links[t].site+")","kafka"):LK.kafka?a(LK.kafka.includes("{topic}")?LK.kafka.replace("{topic}",encodeURIComponent(t)):LK.kafka,"Kafka: "+t,"kafka"):miss("Kafka コンソール","kafka");
   const schema=x=>LK.apicurio?a(LK.apicurio+"/apis/registry/v2/groups/default/artifacts/"+encodeURIComponent(x.subject),"スキーマ "+x.subject,"apicurio"):miss("スキーマ "+x.subject,"apicurio");
@@ -143,6 +145,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const om=OMDATA.filter(i=>i.local==n.pid);
   rows.push(["OpenMetadata",om.length?om.map(i=>a(i.link,i.name,"om")).join(""):(OMDATA.length||LAST.links?"<span class='mut'>対応するデータプロダクトなし</span>":miss("OpenMetadata","om"))]);
   el.innerHTML=`<h3><span class="tag t-${n.state}">${L_[n.state]}</span>${esc(n.label)}<button class="x" id="dx">閉じる</button></h3><dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join("")}</dl>`;
+  if(tdSite)loadTD(n.label,tdSite);
   el.querySelectorAll("[data-set]").forEach(x=>x.onclick=ev=>{ev.preventDefault();document.getElementById("st").click()});
   el.querySelectorAll("[data-jump]").forEach(x=>x.onclick=ev=>{ev.preventDefault();SEL=x.dataset.jump;showDetail()});
   el.hidden=false;document.getElementById("dx").onclick=()=>{SEL=null;showDetail();document.querySelectorAll(".nd.sel").forEach(g=>g.classList.remove("sel"))};
@@ -357,6 +360,20 @@ async function loadMN(){const el=document.getElementById("mnbody");let r;try{r=a
       <div class="tw"><table><thead><tr><th>バケット</th><th>オブジェクト</th><th>サイズ</th></tr></thead><tbody>`+(s.buckets.length?s.buckets.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td>${fmtN(b.objects)}</td><td>${fmtSz(b.bytes)}</td></tr>`).join(""):'<tr><td colspan="3" class="mut">バケット情報なし</td></tr>')+`</tbody></table></div>`+
       (s.top_errors.length?`<div class="mut" style="margin:8px 0 4px" title="HEAD などの存在確認による 4xx は通常動作でも多く出ます">エラーの多い API</div><div class="tw"><table><thead><tr><th>API</th><th>リクエスト</th><th>4xx</th><th>5xx</th></tr></thead><tbody>`+s.top_errors.map(t=>`<tr><td>${esc(t.api)}</td><td>${fmtN(t.requests)}</td><td>${fmtN(t.e4)}</td><td>${t.e5?`<span class="tag t-warn">${fmtN(t.e5)}</span>`:0}</td></tr>`).join("")+`</tbody></table></div>`:"")+`</div>`}).join("")
   +`<div class="mut" style="font-size:calc(12px*var(--fs,1.15))">MinIO の Prometheus / health エンドポイントは認証なしで読めます (公開ルート経由)。</div>`}
+const PST={FullyReplicated:["ok","完全にレプリケート済み"],UnderReplicated:["warn","レプリカ不足"],PartiallyOffline:["warn","一部オフライン"],Offline:["down","オフライン"],Unknown:["unknown","不明"]};
+async function loadTD(topic,site){const box=document.getElementById("tdbox");if(!box)return;let r;try{r=await (await fetch("api/topic-detail?topic="+encodeURIComponent(topic)+"&site="+site)).json()}catch(e){box.textContent="取得に失敗しました: "+e;return}
+  const b2=document.getElementById("tdbox");if(!b2||SEL!="t:"+topic)return;
+  if(!r.ok){b2.innerHTML=`<span class="tag t-warn">取得できません</span> <span class="mut">${esc(r.error||"")}</span>`;return}
+  const ps=r.partitions,maxC=Math.max(1,...ps.map(p=>p.count||0)),maxS=Math.max(1,...ps.map(p=>p.size||0));
+  const bar=(v,m,c)=>`<div class="bar" style="width:110px;display:inline-block;vertical-align:middle" title="${v}"><i class="${c||""}" style="width:${Math.max(v?3:0,Math.round((v||0)/m*100))}%"></i></div>`;
+  const hs=r.health=="ok"?"正常":r.health=="warn"?"要確認":"異常",g=r.groups;
+  b2.classList.remove("mut");
+  b2.innerHTML=`<div style="margin-bottom:6px"><span class="tag t-${r.health}">${hs}</span> <span class="mut">${esc(r.status||"-")} · パーティション ${r.num_partitions} · レプリカ同期 ${r.replicas_in_sync}/${r.replicas_total}</span></div>
+   <div style="margin-bottom:6px">ディスク (リーダーのログ合計): <b>${fmtSz(r.log_bytes)}</b></div>
+   <div class="tw"><table><thead><tr><th>P</th><th>状態</th><th>リーダー</th><th>件数</th><th>ディスク</th><th>レプリカ (同期)</th></tr></thead><tbody>`+ps.map(p=>{const st=PST[p.status]||["unknown",p.status||"-"];
+    return `<tr><td>${p.partition}</td><td><span class="tag t-${st[0]}">${esc(st[1])}</span></td><td>ノード ${p.leader??"-"}</td><td>${bar(p.count,maxC)} <span class="mut">${fmtN(p.count)}</span></td><td>${bar(p.size,maxS)} <span class="mut">${fmtSz(p.size)}</span></td><td>${p.replicas.map(x=>`<span class="ch" style="${x.in_sync?"":"color:var(--warn);border-color:var(--warn)"}" title="${x.in_sync?"同期済み":"同期していない"}${x.size!=null?" / "+fmtSz(x.size):""}">${x.leader?"★":""}${x.node}${x.in_sync?"":" ✕"}</span>`).join("")}</td></tr>`}).join("")+`</tbody></table></div>
+   <div class="mut" style="margin-top:6px">コンシューマーグループ: ${g==null?"取得できません":g.length?g.map(x=>`${esc(x.id)} <span class="tag t-${x.state=="STABLE"?"ok":"unknown"}">${esc(x.state||"-")}</span>`).join(" · "):"なし"}</div>
+   <div class="mut" style="margin-top:4px;font-size:calc(12px*var(--fs,1.15))">★ = リーダー、✕ = 同期していないレプリカ。CPU・メモリはブローカー単位のため、ここには出していません。</div>`}
 const SITEN={asite:"A サイト",bsite:"B サイト",csite:"C サイト"},fmtB=n=>n==null?"-":n>=1073741824?(n/1073741824).toFixed(1)+" GiB":(n/1048576).toFixed(0)+" MiB";
 const ROLEN={controller:"コントローラー",broker:"ブローカー"};
 async function loadKN(){const el=document.getElementById("knodes");let r;try{r=await (await fetch("api/kafka-nodes")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">Kafka ノードの取得に失敗しました: ${esc(String(e))}</div>`;return}

@@ -264,6 +264,56 @@ def topic_links(by_site):
         if kt: out[t] = dict(site=top["site"], url="%s/kafka/%s/topics/%s/messages" % (ui[letter], kt[0], kt[1]))
     return out
 
+# ---- トピックの状態 (ヘルス・ディスク・件数・コンシューマー)。発生元サイトの Kafka Console API から取得 ----
+_td_cache = {}
+
+def topic_detail(topic, letter):
+    key = (topic, letter)
+    c = _td_cache.get(key)
+    if c and c[0] > time.time(): return c[1]
+    try:
+        base = kc_sites().get(letter.lower() + "site"); kt = _tl_ids(letter).get(topic)
+        if not base or not kt: raise RuntimeError("Kafka Console にトピックが見つかりません")
+        a = get("%s/api/kafkas/%s/topics/%s" % (base, kt[0], kt[1]), timeout=8)["data"]["attributes"]
+        parts = []
+        for p in a.get("partitions") or []:
+            off = p.get("offsets") or {}
+            lo, hi = ((off.get("earliest") or {}).get("offset")), ((off.get("latest") or {}).get("offset"))
+            reps = [dict(node=r.get("nodeId"), in_sync=bool(r.get("inSync")), size=(r.get("localStorage") or {}).get("size"), lag=(r.get("localStorage") or {}).get("offsetLag"),
+                         leader=r.get("nodeId") == p.get("leaderId")) for r in p.get("replicas") or []]
+            parts.append(dict(partition=p.get("partition"), leader=p.get("leaderId"), status=p.get("status"), earliest=lo, latest=hi,
+                              count=(hi - lo) if lo is not None and hi is not None else None, size=p.get("leaderLocalStorage"), replicas=reps))
+        try:
+            groups = [dict(id=g["attributes"].get("groupId"), state=g["attributes"].get("state")) for g in get("%s/api/kafkas/%s/topics/%s/groups" % (base, kt[0], kt[1]), timeout=8).get("data", [])]
+        except Exception: groups = None
+        bad = [p for p in parts if p["status"] != "FullyReplicated"]
+        res = dict(ok=True, site=letter + " サイト", name=a.get("name"), status=a.get("status"), visibility=a.get("visibility"), num_partitions=a.get("numPartitions") or len(parts),
+                   log_bytes=a.get("totalLeaderLogBytes"), partitions=parts, groups=groups,
+                   replicas_total=sum(len(p["replicas"]) for p in parts), replicas_in_sync=sum(1 for p in parts for r in p["replicas"] if r["in_sync"]),
+                   health="down" if any(p["status"] in ("Offline",) for p in parts) else "warn" if bad else "ok")
+    except Exception as e:
+        res = dict(ok=False, error=(type(e).__name__ + ": " + str(e))[:160])
+    _td_cache[key] = (time.time() + 15, res)
+    return res
+
+# ---- サイトごとのリンク: 登録済みの URL (A サイトのもの等) のドメイン部分を、各サイトのドメインに置き換える ----
+def site_links(links):
+    dom = {}
+    for env in ("FLINK_URL", "LAKEKEEPER_URL", "APICURIO_URL", "MINIO_URL"):
+        for u in URLS(env):
+            m = re.search(r"(apps\.ocp\.[^/:]+)", u); lab = site_label(u)
+            if m and lab and lab[0] not in dom: dom[lab[0]] = m.group(1)
+    out = {}
+    for letter, d in dom.items():
+        o = {}
+        for k in ("flink", "apicurio", "lakekeeper", "minio", "trino"):
+            u = (links.get(k) or "").split(",")[0].strip()
+            if u and re.search(r"apps\.ocp\.[^/:]+", u): o[k] = re.sub(r"apps\.ocp\.[^/:]+", d, u, count=1)
+        ku = kafka_ui_sites().get(letter)
+        if ku: o["kafka"] = ku
+        out[letter] = o
+    return out
+
 def evaluate(raw):
     plat = {}
     for p in DEF["platform"]:
@@ -322,7 +372,7 @@ def evaluate(raw):
     saved = load_settings()["links"]
     ui = lambda k: saved.get(k) or ENV(k.upper() + "_UI_URL") or (ENV(k.upper() + "_URL") if k != "kafka" else "")
     links = {k: ui(k) for k in LINK_KEYS}
-    return dict(links={k: v for k, v in links.items() if v}, generated=int(time.time() * 1000), mock=bool(raw.get("_mock")), stale_sec=STALE_SEC, platform=list(plat.values()), products=products, topic_sites=(kafka or {}).get("by_site") or {}, topic_links=topic_links((kafka or {}).get("by_site") or {}))
+    return dict(links={k: v for k, v in links.items() if v}, generated=int(time.time() * 1000), mock=bool(raw.get("_mock")), stale_sec=STALE_SEC, platform=list(plat.values()), products=products, topic_sites=(kafka or {}).get("by_site") or {}, topic_links=topic_links((kafka or {}).get("by_site") or {}), site_links=site_links({k: v for k, v in links.items() if v}))
 
 
 def parse_contract(text):
@@ -1252,6 +1302,10 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path.startswith("/api/topic-detail"):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query); t, l = (q.get("topic") or [""])[0], (q.get("site") or [""])[0].upper()
+            if not t or l not in ("A", "B", "C"): return self.send(400, b'{"error":"topic and site(A|B|C) required"}', "application/json")
+            return self.send(200, json.dumps(topic_detail(t, l)).encode(), "application/json")
         if self.path == "/api/skupper": return self.send(200, json.dumps(skupper_detail()).encode(), "application/json")
         if self.path == "/api/trino": return self.send(200, json.dumps(trino_detail()).encode(), "application/json")
         if self.path == "/api/minio": return self.send(200, json.dumps(minio_detail()).encode(), "application/json")
