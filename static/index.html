@@ -381,10 +381,11 @@ async function loadTP(topic,site){const el=document.getElementById("tpbody");let
 function broHTML(r){const cpu=x=>x.toFixed(3)+" コア",mem=x=>fmtSz(x),dsk=x=>fmtSz(x);
   return `<div class="mut" style="margin-bottom:4px">このトピックのレプリカがあるブローカー / 直近 15 分</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">`+r.brokers.map(b=>b.error?`<div class="kc"><b>ブローカー ${esc(b.node)}</b> <span class="tag t-warn">取得できません</span> <span class="mut">${esc(b.error)}</span></div>`:
     `<div class="kc"><div class="kh"><b>ブローカー ${esc(b.node)}</b></div><div class="mut" style="margin:4px 0 2px">CPU</div>${spark(b.cpu,cpu,"#2e6bd1")}<div class="mut" style="margin:8px 0 2px">メモリ</div>${spark(b.mem,mem,"#2a9d8f")}<div class="mut" style="margin:8px 0 2px">ディスク使用 <span class="mut">(容量 ${fmtSz((b.disk_cap[b.disk_cap.length-1]||[0,null])[1])})</span></div>${spark(b.disk,dsk,"#c9400a",(b.disk_cap[b.disk_cap.length-1]||[0,null])[1])}</div>`).join("")+`</div>`}
-async function loadBRO(topic,site){const box=document.getElementById("tdbro");if(!box)return;let r;try{r=await (await fetch("api/topic-detail?topic="+encodeURIComponent(topic)+"&site="+site)).json()}catch(e){box.textContent="取得に失敗しました: "+e;return}
+const BROC={};
+async function loadBRO(topic,site){const box=document.getElementById("tdbro");if(!box)return;const k=topic+"|"+site;if(BROC[k]){box.classList.remove("mut");box.innerHTML=broHTML(BROC[k].r);if(Date.now()-BROC[k].t<14000)return}let r;try{r=await (await fetch("api/topic-detail?topic="+encodeURIComponent(topic)+"&site="+site)).json()}catch(e){box.textContent="取得に失敗しました: "+e;return}
   const b2=document.getElementById("tdbro");if(!b2||SEL!="t:"+topic)return;
   if(!r.ok){b2.innerHTML=`<span class="tag t-warn">取得できません</span> <span class="mut">${esc(r.error||"")}</span>`;return}
-  b2.classList.remove("mut");b2.innerHTML=broHTML(r)}
+  BROC[k]={r,t:Date.now()};b2.classList.remove("mut");b2.innerHTML=broHTML(r)}
 const SITEN={asite:"A サイト",bsite:"B サイト",csite:"C サイト"},fmtB=n=>n==null?"-":n>=1073741824?(n/1073741824).toFixed(1)+" GiB":(n/1048576).toFixed(0)+" MiB";
 const ROLEN={controller:"コントローラー",broker:"ブローカー"};
 async function loadKN(){const el=document.getElementById("knodes");let r;try{r=await (await fetch("api/kafka-nodes")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">Kafka ノードの取得に失敗しました: ${esc(String(e))}</div>`;return}
