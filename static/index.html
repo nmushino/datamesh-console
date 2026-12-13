@@ -420,7 +420,8 @@ async function loadFJ(jid,site){const el=document.getElementById("fjbody");let r
    ${r.exception?`<details style="margin-top:6px"><summary class="mut">直近の例外 (${r.exception_ts?esc(new Date(r.exception_ts).toLocaleString("ja-JP")):"-"})</summary><pre style="white-space:pre-wrap;font-size:calc(12px*var(--fs,1.15))">${esc(r.exception)}</pre></details>`:`<div class="mut" style="margin-top:6px">例外: なし</div>`}</div>`+
    `<div class="mut" style="margin:10px 0 4px"><b>TaskManager の CPU・メモリ</b></div>`+tmHTML(r.taskmanagers)}
 let LKC=null;
-async function loadCFG(n,site){const box=document.getElementById("fjcfg");if(!box)return;const prod=LAST.products.find(p=>p.id==n.pid);if(!prod){box.textContent="製品情報なし";return}
+const CFGH={};
+async function loadCFG(n,site){const box=document.getElementById("fjcfg");if(!box)return;const hit=CFGH[n.id];if(hit){box.classList.remove("mut");box.innerHTML=hit.html;CFGD=hit.d;if(Date.now()-hit.t<14000)return}const prod=LAST.products.find(p=>p.id==n.pid);if(!prod){box.textContent="製品情報なし";return}
   if(!LKC||Date.now()-LKC.t>20000){try{LKC={r:await (await fetch("api/lakekeeper")).json(),t:Date.now()}}catch(e){LKC={r:null,t:0}}}
   const b2=document.getElementById("fjcfg");if(!b2||SEL!=n.id)return;
   const lsite=((LKC.r&&LKC.r.sites)||[]).find(x=>(x.site||"")[0]==site),tabs=[];(lsite?.warehouses||[]).forEach(w=>(w.tables||[]).forEach(t=>tabs.push(Object.assign({wh:w.name},t))));
@@ -431,7 +432,8 @@ async function loadCFG(n,site){const box=document.getElementById("fjcfg");if(!bo
   const ice=names.length?names.map(nm=>{const t=tabs.find(x=>x.name==nm);return `<div style="margin-bottom:4px"><code>${esc(t?t.wh+"."+t.ns+"."+nm:nm)}</code>${guess.includes(nm)?' <span class="mut">(実データから推定)</span>':""}<div class="mut" style="font-size:calc(11.5px*var(--fs,1.15))">${t?`${fmtN(t.records)} 件 · ${fmtN(t.files)} ファイル · 更新 ${t.updated?esc(new Date(t.updated).toLocaleString("ja-JP")):"-"}`:(lsite?"Lakekeeper に未作成":"Lakekeeper 未取得")}</div></div>`}).join(""):'<span class="mut">Iceberg への書き込みなし</span>';
   const tr=prod.trino.length?`<div class="mut" style="margin-top:6px">Trino: ${prod.trino.map(x=>`<code>${esc(x.name)}</code>`).join(" ")}</div>`:"";
   CFGD={n,site,prod,tabs,names,guess};
-  b2.classList.remove("mut");b2.innerHTML=`<div id="cgopen" style="cursor:zoom-in" title="クリックで拡大">${cgSVG(CFGD)}</div><div class="mut" style="font-size:calc(11px*var(--fs,1.15))">青: Kafka トピック / 緑: Iceberg / 橙: Trino ビュー · クリックで拡大</div>`}
+  const html=`<div id="cgopen" style="cursor:zoom-in" title="クリックで拡大">${cgSVG(CFGD)}</div><div class="mut" style="font-size:calc(11px*var(--fs,1.15))">青: Kafka トピック / 緑: Iceberg / 橙: Trino ビュー · クリックで拡大</div>`;
+  CFGH[n.id]={html,d:CFGD,t:Date.now()};b2.classList.remove("mut");b2.innerHTML=html}
 let CFGD=null;const cgdlg=document.getElementById("cgdlg");document.getElementById("cgx").onclick=()=>cgdlg.close();cgdlg.addEventListener("click",e=>{if(e.target===cgdlg)cgdlg.close()});
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("#cgopen");if(a){e.preventDefault();openCG()}});
 function cgSVG(d,big){const {site,prod,tabs,names,guess}=d,W=big?1240:880,RH=big?46:40,G=big?12:10,BX=big?[0,320,570,960]:[0,235,435,700],BW=big?[260,190,330,280]:[205,150,225,180],FS=big?14:12,FS2=big?12:10.5,CI=big?30:22,CO=big?37:27,CT=big?32:22;
