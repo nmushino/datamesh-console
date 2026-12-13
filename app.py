@@ -224,6 +224,46 @@ def _skupper_state(r):
     msg = f"{len(sites)} サイト接続 / リンク {up}/{links} 稼働"
     return ("ok", msg) if up == links else ("warn", msg + " (未稼働のリンクあり)")
 
+# ---- トピックの発生元サイトの Kafka Console (UI) へのリンク ----
+# 発生元 = 接頭辞なしのトピックに件数があるサイト (件数が最も多いサイト)。UI の URL は KAFKA_UI_SITES="A=https://...,B=...,C=..." で指定でき、
+# 未指定なら FLINK_URL などのルートのドメインから "shop-console-quarkusdroneshop-demo.<ドメイン>" を組み立てる。
+_tl_cache = {}   # サイト文字 -> (期限, {トピック名: (kafka_id, topic_id)})
+
+def kafka_ui_sites():
+    out = {}
+    for part in os.environ.get("KAFKA_UI_SITES", "").split(","):
+        k, _, v = part.partition("=")
+        if k.strip() and v.strip(): out[k.strip().upper()] = v.strip().rstrip("/")
+    for env in ("FLINK_URL", "LAKEKEEPER_URL", "APICURIO_URL", "MINIO_URL"):
+        for u in URLS(env):
+            m = re.search(r"-demo\.(apps\.ocp\.\w+\..+?)(?:[:/]|$)", u); lab = site_label(u)
+            if m and lab and lab[0] not in out: out[lab[0]] = "https://shop-console-quarkusdroneshop-demo." + m.group(1)
+    return out
+
+def _tl_ids(letter):
+    c = _tl_cache.get(letter)
+    if c and c[0] > time.time(): return c[1]
+    base = kc_sites().get(letter.lower() + "site"); ids = {}
+    if base:
+        try:
+            for k in get(base + "/api/kafkas", timeout=5).get("data", []):
+                d = get("%s/api/kafkas/%s/topics?fields%%5Btopics%%5D=name&page%%5Bsize%%5D=500" % (base, k["id"]), timeout=8)
+                for t in d.get("data", []): ids[t["attributes"]["name"]] = (k["id"], t["id"])
+                break
+        except Exception: ids = {}
+    _tl_cache[letter] = (time.time() + (600 if ids else 60), ids)
+    return ids
+
+def topic_links(by_site):
+    ui = kafka_ui_sites(); out = {}
+    for t, v in (by_site or {}).items():
+        has = [x for x in v.get("sites", []) if x.get("count", 0) > 0 and x.get("site", "")[:1] in ui]
+        if not has: continue
+        top = max(has, key=lambda x: x["count"]); letter = top["site"][0]
+        kt = _tl_ids(letter).get(t)
+        if kt: out[t] = dict(site=top["site"], url="%s/kafka/%s/topics/%s/messages" % (ui[letter], kt[0], kt[1]))
+    return out
+
 def evaluate(raw):
     plat = {}
     for p in DEF["platform"]:
@@ -282,7 +322,7 @@ def evaluate(raw):
     saved = load_settings()["links"]
     ui = lambda k: saved.get(k) or ENV(k.upper() + "_UI_URL") or (ENV(k.upper() + "_URL") if k != "kafka" else "")
     links = {k: ui(k) for k in LINK_KEYS}
-    return dict(links={k: v for k, v in links.items() if v}, generated=int(time.time() * 1000), mock=bool(raw.get("_mock")), stale_sec=STALE_SEC, platform=list(plat.values()), products=products, topic_sites=(kafka or {}).get("by_site") or {})
+    return dict(links={k: v for k, v in links.items() if v}, generated=int(time.time() * 1000), mock=bool(raw.get("_mock")), stale_sec=STALE_SEC, platform=list(plat.values()), products=products, topic_sites=(kafka or {}).get("by_site") or {}, topic_links=topic_links((kafka or {}).get("by_site") or {}))
 
 
 def parse_contract(text):

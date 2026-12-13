@@ -121,16 +121,15 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   if(n.sites){const ss=n.sites.sites||[],mr=n.sites.mirrors||[],has=ss.filter(x=>x.count>0),org=has.length?has.map(x=>x.site).join(" / "):"データなし";
     const lt=x=>x.last_ts?` <span class="mut">/ 最終 ${esc(ago(Math.max(0,(Date.now()-x.last_ts)/1000))||"-")}</span>`:"";
     rows.push(["発生元サイト",`<b>${esc(org)}</b> <span class="mut">(接頭辞なしのトピックにデータがあるサイト)</span>`]);
-    rows.push(["サイト別 (元データ)",ss.map(x=>`<div>${esc(x.site)} <code>${esc(n.label)}</code>: ${x.count>0?"<b>"+x.count+" 件</b>":'<span class="mut">0 件 (空)</span>'}${lt(x)}</div>`).join("")||"-"]);
     const live=mr.filter(x=>x.count>0),empty=mr.filter(x=>!x.count);
     if(mr.length)rows.push(["ミラー (コピー)",(live.map(x=>`<div>${esc(x.site)} <code>${esc(x.alias+"."+n.label)}</code>: ${x.count} 件 <span class="mut">(${esc(x.alias.replace(/^shop-/,"").replace("site","").toUpperCase())} サイトからのコピー)</span>${lt(x)}</div>`).join(""))+(empty.length?`<div class="mut">元が空のコピー: ${empty.map(x=>esc(x.site+" "+x.alias+"."+n.label)).join(", ")}</div>`:"")])}
   if(n.cons)rows.push(["読み込み先 (Flink)",esc(n.cons.join(", "))]);
   rows.push(["上流",jump(ups)],["下流",jump(downs)]);
   if(n.final)rows.push(["最終到達","このトピックが行き着き先です (これより下流のジョブはありません)"]);
-  else{const f=finalsOf(n.id);rows.push(["最終到達トピック",f.length?jump(f)+" <span class='mut'>("+f.map(i=>L_[GN[i].state]).join("/")+")</span>":"なし"])}
+  else{const f=finalsOf(n.id);rows.push(["最終到達トピック",f.length?jump(f):"なし"])}
   const LK=LAST.links||{},a=(u,t,k)=>`<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">${ic(k)}${esc(t)} ↗</a>`,miss=(t,k)=>`<a href="#" data-set="1" class="lk off" title="クリックして設定">${ic(k)}${esc(t)} (未設定)</a>`;
   const prod=LAST.products.find(p=>p.id==n.pid),sub=prod?.schemas||[],deep=[];
-  const kafka=t=>LK.kafka?a(LK.kafka.includes("{topic}")?LK.kafka.replace("{topic}",encodeURIComponent(t)):LK.kafka,"Kafka: "+t,"kafka"):miss("Kafka コンソール","kafka");
+  const kafka=t=>(LAST.topic_links||{})[t]?a(LAST.topic_links[t].url,"Kafka: "+t+" ("+LAST.topic_links[t].site+")","kafka"):LK.kafka?a(LK.kafka.includes("{topic}")?LK.kafka.replace("{topic}",encodeURIComponent(t)):LK.kafka,"Kafka: "+t,"kafka"):miss("Kafka コンソール","kafka");
   const schema=x=>LK.apicurio?a(LK.apicurio+"/apis/registry/v2/groups/default/artifacts/"+encodeURIComponent(x.subject),"スキーマ "+x.subject,"apicurio"):miss("スキーマ "+x.subject,"apicurio");
   if(n.kind=="topic"){deep.push(kafka(n.label));sub.forEach(x=>deep.push(schema(x)))}
   if(n.kind=="job"){deep.push(LK.flink?a(LK.flink+(n.jid?"/#/job/running/"+n.jid+"/overview":"/#/job/running"),"Flink ジョブ "+n.label,"flink"):miss("Flink Web UI","flink"));
