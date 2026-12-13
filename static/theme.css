@@ -26,3 +26,10 @@ html[data-dens=compact] body{font-size:13px;line-height:1.4}html[data-dens=compa
 .search{flex:1;max-width:520px;margin:0 auto}.search input{width:100%;height:40px;box-sizing:border-box}
 /* 縦スクロールバーの有無でヘッダーの幅・位置が 15px ずれないよう、常に場所を確保する */
 html{scrollbar-gutter:stable}
+/* 共通ボタン (変更検知・OpsManager のポップアップなど) */
+.pbtn{display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:999px;border:1px solid transparent;font:600 calc(13px*var(--fs,1.15)) system-ui;cursor:pointer;transition:transform .12s,box-shadow .15s,filter .15s,background .15s,color .15s,border-color .15s}
+.pbtn svg{width:15px;height:15px;flex:none}.pbtn:hover:not(:disabled){transform:translateY(-1px)}.pbtn:active:not(:disabled){transform:none}.pbtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pbtn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.pbtn.pri{background:linear-gradient(135deg,#7b5cf0,#4f2fe0);color:#fff;box-shadow:0 2px 8px rgba(79,47,224,.32)}.pbtn.pri:hover:not(:disabled){box-shadow:0 7px 16px rgba(79,47,224,.4);filter:brightness(1.07)}
+.pbtn.dng{background:var(--downbg);color:var(--down);border-color:color-mix(in srgb,var(--down) 38%,transparent)}.pbtn.dng:hover:not(:disabled){background:var(--down);color:#fff;border-color:var(--down)}
+.pbtn.gh{background:var(--card);color:var(--fg);border-color:var(--line)}.pbtn.gh:hover:not(:disabled){border-color:var(--acc);color:var(--acc);background:var(--accbg)}
