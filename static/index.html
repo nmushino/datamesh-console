@@ -119,7 +119,8 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const ups=GE.filter(e=>e[1]==n.id).map(e=>e[0]),downs=GE.filter(e=>e[0]==n.id).map(e=>e[1]);
   const rows=[["種別",esc(kind)],["状態",esc(L_[n.state])],...(n.info||[]).map(r=>[r[0],esc(r[1])])];
   const tdSite=n.kind=="topic"&&(LAST.topic_links||{})[n.label]?LAST.topic_links[n.label].site[0]:null;
-  if(tdSite)rows.push(["トピックの状態 ("+tdSite+" サイト)",`<a href="#" class="lk" id="tdopen" title="ヘルス・ディスク・パーティション・ブローカーの CPU/メモリをポップアップで表示">${ic("kafka")}状態・CPU・メモリを表示 ↗</a>`]);
+  if(tdSite)rows.push(["ブローカーの CPU・メモリ・ディスク ("+tdSite+" サイト)",`<div id="tdbro" class="mut">読み込み中…</div>`]);
+  if(tdSite)rows.push(["トピックの状態 ("+tdSite+" サイト)",`<a href="#" class="lk" id="tdopen" title="ヘルス・ディスク・パーティション・レプリカをポップアップで表示">${ic("kafka")}状態を表示 ↗</a>`]);
   if(n.sites){const ss=n.sites.sites||[],mr=n.sites.mirrors||[],has=ss.filter(x=>x.count>0),org=has.length?has.map(x=>x.site).join(" / "):"データなし";
     const lt=x=>x.last_ts?` <span class="mut">/ 最終 ${esc(ago(Math.max(0,(Date.now()-x.last_ts)/1000))||"-")}</span>`:"";
     rows.push(["発生元サイト",`<b>${esc(org)}</b> <span class="mut">(接頭辞なしのトピックにデータがあるサイト)</span>`]);
@@ -145,6 +146,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const om=OMDATA.filter(i=>i.local==n.pid);
   rows.push(["OpenMetadata",om.length?om.map(i=>a(i.link,i.name,"om")).join(""):(OMDATA.length||LAST.links?"<span class='mut'>対応するデータプロダクトなし</span>":miss("OpenMetadata","om"))]);
   el.innerHTML=`<h3><span class="tag t-${n.state}">${L_[n.state]}</span>${esc(n.label)}<button class="x" id="dx">閉じる</button></h3><dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join("")}</dl>`;
+  if(tdSite)loadBRO(n.label,tdSite);
   if(tdSite){const o=document.getElementById("tdopen");if(o)o.onclick=ev=>{ev.preventDefault();openTP(n.label,tdSite)}}
   el.querySelectorAll("[data-set]").forEach(x=>x.onclick=ev=>{ev.preventDefault();document.getElementById("st").click()});
   el.querySelectorAll("[data-jump]").forEach(x=>x.onclick=ev=>{ev.preventDefault();SEL=x.dataset.jump;showDetail()});
@@ -170,7 +172,7 @@ function graph(d){
       if(p.trino.length){const y=node("v:"+p.id,"trino",p.title,p.trino[0].state,p.trino.length+" views");edge(x.id,y.id)}}
   });
   d.products.forEach(p=>{
-    p.outs.forEach(o=>{N["t:"+o.topic].pid=p.id;N["t:"+o.topic].rate=o.rate;N["t:"+o.topic].info=[["流量",o.rate==null?"計測中":o.rate>0?o.rate.toFixed(1)+" 件/分":"流れていない (0 件/分)"],["件数",o.count==null?"未取得":o.count],["最終書き込み",o.age==null?"未取得":ago(o.age)],["書き込み元",p.title+" (Flink)"]]});
+    p.outs.forEach(o=>{N["t:"+o.topic].pid=p.id;N["t:"+o.topic].rate=o.rate;N["t:"+o.topic].info=[["流量",o.rate==null?"計測中":o.rate>0?o.rate.toFixed(1)+" 件/分":"流れていない (0 件/分)"],["件数",o.count==null?"未取得":o.count],["最終書き込み",o.age==null?"未取得":ago(o.age)],["書き込み元",""]];const w=N["t:"+o.topic];(w.writers??=[]).push(p.title);w.info[3][1]=w.writers.map(x=>x+" (Flink)").join(" / ")});
     p.ins.forEach(i=>{const n=N["t:"+i.topic];(n.cons??=[]).push(p.title)});
     Object.values(N).forEach(n=>{if(n.kind=="topic"&&(d.topic_sites||{})[n.label])n.sites=d.topic_sites[n.label]});
     N["j:"+p.id].info=[["ジョブ名",p.flink_job],["状態",p.flink.detail],["Apicurio スキーマ",p.schemas.length?p.schemas.map(x=>x.subject+" ("+L_[x.state]+")").join(", "):"なし"]];
@@ -372,14 +374,17 @@ async function loadTP(topic,site){const el=document.getElementById("tpbody");let
   const ps=r.partitions,maxC=Math.max(1,...ps.map(p=>p.count||0)),maxS=Math.max(1,...ps.map(p=>p.size||0));
   const bar=(v,m,c)=>`<div class="bar" style="width:110px;display:inline-block;vertical-align:middle" title="${v}"><i class="${c||""}" style="width:${Math.max(v?3:0,Math.round((v||0)/m*100))}%"></i></div>`;
   const hs=r.health=="ok"?"正常":r.health=="warn"?"要確認":"異常",g=r.groups;
-  const cpu=x=>x.toFixed(3)+" コア",mem=x=>fmtSz(x),dsk=x=>fmtSz(x);
   el.innerHTML=`<div class="kc"><div class="kh"><b>ヘルスとディスク</b><span class="tag t-${r.health}">${hs}</span><span class="ch">${esc(r.status||"-")}</span><span class="ch">パーティション ${r.num_partitions}</span><span class="ch">レプリカ同期 ${r.replicas_in_sync}/${r.replicas_total}</span><span class="ch">ログ合計 ${fmtSz(r.log_bytes)}</span></div>
    <div class="tw"><table><thead><tr><th>P</th><th>状態</th><th>リーダー</th><th>件数</th><th>ディスク</th><th>レプリカ (★ リーダー / ✕ 非同期)</th></tr></thead><tbody>`+ps.map(p=>{const st=PST[p.status]||["unknown",p.status||"-"];
     return `<tr><td>${p.partition}</td><td><span class="tag t-${st[0]}">${esc(st[1])}</span></td><td>ノード ${p.leader??"-"}</td><td>${bar(p.count,maxC)} <span class="mut">${fmtN(p.count)}</span></td><td>${bar(p.size,maxS)} <span class="mut">${fmtSz(p.size)}</span></td><td>${p.replicas.map(x=>`<span class="ch" style="${x.in_sync?"":"color:var(--warn);border-color:var(--warn)"}" title="${x.in_sync?"同期済み":"同期していない"}${x.size!=null?" / "+fmtSz(x.size):""}">${x.leader?"★":""}${x.node}${x.in_sync?"":" ✕"}</span>`).join("")}</td></tr>`}).join("")+`</tbody></table></div>
-   <div class="mut" style="margin-top:6px">コンシューマーグループ: ${g==null?"取得できません":g.length?g.map(x=>`${esc(x.id)} <span class="tag t-${x.state=="STABLE"?"ok":"unknown"}">${esc(x.state||"-")}</span>`).join(" · "):"なし"}</div></div>`+
-   `<div class="mut" style="margin:10px 0 4px"><b>ブローカーごとの CPU・メモリ・ディスク</b> (このトピックのレプリカがあるブローカー / 直近 15 分)</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px">`+
-   r.brokers.map(b=>b.error?`<div class="kc"><b>ブローカー ${esc(b.node)}</b> <span class="tag t-warn">取得できません</span> <span class="mut">${esc(b.error)}</span></div>`:
+   <div class="mut" style="margin-top:6px">コンシューマーグループ: ${g==null?"取得できません":g.length?g.map(x=>`${esc(x.id)} <span class="tag t-${x.state=="STABLE"?"ok":"unknown"}">${esc(x.state||"-")}</span>`).join(" · "):"なし"}</div></div>`}
+function broHTML(r){const cpu=x=>x.toFixed(3)+" コア",mem=x=>fmtSz(x),dsk=x=>fmtSz(x);
+  return `<div class="mut" style="margin-bottom:4px">このトピックのレプリカがあるブローカー / 直近 15 分</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">`+r.brokers.map(b=>b.error?`<div class="kc"><b>ブローカー ${esc(b.node)}</b> <span class="tag t-warn">取得できません</span> <span class="mut">${esc(b.error)}</span></div>`:
     `<div class="kc"><div class="kh"><b>ブローカー ${esc(b.node)}</b></div><div class="mut" style="margin:4px 0 2px">CPU</div>${spark(b.cpu,cpu,"#2e6bd1")}<div class="mut" style="margin:8px 0 2px">メモリ</div>${spark(b.mem,mem,"#2a9d8f")}<div class="mut" style="margin:8px 0 2px">ディスク使用 <span class="mut">(容量 ${fmtSz((b.disk_cap[b.disk_cap.length-1]||[0,null])[1])})</span></div>${spark(b.disk,dsk,"#c9400a",(b.disk_cap[b.disk_cap.length-1]||[0,null])[1])}</div>`).join("")+`</div>`}
+async function loadBRO(topic,site){const box=document.getElementById("tdbro");if(!box)return;let r;try{r=await (await fetch("api/topic-detail?topic="+encodeURIComponent(topic)+"&site="+site)).json()}catch(e){box.textContent="取得に失敗しました: "+e;return}
+  const b2=document.getElementById("tdbro");if(!b2||SEL!="t:"+topic)return;
+  if(!r.ok){b2.innerHTML=`<span class="tag t-warn">取得できません</span> <span class="mut">${esc(r.error||"")}</span>`;return}
+  b2.classList.remove("mut");b2.innerHTML=broHTML(r)}
 const SITEN={asite:"A サイト",bsite:"B サイト",csite:"C サイト"},fmtB=n=>n==null?"-":n>=1073741824?(n/1073741824).toFixed(1)+" GiB":(n/1048576).toFixed(0)+" MiB";
 const ROLEN={controller:"コントローラー",broker:"ブローカー"};
 async function loadKN(){const el=document.getElementById("knodes");let r;try{r=await (await fetch("api/kafka-nodes")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">Kafka ノードの取得に失敗しました: ${esc(String(e))}</div>`;return}
