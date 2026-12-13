@@ -376,7 +376,7 @@ def asyncapi_ops(pid):
 
 # ---- OpenMetadata 連携 (設定は settings.json に 0600 で保存。トークンは画面に返さない) ----
 SETTINGS_FILE = os.environ.get("SETTINGS_FILE", os.path.join(HERE, "settings.json"))
-LINK_KEYS = ("flink", "kafka", "apicurio", "lakekeeper", "minio", "trino", "developerhub")
+LINK_KEYS = ("flink", "kafka", "apicurio", "lakekeeper", "minio", "trino", "skupper", "developerhub")
 def load_settings():
     d = {"om_url": ENV("OPENMETADATA_URL"), "om_token": os.environ.get("OPENMETADATA_TOKEN", ""), "links": {}}
     try:

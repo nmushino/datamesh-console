@@ -83,7 +83,7 @@ const row=(s,t,sub)=>`<div class="row s-${s}">${dot()}<div>${esc(t)}${sub?`<smal
 const col=(h,s,body)=>`<div class="col s-${s}"><h4>${h}</h4>${body||'<span class="mut">なし</span>'}</div>`;
 function render(d){
   document.getElementById("mock").hidden=!d.mock;
-  document.getElementById("plat").innerHTML=d.platform.map(p=>`<div class="chip s-${p.state}${DLG[p.id]?" kclick":""}"${DLG[p.id]?` data-dlg="${DLG[p.id]}" tabindex="0" role="button" title="クリックで詳細をポップアップ表示"`:""}><b>${dot()}${ic(p.id)}${esc(p.name)}</b><span class="mut">${esc(p.detail||L[p.state])}</span>${DLG[p.id]?`<span class="kh2">${DLG_T[p.id]} ↗</span>`:""}</div>`).join("");
+  document.getElementById("plat").innerHTML=d.platform.map(p=>{const dk=p.id=="skupper"?((d.links||{}).skupper?"sk":null):DLG[p.id],dt=p.id=="skupper"?"コンソールを開く":DLG_T[p.id];return `<div class="chip s-${p.state}${dk?" kclick":""}"${dk?` data-dlg="${dk}" tabindex="0" role="button" title="${p.id=="skupper"?"クリックで Skupper コンソールを新しいタブで開く":"クリックで詳細をポップアップ表示"}"`:""}><b>${dot()}${ic(p.id)}${esc(p.name)}</b><span class="mut">${esc(p.detail||L[p.state])}</span>${dk?`<span class="kh2">${dt} ↗</span>`:""}</div>`}).join("");
   const n=k=>d.products.filter(p=>p.state==k).length;
   document.getElementById("sum").innerHTML=`${tag("ok")} ${n("ok")} ${tag("warn")} ${n("warn")} ${tag("down")} ${n("down")}`;
   document.getElementById("ts").textContent="更新 "+new Date(d.generated).toLocaleTimeString();
@@ -132,7 +132,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   if(n.kind=="ice"){deep.push(LK.lakekeeper?a(LK.lakekeeper+"/ui/","Lakekeeper UI","lakekeeper"):miss("Lakekeeper","lakekeeper"));deep.push(LK.minio?a(LK.minio,"MinIO","minio"):miss("MinIO","minio"))}
   if(n.kind=="trino")deep.push(LK.trino?a(LK.trino+"/ui/","Trino UI","trino"):miss("Trino","trino"));
   if(deep.length)rows.push(["このノードの関連",deep.join("")]);
-  const infra=[["flink","Flink Web UI","/#/job/running"],["kafka","Kafka コンソール",""],["apicurio","Apicurio Registry","/ui/"],["lakekeeper","Lakekeeper (Iceberg REST)","/ui/"],["minio","MinIO",""],["trino","Trino","/ui/"]]
+  const infra=[["flink","Flink Web UI","/#/job/running"],["kafka","Kafka コンソール",""],["apicurio","Apicurio Registry","/ui/"],["lakekeeper","Lakekeeper (Iceberg REST)","/ui/"],["minio","MinIO",""],["trino","Trino","/ui/"],["skupper","Skupper コンソール",""]]
     .map(([k,t,p])=>LK[k]?a(k=="kafka"&&LK[k].includes("{topic}")?LK[k].replace("{topic}",""):LK[k]+p,t,k):miss(t,k));
   rows.push(["基盤コンソール",infra.join("")]);
   const om=OMDATA.filter(i=>i.local==n.pid);
@@ -234,14 +234,14 @@ function shortDesc(t){if(!t)return"説明なし";
   const m=s.match(/^(.{1,70}?[。.!?！？])(\s|$)/);       // 最初の一文
   if(m)return m[1];
   return s.length>70?s.slice(0,70)+"…":(s||"説明なし")}
-const LKN={flink:"Flink Web UI",kafka:"Kafka コンソール",apicurio:"Apicurio Registry",lakekeeper:"Lakekeeper (Iceberg REST)",minio:"MinIO",trino:"Trino"};
+const LKN={flink:"Flink Web UI",kafka:"Kafka コンソール",apicurio:"Apicurio Registry",lakekeeper:"Lakekeeper (Iceberg REST)",minio:"MinIO",trino:"Trino",skupper:"Skupper コンソール (Network Observer)"};
 const DLG={kafka:"kn",apicurio:"ap",flink:"fl",lakekeeper:"lk",minio:"mn",trino:"tr"},DLG_T={kafka:"ノードを表示",apicurio:"スキーマを表示",flink:"ジョブを表示",lakekeeper:"テーブルを表示",minio:"状態を表示",trino:"状態を表示"};let KN_T=null;const kdlg=()=>document.getElementById("kdlg");
 function openKN(){const d=kdlg();if(!d.open)d.showModal();loadKN();clearInterval(KN_T);KN_T=setInterval(()=>{if(kdlg().open)loadKN()},30000)}
 function closeKN(){const d=kdlg();if(d.open)d.close()}
 kdlg().addEventListener("close",()=>{clearInterval(KN_T);KN_T=null});
 kdlg().addEventListener("click",e=>{if(e.target===kdlg())closeKN()});   // 枠の外 (暗い部分) をクリックで閉じる
 document.getElementById("kx").onclick=closeKN;document.getElementById("kref").onclick=loadKN;
-const openDlg=k=>k=="ap"?openAP():k=="fl"?openFL():k=="lk"?openLK():k=="mn"?openMN():k=="tr"?openTR():openKN();
+const openDlg=k=>k=="sk"?window.open((LAST.links||{}).skupper,"_blank","noopener"):k=="ap"?openAP():k=="fl"?openFL():k=="lk"?openLK():k=="mn"?openMN():k=="tr"?openTR():openKN();
 document.getElementById("plat").addEventListener("click",e=>{const c=e.target.closest("[data-dlg]");if(c)openDlg(c.dataset.dlg)});
 document.getElementById("plat").addEventListener("keydown",e=>{const c=e.target.closest("[data-dlg]");if((e.key=="Enter"||e.key==" ")&&c){e.preventDefault();openDlg(c.dataset.dlg)}});
 const apdlg=document.getElementById("apdlg");document.getElementById("apx").onclick=()=>apdlg.close();document.getElementById("apref").onclick=()=>loadAP();apdlg.addEventListener("click",e=>{if(e.target===apdlg)apdlg.close()});
