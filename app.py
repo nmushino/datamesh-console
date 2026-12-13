@@ -286,9 +286,22 @@ def topic_detail(topic, letter):
         try:
             groups = [dict(id=g["attributes"].get("groupId"), state=g["attributes"].get("state")) for g in get("%s/api/kafkas/%s/topics/%s/groups" % (base, kt[0], kt[1]), timeout=8).get("data", [])]
         except Exception: groups = None
+        # ブローカー単位の CPU・メモリ・ディスク (Kafka Console API のノードメトリクス。直近 15 分)
+        def _nm(nid):
+            try:
+                m = get("%s/api/kafkas/%s/nodes/%s/metrics?duration%%5Bmetrics%%5D=15" % (base, kt[0], nid), timeout=10)["data"]["attributes"]["metrics"].get("ranges") or {}
+                def ser(k):
+                    r = (m.get(k) or [{}])[0].get("range") or []
+                    r = r[::2] if len(r) > 40 else r
+                    return [[x[0], float(x[1])] for x in r]
+                return dict(node=nid, cpu=ser("cpu_usage_seconds"), mem=ser("memory_usage_bytes"), disk=ser("volume_stats_used_bytes"), disk_cap=ser("volume_stats_capacity_bytes"))
+            except Exception as e:
+                return dict(node=nid, error=(type(e).__name__ + ": " + str(e))[:100])
+        nids = sorted({str(r["node"]) for p in parts for r in p["replicas"] if r.get("node") is not None}, key=lambda x: int(x) if x.isdigit() else 0)
+        with cf.ThreadPoolExecutor(max_workers=max(1, len(nids))) as ex: brokers = list(ex.map(_nm, nids))
         bad = [p for p in parts if p["status"] != "FullyReplicated"]
         res = dict(ok=True, site=letter + " サイト", name=a.get("name"), status=a.get("status"), visibility=a.get("visibility"), num_partitions=a.get("numPartitions") or len(parts),
-                   log_bytes=a.get("totalLeaderLogBytes"), partitions=parts, groups=groups,
+                   log_bytes=a.get("totalLeaderLogBytes"), partitions=parts, groups=groups, brokers=brokers,
                    replicas_total=sum(len(p["replicas"]) for p in parts), replicas_in_sync=sum(1 for p in parts for r in p["replicas"] if r["in_sync"]),
                    health="down" if any(p["status"] in ("Offline",) for p in parts) else "warn" if bad else "ok")
     except Exception as e:
