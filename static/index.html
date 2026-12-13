@@ -71,7 +71,7 @@ document.getElementById("q").addEventListener("keydown",e=>{if(e.key=="Enter"){c
 <main><div class="crumb"><a href="/console">Datamesh Console</a> › OpsManager</div>
 <div class="ph"><h1>OpsManager</h1><span id="sum"></span><span class="sp"></span><span class="mut" id="ts"></span><button id="vg">流れ図</button><button id="vl">一覧</button><button id="rs" title="ドラッグした位置を元に戻す">配置リセット</button><button id="rf">更新</button></div>
 <p class="sub">Flink・Kafka・Apicurio・Iceberg・Trino など、データプロダクトの基盤の稼働状況を監視します。</p>
-<h2 id="sec-plat">基盤 (OSS)</h2><div class="plat" id="plat"></div><dialog id="kdlg" class="kdlg" aria-labelledby="kdt"><div class="kdh"><b id="kdt">Kafka ノード</b><span class="mut">Kafka Console の情報 (サイトごと)</span><span style="flex:1"></span><button id="kref" type="button" class="pbtn gh">更新</button><button id="kx" type="button" class="pbtn gh" aria-label="閉じる" title="閉じる (Esc)">✕</button></div><div class="kn" id="knodes"><div class="mut">読み込み中…</div></div></dialog><dialog id="omdlg" class="kdlg"><div class="kdh"><b>OpenMetadata のデータプロダクト</b><span style="flex:1"></span><button id="omx" type="button" class="pbtn gh" aria-label="閉じる" title="閉じる (Esc)">✕</button></div><div class="kn" id="omsec"></div></dialog><h2 id="sec-fin">最終出力 Kafka トピック <span class="mut" style="text-transform:none">(どのジョブにも読まれない行き着き先)</span></h2><div class="fin" id="finals"></div><h2 id="sec-flow">Dataproduct のデータの流れ</h2><div id="gt" class="gt" hidden><button id="zo" title="縮小">−</button><span id="zl" class="mut">全体</span><button id="zi" title="拡大">＋</button><button id="zf">全体表示</button><button id="z1">100%</button><span class="mut" style="font-size:calc(12px*var(--fs,1.15))">Ctrl/⌘ + ホイール or ピンチでも拡大縮小</span></div><div id="graph" hidden></div><div id="detail" hidden></div><div id="prods"></div></main></div></div>
+<h2 id="sec-plat">基盤 (OSS)</h2><div class="plat" id="plat"></div><dialog id="kdlg" class="kdlg" aria-labelledby="kdt"><div class="kdh"><b id="kdt">Kafka ノード</b><span class="mut">Kafka Console の情報 (サイトごと)</span><span style="flex:1"></span><button id="kref" type="button" class="pbtn gh">更新</button><button id="kx" type="button" class="pbtn gh" aria-label="閉じる" title="閉じる (Esc)">✕</button></div><div class="kn" id="knodes"><div class="mut">読み込み中…</div></div></dialog><dialog id="apdlg" class="kdlg"><div class="kdh"><b>Apicurio Registry のスキーマ</b><span class="mut">スキーマの登録状況</span><span style="flex:1"></span><button id="apref" type="button" class="pbtn gh">更新</button><button id="apx" type="button" class="pbtn gh" aria-label="閉じる" title="閉じる (Esc)">✕</button></div><div class="kn" id="apbody"><div class="mut">読み込み中…</div></div></dialog><dialog id="omdlg" class="kdlg"><div class="kdh"><b>OpenMetadata のデータプロダクト</b><span style="flex:1"></span><button id="omx" type="button" class="pbtn gh" aria-label="閉じる" title="閉じる (Esc)">✕</button></div><div class="kn" id="omsec"></div></dialog><h2 id="sec-fin">最終出力 Kafka トピック <span class="mut" style="text-transform:none">(どのジョブにも読まれない行き着き先)</span></h2><div class="fin" id="finals"></div><h2 id="sec-flow">Dataproduct のデータの流れ</h2><div id="gt" class="gt" hidden><button id="zo" title="縮小">−</button><span id="zl" class="mut">全体</span><button id="zi" title="拡大">＋</button><button id="zf">全体表示</button><button id="z1">100%</button><span class="mut" style="font-size:calc(12px*var(--fs,1.15))">Ctrl/⌘ + ホイール or ピンチでも拡大縮小</span></div><div id="graph" hidden></div><div id="detail" hidden></div><div id="prods"></div></main></div></div>
 <script>
 const L={ok:"正常",warn:"鮮度切れ",down:"異常",unknown:"未取得"};
 const dot=s=>`<span class="dot"></span>`, tag=s=>`<span class="tag t-${s}">${L[s]}</span>`;
@@ -83,7 +83,7 @@ const row=(s,t,sub)=>`<div class="row s-${s}">${dot()}<div>${esc(t)}${sub?`<smal
 const col=(h,s,body)=>`<div class="col s-${s}"><h4>${h}</h4>${body||'<span class="mut">なし</span>'}</div>`;
 function render(d){
   document.getElementById("mock").hidden=!d.mock;
-  document.getElementById("plat").innerHTML=d.platform.map(p=>`<div class="chip s-${p.state}${p.id=="kafka"?" kclick":""}"${p.id=="kafka"?' data-kn="1" tabindex="0" role="button" title="クリックで Kafka ノードをポップアップ表示"':""}><b>${dot()}${ic(p.id)}${esc(p.name)}</b><span class="mut">${esc(p.detail||L[p.state])}</span>${p.id=="kafka"?'<span class="kh2">ノードを表示 ↗</span>':""}</div>`).join("");
+  document.getElementById("plat").innerHTML=d.platform.map(p=>`<div class="chip s-${p.state}${DLG[p.id]?" kclick":""}"${DLG[p.id]?` data-dlg="${DLG[p.id]}" tabindex="0" role="button" title="クリックで詳細をポップアップ表示"`:""}><b>${dot()}${ic(p.id)}${esc(p.name)}</b><span class="mut">${esc(p.detail||L[p.state])}</span>${DLG[p.id]?`<span class="kh2">${DLG_T[p.id]} ↗</span>`:""}</div>`).join("");
   const n=k=>d.products.filter(p=>p.state==k).length;
   document.getElementById("sum").innerHTML=`${tag("ok")} ${n("ok")} ${tag("warn")} ${n("warn")} ${tag("down")} ${n("down")}`;
   document.getElementById("ts").textContent="更新 "+new Date(d.generated).toLocaleTimeString();
@@ -235,17 +235,30 @@ function shortDesc(t){if(!t)return"説明なし";
   if(m)return m[1];
   return s.length>70?s.slice(0,70)+"…":(s||"説明なし")}
 const LKN={flink:"Flink Web UI",kafka:"Kafka コンソール",apicurio:"Apicurio Registry",lakekeeper:"Lakekeeper (Iceberg REST)",minio:"MinIO",trino:"Trino"};
-let KN_T=null;const kdlg=()=>document.getElementById("kdlg");
+const DLG={kafka:"kn",apicurio:"ap"},DLG_T={kafka:"ノードを表示",apicurio:"スキーマを表示"};let KN_T=null;const kdlg=()=>document.getElementById("kdlg");
 function openKN(){const d=kdlg();if(!d.open)d.showModal();loadKN();clearInterval(KN_T);KN_T=setInterval(()=>{if(kdlg().open)loadKN()},30000)}
 function closeKN(){const d=kdlg();if(d.open)d.close()}
 kdlg().addEventListener("close",()=>{clearInterval(KN_T);KN_T=null});
 kdlg().addEventListener("click",e=>{if(e.target===kdlg())closeKN()});   // 枠の外 (暗い部分) をクリックで閉じる
 document.getElementById("kx").onclick=closeKN;document.getElementById("kref").onclick=loadKN;
-document.getElementById("plat").addEventListener("click",e=>{if(e.target.closest("[data-kn]"))openKN()});
-document.getElementById("plat").addEventListener("keydown",e=>{if((e.key=="Enter"||e.key==" ")&&e.target.closest("[data-kn]")){e.preventDefault();openKN()}});
+const openDlg=k=>k=="ap"?openAP():openKN();
+document.getElementById("plat").addEventListener("click",e=>{const c=e.target.closest("[data-dlg]");if(c)openDlg(c.dataset.dlg)});
+document.getElementById("plat").addEventListener("keydown",e=>{const c=e.target.closest("[data-dlg]");if((e.key=="Enter"||e.key==" ")&&c){e.preventDefault();openDlg(c.dataset.dlg)}});
+const apdlg=document.getElementById("apdlg");document.getElementById("apx").onclick=()=>apdlg.close();document.getElementById("apref").onclick=()=>loadAP();apdlg.addEventListener("click",e=>{if(e.target===apdlg)apdlg.close()});
 const omdlg=document.getElementById("omdlg");
 document.getElementById("omx").onclick=()=>omdlg.close();omdlg.addEventListener("click",e=>{if(e.target===omdlg)omdlg.close()});
 document.querySelectorAll('a[href="#omsec"]').forEach(a=>a.addEventListener("click",e=>{e.preventDefault();omdlg.showModal();loadOM()}));
+function openAP(){if(!apdlg.open)apdlg.showModal();loadAP()}
+const agoAP=t=>{if(!t)return"-";const s=(Date.now()-Date.parse(t))/1000;return s<3600?Math.max(1,Math.round(s/60))+" 分前":s<86400?Math.round(s/3600)+" 時間前":Math.round(s/86400)+" 日前"};
+async function loadAP(){const el=document.getElementById("apbody");let r;try{r=await (await fetch("api/apicurio")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">取得に失敗しました: ${esc(String(e))}</div>`;return}
+  if(!r.configured){el.innerHTML='<div class="mut">APICURIO_URL が設定されていません</div>';return}
+  el.innerHTML=r.registries.map(g=>{const host=g.url.replace(/^https?:\/\//,"");
+    if(!g.ok)return `<div class="kc"><div class="kh"><b>${esc(host)}</b><span class="tag t-down">取得できません</span><span class="mut">${esc(g.error||"")}</span></div></div>`;
+    const nrule=Array.isArray(g.rules)?g.rules.length:null,types={};g.items.forEach(i=>{types[i.type]=(types[i.type]||0)+1});const off=g.items.filter(i=>i.state!="ENABLED").length;
+    return `<div class="kc"><div class="kh"><b>Apicurio Registry</b>${tag(off?"warn":"ok")}<span class="ch">${esc(g.version||"-")}</span><span class="ch">スキーマ ${g.items.length} 件</span>${Object.entries(types).map(([k,v])=>`<span class="ch">${esc(k)} ${v}</span>`).join("")}${off?`<span class="ch">無効 ${off}</span>`:""}
+      <span class="ch" title="全体の互換性・検証ルール">${nrule==null?"ルール: 不明":nrule?"ルール: "+nrule+" 件":"ルール: 未設定 (互換性チェックなし)"}</span></div>
+      <div class="hs" style="margin-bottom:8px">${esc(host)}</div><div class="tw"><table><thead><tr><th>スキーマ</th><th>グループ</th><th>種類</th><th>状態</th><th>バージョン</th><th>最終更新</th></tr></thead><tbody>`+
+      g.items.map(i=>`<tr><td><b>${esc(i.id)}</b></td><td class="mut">${esc(i.group)}</td><td>${esc(i.type||"-")}</td><td>${tag(i.state=="ENABLED"?"ok":"warn")} <span class="mut">${esc(i.state||"")}</span></td><td>${i.versions??"-"}</td><td class="mut" title="${esc(i.modified||"")}">${agoAP(i.modified)}</td></tr>`).join("")+`</tbody></table></div></div>`}).join("")}
 const SITEN={asite:"A サイト",bsite:"B サイト",csite:"C サイト"},fmtB=n=>n==null?"-":n>=1073741824?(n/1073741824).toFixed(1)+" GiB":(n/1048576).toFixed(0)+" MiB";
 const ROLEN={controller:"コントローラー",broker:"ブローカー"};
 async function loadKN(){const el=document.getElementById("knodes");let r;try{r=await (await fetch("api/kafka-nodes")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">Kafka ノードの取得に失敗しました: ${esc(String(e))}</div>`;return}

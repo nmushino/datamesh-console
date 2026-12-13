@@ -665,6 +665,35 @@ def kafka_nodes():
     _kc_cache = (time.time(), dict(sites=res, fetched=int(time.time() * 1000)))
     return _kc_cache[1]
 
+# ---- Apicurio Registry のスキーマ一覧 (OpsManager のポップアップ用) ----
+_ap_cache = (0, None)
+
+def _ap_one(u):
+    try:
+        info = get(u + "/apis/registry/v2/system/info", timeout=6)
+        try: rules = get(u + "/apis/registry/v2/admin/rules", timeout=6)
+        except Exception: rules = None
+        arts = get(u + "/apis/registry/v2/search/artifacts?limit=500", timeout=8).get("artifacts", [])
+        def ver(a):
+            g = a.get("groupId") or "default"
+            try: return get("%s/apis/registry/v2/groups/%s/artifacts/%s/versions?limit=1" % (u, urllib.parse.quote(g, safe=""), urllib.parse.quote(a["id"], safe="")), timeout=6).get("count")
+            except Exception: return None
+        with cf.ThreadPoolExecutor(max_workers=8) as ex: counts = list(ex.map(ver, arts[:100]))
+        items = [dict(id=a["id"], group=a.get("groupId") or "default", type=a.get("type"), state=a.get("state"), versions=(counts[i] if i < len(counts) else None),
+                      modified=a.get("modifiedOn"), created=a.get("createdOn")) for i, a in enumerate(arts)]
+        items.sort(key=lambda x: x["modified"] or "", reverse=True)
+        return dict(url=u, ok=True, version=info.get("version"), rules=rules, items=items)
+    except Exception as e:
+        return dict(url=u, ok=False, error=(type(e).__name__ + ": " + str(e))[:160], items=[])
+
+def apicurio_detail():
+    global _ap_cache
+    if time.time() - _ap_cache[0] < 20 and _ap_cache[1] is not None: return _ap_cache[1]
+    us = URLS("APICURIO_URL")
+    res = list(map(_ap_one, us)) if us else []
+    _ap_cache = (time.time(), dict(configured=bool(us), registries=res))
+    return _ap_cache[1]
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ct):
@@ -912,6 +941,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path == "/api/apicurio": return self.send(200, json.dumps(apicurio_detail()).encode(), "application/json")
         if self.path == "/api/kafka-nodes": return self.send(200, json.dumps(kafka_nodes()).encode(), "application/json")
         if self.path == "/api/catalog": return self.send(200, json.dumps(catalog()).encode(), "application/json")
         if self.path.split("?")[0].rstrip("/") == "/marketplace":   # 旧 URL は /console へ転送 (#以降はブラウザが引き継ぐ)
