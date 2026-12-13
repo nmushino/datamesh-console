@@ -112,45 +112,55 @@ def _kafka_site(bootstrap, want):
                   "socket.timeout.ms": 5000, "session.timeout.ms": 10000})
     try:
         md = c.list_topics(timeout=6)
-        topics, tail = {}, []
+        topics, mirrors, tail = {}, {}, []
         for t, tm in md.topics.items():
-            if t not in want or tm.error is not None: continue
+            if tm.error is not None: continue
+            # 接頭辞なし = このサイトで書かれた元データ。"<別名>.<トピック>" = MirrorMaker2 が他サイトから複製したコピー (DefaultReplicationPolicy)
+            mir = tuple(t.split(".", 1)) if "." in t and t.split(".", 1)[1] in want else None
+            if t not in want and not mir: continue
             count = 0
             for pid in tm.partitions:
                 lo, hi = c.get_watermark_offsets(TopicPartition(t, pid), timeout=4)
                 count += hi - lo
                 if hi > lo: tail.append(TopicPartition(t, pid, hi - 1))
-            topics[t] = dict(count=count, last_ts=None)
+            (mirrors.__setitem__(t, dict(alias=mir[0], topic=mir[1], count=count, last_ts=None)) if mir else topics.__setitem__(t, dict(count=count, last_ts=None)))
         if tail:                                   # 最終レコードの時刻 = 鮮度 (全パーティションをまとめて 1 回で読む)
             c.assign(tail); got, end = 0, time.time() + 4
             while got < len(tail) and time.time() < end:
                 m = c.poll(0.5)
                 if m is None or m.error(): continue
                 got += 1; ts = m.timestamp()[1]
-                if ts and m.topic() in topics: topics[m.topic()]["last_ts"] = max(topics[m.topic()]["last_ts"] or 0, ts)
-        return topics
+                tgt = topics.get(m.topic()) or mirrors.get(m.topic())
+                if ts and tgt is not None: tgt["last_ts"] = max(tgt["last_ts"] or 0, ts)
+        return topics, mirrors
     finally:
         c.close()
 
 def c_kafka():
-    sites = [os.environ["SITE_%s_BOOTSTRAP" % x] for x in "ABC" if os.environ.get("SITE_%s_BOOTSTRAP" % x)]
-    if not sites and os.environ.get("KAFKA_BOOTSTRAP"): sites = [os.environ["KAFKA_BOOTSTRAP"]]
+    named = [(x, os.environ["SITE_%s_BOOTSTRAP" % x]) for x in "ABC" if os.environ.get("SITE_%s_BOOTSTRAP" % x)]
+    if not named and os.environ.get("KAFKA_BOOTSTRAP"): named = [("", os.environ["KAFKA_BOOTSTRAP"])]
+    sites = [b for _, b in named]
     if not sites: return None
     want = {t for p in DEF["products"] for t in p["inputs"] + p["outputs"]} | {t for a in DEF["apps"] for t in a["produces"] + a["consumes"]}
     try:
         import confluent_kafka  # noqa: F401
     except ImportError: return dict(reachable=None, error="confluent-kafka 未導入", topics={})
-    topics, errs = {}, []
+    topics, errs, by_site = {}, [], {}
     with cf.ThreadPoolExecutor(len(sites)) as ex:
-        futs = [ex.submit(_kafka_site, b, want) for b in sites]
-        for f in futs:
+        futs = [(nm, ex.submit(_kafka_site, b, want)) for nm, b in named]
+        for nm, f in futs:
             try:
-                for t, v in f.result().items():
+                tp, mr = f.result()
+                lab = (nm + " サイト") if nm else "Kafka"
+                for t, v in tp.items():
                     o = topics.get(t)
                     topics[t] = v if not o else dict(count=o["count"] + v["count"], last_ts=max(o["last_ts"] or 0, v["last_ts"] or 0) or None)
+                    by_site.setdefault(t, dict(sites=[], mirrors=[]))["sites"].append(dict(site=lab, count=v["count"], last_ts=v["last_ts"]))
+                for m in mr.values():
+                    by_site.setdefault(m["topic"], dict(sites=[], mirrors=[]))["mirrors"].append(dict(site=lab, alias=m["alias"], count=m["count"], last_ts=m["last_ts"]))
             except Exception as e: errs.append(str(e)[:80])
     if not topics and errs: return dict(reachable=False, error=errs[0], topics={})
-    return dict(reachable=True, topics=topics, sites=len(sites), errors=errs)
+    return dict(reachable=True, topics=topics, by_site=by_site, sites=len(sites), errors=errs)
 
 def collect_live():
     with cf.ThreadPoolExecutor(8) as ex:
@@ -272,7 +282,7 @@ def evaluate(raw):
     saved = load_settings()["links"]
     ui = lambda k: saved.get(k) or ENV(k.upper() + "_UI_URL") or (ENV(k.upper() + "_URL") if k != "kafka" else "")
     links = {k: ui(k) for k in LINK_KEYS}
-    return dict(links={k: v for k, v in links.items() if v}, generated=int(time.time() * 1000), mock=bool(raw.get("_mock")), stale_sec=STALE_SEC, platform=list(plat.values()), products=products)
+    return dict(links={k: v for k, v in links.items() if v}, generated=int(time.time() * 1000), mock=bool(raw.get("_mock")), stale_sec=STALE_SEC, platform=list(plat.values()), products=products, topic_sites=(kafka or {}).get("by_site") or {})
 
 
 def parse_contract(text):

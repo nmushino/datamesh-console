@@ -118,6 +118,10 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const nl=e=>GN[e];const jump=ids=>ids.length?ids.map(i=>`<a href="#" data-jump="${esc(i)}">${esc(GN[i].label)}</a>`).join(", "):"なし";
   const ups=GE.filter(e=>e[1]==n.id).map(e=>e[0]),downs=GE.filter(e=>e[0]==n.id).map(e=>e[1]);
   const rows=[["種別",esc(kind)],["状態",esc(L_[n.state])],...(n.info||[]).map(r=>[r[0],esc(r[1])])];
+  if(n.sites){const ss=n.sites.sites||[],mr=n.sites.mirrors||[],has=ss.filter(x=>x.count>0),org=has.length?has.map(x=>x.site).join(" / "):"データなし";
+    rows.push(["発生元サイト",`<b>${esc(org)}</b> <span class="mut">(接頭辞なしのトピックにデータがあるサイト)</span>`]);
+    rows.push(["サイト別",ss.map(x=>`<div>${esc(x.site)}: ${x.count>0?x.count+" 件":'<span class="mut">0 件</span>'}${x.last_ts?` <span class="mut">/ 最終 ${esc(ago(Math.max(0,(Date.now()-x.last_ts)/1000))||"-")}</span>`:""}</div>`).join("")||"-"]);
+    if(mr.length)rows.push(["ミラー (コピー)",mr.map(x=>`<div>${esc(x.site)}: ${esc(x.alias+"."+n.label)} ${x.count} 件</div>`).join("")])}
   if(n.cons)rows.push(["読み込み先 (Flink)",esc(n.cons.join(", "))]);
   rows.push(["上流",jump(ups)],["下流",jump(downs)]);
   if(n.final)rows.push(["最終到達","このトピックが行き着き先です (これより下流のジョブはありません)"]);
@@ -164,6 +168,7 @@ function graph(d){
   d.products.forEach(p=>{
     p.outs.forEach(o=>{N["t:"+o.topic].pid=p.id;N["t:"+o.topic].rate=o.rate;N["t:"+o.topic].info=[["流量",o.rate==null?"計測中":o.rate>0?o.rate.toFixed(1)+" 件/分":"流れていない (0 件/分)"],["件数",o.count==null?"未取得":o.count],["最終書き込み",o.age==null?"未取得":ago(o.age)],["書き込み元",p.title+" (Flink)"]]});
     p.ins.forEach(i=>{const n=N["t:"+i.topic];(n.cons??=[]).push(p.title)});
+    Object.values(N).forEach(n=>{if(n.kind=="topic"&&(d.topic_sites||{})[n.label])n.sites=d.topic_sites[n.label]});
     N["j:"+p.id].info=[["ジョブ名",p.flink_job],["状態",p.flink.detail],["Apicurio スキーマ",p.schemas.length?p.schemas.map(x=>x.subject+" ("+L_[x.state]+")").join(", "):"なし"]];
     N["j:"+p.id].pid=p.id;N["j:"+p.id].jid=p.flink.jid;
     if(N["i:"+p.id])N["i:"+p.id].pid=p.id;if(N["v:"+p.id])N["v:"+p.id].pid=p.id;
