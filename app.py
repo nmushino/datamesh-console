@@ -880,6 +880,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, open(os.path.join(HERE, "static", "vendor", "chart.umd.js"), "rb").read(), "application/javascript; charset=utf-8")
         if p == "/settings.js":
             return self.send(200, open(os.path.join(HERE, "static", "settings.js"), "rb").read(), "application/javascript; charset=utf-8")
+        if p == "/theme.css":
+            return self.send(200, open(os.path.join(HERE, "static", "theme.css"), "rb").read(), "text/css; charset=utf-8")
         if p == "/hub-icon.svg":
             return self.send(200, open(os.path.join(HERE, "static", "hub-icon.svg"), "rb").read(), "image/svg+xml")
         if p == "/opsmanager":

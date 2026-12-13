@@ -1,0 +1,28 @@
+/* ヘッダーとテーマの共通 CSS。settings.js の末尾読み込みだと最初の描画に間に合わず、ページ切り替え時にちらつくため <head> で読む */
+
+.gear{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;width:34px;height:34px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.gear:hover{background:var(--accbg)}
+.thm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.thm button{display:flex;align-items:center;gap:8px;padding:8px;border:2px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
+.thm button.on{border-color:var(--acc)}.thm i{width:22px;height:22px;border-radius:6px;display:inline-block;border:1px solid rgba(0,0,0,.12)}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;cursor:pointer;font:inherit;font-size:12px}.seg button.on{border-color:var(--acc);background:var(--accbg);color:var(--acc);font-weight:700}
+html[data-theme=ocean]{--bg:#eef5fa;--card:#fff;--fg:#10283b;--mut:#5d7487;--line:#d3e2ec;--acc:#0a6fb8;--accbg:#e0f0fb;--grid:#d3e2ec}
+html[data-theme=forest]{--bg:#f1f6f0;--card:#fff;--fg:#1c2b1f;--mut:#667a69;--line:#d9e4d6;--acc:#2f7d4f;--accbg:#e2f2e6;--grid:#d9e4d6}
+html[data-theme=sunset]{--bg:#fbf4ee;--card:#fffdfb;--fg:#33231a;--mut:#85695a;--line:#ecd9ca;--acc:#d9531e;--accbg:#fde9dd;--grid:#ecd9ca}
+html[data-theme=mono]{--bg:#f4f4f4;--card:#fff;--fg:#111;--mut:#666;--line:#ddd;--acc:#111;--accbg:#eaeaea;--grid:#ddd}
+html[data-theme=dark]{--bg:#10141b;--card:#1a202a;--fg:#e6eaf0;--mut:#93a0b2;--line:#2b3442;--acc:#9d8cff;--accbg:#2a2650;--ok:#4cc38a;--warn:#e0a94a;--down:#ef7b6e;--okbg:#17332a;--warnbg:#3a2f16;--downbg:#3b1f1c;--unkbg:#262d39;--grid:#2b3442;color-scheme:dark}
+html[data-theme=light]{color-scheme:light}
+html[data-round=sharp]{--r:3px}html[data-round=soft]{--r:10px}html[data-round=pill]{--r:18px}
+html[data-dens=compact] body{font-size:13px;line-height:1.4}html[data-dens=compact] .card{padding:10px 12px}html[data-dens=compact] .side a{padding:6px 10px}
+
+#sd{border:1px solid var(--line);border-radius:var(--r,10px);background:var(--card);color:var(--fg);width:min(560px,94vw);padding:0}#sd::backdrop{background:#0006}
+#sd .hd{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 0}#sd .hd h3{margin:0;font-size:16px}
+#sd .tb{display:flex;gap:4px;padding:10px 18px 0;border-bottom:1px solid var(--line)}#sd .tb button{border:0;border-bottom:2px solid transparent;background:none;color:var(--mut);padding:8px 12px;font:inherit;font-weight:600;cursor:pointer;border-radius:0}#sd .tb button.on{color:var(--fg);border-color:var(--acc)}
+#sd .bd{padding:6px 18px 16px;max-height:62vh;overflow:auto}#sd .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
+#sd input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:calc(var(--r,10px) - 2px);background:var(--bg);color:var(--fg);width:100%}
+#sd .bt{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:6px 12px;cursor:pointer}#sd .bt.pr{background:var(--acc);border-color:var(--acc);color:#fff}
+#sd .lbs{font-size:12px;color:var(--mut);margin:12px 0 6px}#sd h4{margin:14px 0 4px;font-size:13px}
+.thm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.search{flex:1;max-width:520px;margin:0 auto}.search input{width:100%;height:40px;box-sizing:border-box}
+/* 縦スクロールバーの有無でヘッダーの幅・位置が 15px ずれないよう、常に場所を確保する */
+html{scrollbar-gutter:stable}
