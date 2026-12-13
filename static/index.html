@@ -119,9 +119,11 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const ups=GE.filter(e=>e[1]==n.id).map(e=>e[0]),downs=GE.filter(e=>e[0]==n.id).map(e=>e[1]);
   const rows=[["種別",esc(kind)],["状態",esc(L_[n.state])],...(n.info||[]).map(r=>[r[0],esc(r[1])])];
   if(n.sites){const ss=n.sites.sites||[],mr=n.sites.mirrors||[],has=ss.filter(x=>x.count>0),org=has.length?has.map(x=>x.site).join(" / "):"データなし";
+    const lt=x=>x.last_ts?` <span class="mut">/ 最終 ${esc(ago(Math.max(0,(Date.now()-x.last_ts)/1000))||"-")}</span>`:"";
     rows.push(["発生元サイト",`<b>${esc(org)}</b> <span class="mut">(接頭辞なしのトピックにデータがあるサイト)</span>`]);
-    rows.push(["サイト別",ss.map(x=>`<div>${esc(x.site)}: ${x.count>0?x.count+" 件":'<span class="mut">0 件</span>'}${x.last_ts?` <span class="mut">/ 最終 ${esc(ago(Math.max(0,(Date.now()-x.last_ts)/1000))||"-")}</span>`:""}</div>`).join("")||"-"]);
-    if(mr.length)rows.push(["ミラー (コピー)",mr.map(x=>`<div>${esc(x.site)}: ${esc(x.alias+"."+n.label)} ${x.count} 件</div>`).join("")])}
+    rows.push(["サイト別 (元データ)",ss.map(x=>`<div>${esc(x.site)} <code>${esc(n.label)}</code>: ${x.count>0?"<b>"+x.count+" 件</b>":'<span class="mut">0 件 (空)</span>'}${lt(x)}</div>`).join("")||"-"]);
+    const live=mr.filter(x=>x.count>0),empty=mr.filter(x=>!x.count);
+    if(mr.length)rows.push(["ミラー (コピー)",(live.map(x=>`<div>${esc(x.site)} <code>${esc(x.alias+"."+n.label)}</code>: ${x.count} 件 <span class="mut">(${esc(x.alias.replace(/^shop-/,"").replace("site","").toUpperCase())} サイトからのコピー)</span>${lt(x)}</div>`).join(""))+(empty.length?`<div class="mut">元が空のコピー: ${empty.map(x=>esc(x.site+" "+x.alias+"."+n.label)).join(", ")}</div>`:"")])}
   if(n.cons)rows.push(["読み込み先 (Flink)",esc(n.cons.join(", "))]);
   rows.push(["上流",jump(ups)],["下流",jump(downs)]);
   if(n.final)rows.push(["最終到達","このトピックが行き着き先です (これより下流のジョブはありません)"]);
