@@ -132,7 +132,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const LK=Object.assign({},LAST.links||{},tdSite&&(LAST.site_links||{})[tdSite]||{}),a=(u,t,k)=>`<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">${ic(k)}${esc(t)} ↗</a>`,miss=(t,k)=>`<a href="#" data-set="1" class="lk off" title="クリックして設定">${ic(k)}${esc(t)} (未設定)</a>`;
   const prod=LAST.products.find(p=>p.id==n.pid),sub=prod?.schemas||[],deep=[];
   const kafka=t=>(LAST.topic_links||{})[t]?a(LAST.topic_links[t].url,"Kafka: "+t+" ("+LAST.topic_links[t].site+")","kafka"):LK.kafka?a(LK.kafka.includes("{topic}")?LK.kafka.replace("{topic}",encodeURIComponent(t)):LK.kafka,"Kafka: "+t,"kafka"):miss("Kafka コンソール","kafka");
-  const schema=x=>LK.apicurio?a(LK.apicurio+"/apis/registry/v2/groups/default/artifacts/"+encodeURIComponent(x.subject),"スキーマ "+x.subject,"apicurio"):miss("スキーマ "+x.subject,"apicurio");
+  const schema=x=>LK.apicurio?a(LK.apicurio+"/ui/artifacts/default/"+encodeURIComponent(x.subject)+"/versions/latest","スキーマ "+x.subject,"apicurio"):miss("スキーマ "+x.subject,"apicurio");
   if(n.kind=="topic"){deep.push(kafka(n.label));sub.forEach(x=>deep.push(schema(x)))}
   if(n.kind=="job"){deep.push(LK.flink?a(LK.flink+(n.jid?"/#/job/running/"+n.jid+"/overview":"/#/job/running"),"Flink ジョブ "+n.label,"flink"):miss("Flink Web UI","flink"));
     prod.ins.forEach(i=>deep.push(kafka(i.topic)));prod.outs.forEach(o=>deep.push(kafka(o.topic)));sub.forEach(x=>deep.push(schema(x)))}
