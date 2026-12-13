@@ -42,6 +42,13 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 .fin{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:12px}.fc{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;border-left:4px solid var(--unk)}.fc.s-ok{border-left-color:var(--ok)}.fc.s-warn{border-left-color:var(--warn)}.fc.s-down{border-left-color:var(--down)}.fc b{display:block;font-size:calc(12.5px*var(--fs,1.15));word-break:break-all}.fc small{color:var(--mut);display:block}
 .gt{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}.gt button{min-width:34px}#graph{max-height:75vh;overflow:auto}
 button.on{background:var(--accbg);color:var(--acc)}button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:4px 10px;cursor:pointer}
+.kn{margin:6px 0 14px}.kn .kc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.kn .kh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}.kn .kh b{font-size:calc(15px*var(--fs,1.15))}
+.kn .ch{border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:calc(12px*var(--fs,1.15));color:var(--mut)}
+.kn table{width:100%;border-collapse:collapse}.kn th{text-align:left;font-size:calc(12px*var(--fs,1.15));color:var(--mut);font-weight:600;padding:4px 8px;border-bottom:1px solid var(--line)}
+.kn td,.kn th{white-space:nowrap}.kn .tw{overflow-x:auto}.kn td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.kn tr:last-child td{border-bottom:0}
+.kn .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:90px}.kn .bar i{display:block;height:100%;border-radius:4px;background:var(--ok)}.kn .bar i.w{background:var(--warn)}.kn .bar i.d{background:var(--down)}
+.kn .hs{font-family:ui-monospace,monospace;font-size:calc(12px*var(--fs,1.15));color:var(--mut);overflow-wrap:anywhere}
 </style><link rel="stylesheet" href="/theme.css" id="theme-css"></head><body>
 <div class="top"><div class="logo"><svg class="lg" viewBox="6 5.5 28 31" role="img" aria-label="Datamesh Console"><g transform="translate(5 5) scale(.75)"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 7 14v14l13 8 13-8V14z"/><path d="M20 6v30M7 14l26 14M33 14 7 28"/></g><g fill="#ee0000"><circle cx="20" cy="6" r="3.2"/><circle cx="7" cy="14" r="3.2"/><circle cx="33" cy="14" r="3.2"/><circle cx="7" cy="28" r="3.2"/><circle cx="33" cy="28" r="3.2"/><circle cx="20" cy="36" r="3.2"/></g></g></svg><span class="lt"><small>Data Integration Migration</small><b>Datamesh Console</b></span></div>
 <nav class="tabs"><a href="/console">Datamesh Console</a><a class="on" href="/opsmanager">OpsManager</a></nav>
@@ -60,7 +67,7 @@ document.getElementById("q").addEventListener("keydown",e=>{if(e.key=="Enter"){c
 <main><div class="crumb"><a href="/console">Datamesh Console</a> › OpsManager</div>
 <div class="ph"><h1>OpsManager</h1><span id="sum"></span><span class="sp"></span><span class="mut" id="ts"></span><button id="vg">流れ図</button><button id="vl">一覧</button><button id="rs" title="ドラッグした位置を元に戻す">配置リセット</button><button id="rf">更新</button></div>
 <p class="sub">Flink・Kafka・Apicurio・Iceberg・Trino など、データプロダクトの基盤の稼働状況を監視します。</p>
-<h2 id="sec-plat">基盤 (OSS)</h2><div class="plat" id="plat"></div><div id="omsec" hidden></div><h2 id="sec-fin">最終出力 Kafka トピック <span class="mut" style="text-transform:none">(どのジョブにも読まれない行き着き先)</span></h2><div class="fin" id="finals"></div><h2 id="sec-flow">Dataproduct のデータの流れ</h2><div id="gt" class="gt" hidden><button id="zo" title="縮小">−</button><span id="zl" class="mut">全体</span><button id="zi" title="拡大">＋</button><button id="zf">全体表示</button><button id="z1">100%</button><span class="mut" style="font-size:calc(12px*var(--fs,1.15))">Ctrl/⌘ + ホイール or ピンチでも拡大縮小</span></div><div id="graph" hidden></div><div id="detail" hidden></div><div id="prods"></div></main></div></div>
+<h2 id="sec-plat">基盤 (OSS)</h2><div class="plat" id="plat"></div><h2 id="sec-kn">Kafka ノード <span class="mut" style="text-transform:none">(Kafka Console の情報。サイトごと)</span></h2><div class="kn" id="knodes"><div class="mut">読み込み中…</div></div><div id="omsec" hidden></div><h2 id="sec-fin">最終出力 Kafka トピック <span class="mut" style="text-transform:none">(どのジョブにも読まれない行き着き先)</span></h2><div class="fin" id="finals"></div><h2 id="sec-flow">Dataproduct のデータの流れ</h2><div id="gt" class="gt" hidden><button id="zo" title="縮小">−</button><span id="zl" class="mut">全体</span><button id="zi" title="拡大">＋</button><button id="zf">全体表示</button><button id="z1">100%</button><span class="mut" style="font-size:calc(12px*var(--fs,1.15))">Ctrl/⌘ + ホイール or ピンチでも拡大縮小</span></div><div id="graph" hidden></div><div id="detail" hidden></div><div id="prods"></div></main></div></div>
 <script>
 const L={ok:"正常",warn:"鮮度切れ",down:"異常",unknown:"未取得"};
 const dot=s=>`<span class="dot"></span>`, tag=s=>`<span class="tag t-${s}">${L[s]}</span>`;
@@ -224,6 +231,20 @@ function shortDesc(t){if(!t)return"説明なし";
   if(m)return m[1];
   return s.length>70?s.slice(0,70)+"…":(s||"説明なし")}
 const LKN={flink:"Flink Web UI",kafka:"Kafka コンソール",apicurio:"Apicurio Registry",lakekeeper:"Lakekeeper (Iceberg REST)",minio:"MinIO",trino:"Trino"};
+const SITEN={asite:"A サイト",bsite:"B サイト",csite:"C サイト"},fmtB=n=>n==null?"-":n>=1073741824?(n/1073741824).toFixed(1)+" GiB":(n/1048576).toFixed(0)+" MiB";
+const ROLEN={controller:"コントローラー",broker:"ブローカー"};
+async function loadKN(){const el=document.getElementById("knodes");let r;try{r=await (await fetch("api/kafka-nodes")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">Kafka ノードの取得に失敗しました: ${esc(String(e))}</div>`;return}
+  el.innerHTML=r.sites.map(s=>{const nm=SITEN[s.site]||s.site;
+    if(!s.ok)return `<div class="kc"><div class="kh"><b>${esc(nm)}</b><span class="tag t-down">取得できません</span><span class="mut">${esc(s.error||"")}</span></div></div>`;
+    if(!s.clusters.length)return `<div class="kc"><div class="kh"><b>${esc(nm)}</b><span class="tag t-unknown">Kafka クラスタが登録されていません</span></div></div>`;
+    return s.clusters.map(c=>{const st=c.statuses||{},chips=[];
+      Object.entries(st.controllers||{}).forEach(([k,v])=>chips.push(`コントローラー ${k} ${v}`));Object.entries(st.brokers||{}).forEach(([k,v])=>chips.push(`ブローカー ${k} ${v}`));
+      const all=c.nodes.every(n=>n.state=="ok")&&c.status=="Ready";
+      return `<div class="kc"><div class="kh"><b>${esc(nm)} · ${esc(c.name||"")}</b>${tag(all?"ok":"warn")}<span class="ch">Kafka ${esc(c.version||"-")}</span><span class="ch">${esc(c.status||"-")}</span>${chips.map(x=>`<span class="ch">${esc(x)}</span>`).join("")}${c.leader!=null?`<span class="ch">クォーラムリーダー: ノード ${esc(String(c.leader))}</span>`:""}</div>
+      <div class="tw"><table><thead><tr><th>ノード</th><th>役割</th><th>プール</th><th>状態</th><th>メタデータ</th><th>ディスク</th></tr></thead><tbody>`+c.nodes.map(n=>{const p=n.pct,cl=p==null?"":p>85?"d":p>70?"w":"";
+        return `<tr><td title="${esc(n.host||"")}"><b>${esc(n.id)}</b></td><td>${n.roles.map(x=>esc(ROLEN[x]||x)).join(" / ")||"-"}</td><td class="mut">${esc(n.pool||"-")}</td>
+        <td>${tag(n.state)} <span class="mut">${esc(n.status||"")}</span></td><td class="mut">${esc(n.metadata||"-")}${n.lag!=null?` (遅れ ${n.lag})`:""}</td>
+        <td style="min-width:170px">${p==null?"-":`<div class="bar" title="${p}%"><i class="${cl}" style="width:${Math.min(100,p)}%"></i></div><div class="mut" style="font-size:calc(12px*var(--fs,1.15))">${fmtB(n.used)} / ${fmtB(n.capacity)} (${p}%)</div>`}</td></tr>`}).join("")+`</tbody></table></div></div>`}).join("")}).join("")}
 async function load(){try{render(await (await fetch("api/status")).json())}catch(e){document.getElementById("ts").textContent="取得失敗: "+e}}
-window.addEventListener("settings-saved",()=>{load()});document.getElementById("rf").onclick=load;load();setInterval(load,15000);
+window.addEventListener("settings-saved",()=>{load()});document.getElementById("rf").onclick=()=>{load();loadKN()};load();loadKN();setInterval(load,15000);setInterval(loadKN,30000);
 </script><script src="/settings.js"></script></body></html>

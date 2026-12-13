@@ -617,6 +617,54 @@ def snapshot():
         return _cache[1]
     return _snap_refresh()                                      # 初回と、長く使われなかったあとだけ待たせる
 
+# ---- Kafka Console (Streams for Apache Kafka Console) のノード情報 ----
+# 各サイトの Console API (console-api, 8080) を Skupper (external-shop-cluster-kafka-console-<site>) 経由で読む。
+# KAFKA_CONSOLE_URL="asite=http://...:8080,bsite=...,csite=..." で上書きできる。
+_KC_DEFAULT = {s: "http://external-shop-cluster-kafka-console-%s.quarkusdroneshop-rhdh.svc:8080" % s for s in ("asite", "bsite", "csite")}
+_kc_cache = (0, None)
+
+def kc_sites():
+    out = {}
+    for part in os.environ.get("KAFKA_CONSOLE_URL", "").split(","):
+        k, _, v = part.partition("=")
+        if k.strip() and v.strip(): out[k.strip()] = v.strip().rstrip("/")
+    return out or dict(_KC_DEFAULT)
+
+def _kc_node(n):
+    a = n.get("attributes") or {}
+    b, c = a.get("broker") or {}, a.get("controller") or {}
+    st = b.get("status") or c.get("status") or ""
+    healthy = st in ("Running", "QuorumLeader", "QuorumFollower")
+    used, cap = a.get("storageUsed"), a.get("storageCapacity")
+    return dict(id=str(n.get("id")), roles=a.get("roles") or [], pool=a.get("nodePool"), host=a.get("host"), rack=a.get("rack"),
+                state="ok" if healthy else ("unknown" if not st else "down"), status=st,
+                metadata=(a.get("metadataState") or {}).get("status"), lag=(a.get("metadataState") or {}).get("lag"),
+                leaders=b.get("leaderCount"), replicas=b.get("replicaCount"), used=used, capacity=cap,
+                pct=round(used * 100 / cap, 1) if used is not None and cap else None)
+
+def _kc_site(site, base):
+    try:
+        clusters = []
+        for k in get(base + "/api/kafkas", timeout=6).get("data", []):
+            d = get("%s/api/kafkas/%s/nodes" % (base, k["id"]), timeout=8)
+            ka = k.get("attributes") or {}
+            summ = (d.get("meta") or {}).get("summary") or {}
+            nodes = sorted((_kc_node(n) for n in d.get("data", [])), key=lambda x: (0 if "controller" in x["roles"] and "broker" not in x["roles"] else 1, int(x["id"]) if x["id"].isdigit() else 0))
+            clusters.append(dict(name=ka.get("name"), namespace=ka.get("namespace"), version=ka.get("kafkaVersion"), status=ka.get("status"),
+                                 statuses=summ.get("statuses") or {}, pools=summ.get("nodePools") or {}, leader=summ.get("leaderId"), nodes=nodes))
+        return dict(site=site, ok=True, clusters=clusters)
+    except Exception as e:
+        return dict(site=site, ok=False, error=(type(e).__name__ + ": " + str(e))[:160], clusters=[])
+
+def kafka_nodes():
+    global _kc_cache
+    if time.time() - _kc_cache[0] < 20 and _kc_cache[1] is not None: return _kc_cache[1]
+    sites = kc_sites()
+    with cf.ThreadPoolExecutor(max_workers=len(sites) or 1) as ex:
+        res = list(ex.map(lambda kv: _kc_site(*kv), sites.items()))
+    _kc_cache = (time.time(), dict(sites=res, fetched=int(time.time() * 1000)))
+    return _kc_cache[1]
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ct):
@@ -864,6 +912,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path == "/api/kafka-nodes": return self.send(200, json.dumps(kafka_nodes()).encode(), "application/json")
         if self.path == "/api/catalog": return self.send(200, json.dumps(catalog()).encode(), "application/json")
         if self.path.split("?")[0].rstrip("/") == "/marketplace":   # 旧 URL は /console へ転送 (#以降はブラウザが引き継ぐ)
             self.send_response(301); self.send_header("Location", "/console"); self.end_headers(); return
