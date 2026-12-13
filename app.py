@@ -777,6 +777,73 @@ def lakekeeper_detail():
     _lk_cache = (time.time(), dict(configured=bool(us), sites=res))
     return _lk_cache[1]
 
+# ---- MinIO (S3) の状態 (OpsManager のポップアップ用。MINIO_URL の各サイト。認証なしの Prometheus / health エンドポイントのみ使用) ----
+_mn_cache = (0, None)
+_PROM = re.compile(r'^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+(\S+)')
+
+def _text(url, timeout=6):
+    with urllib.request.urlopen(url, timeout=timeout) as r: return r.status, r.read().decode("utf-8", "replace")
+
+def _prom(txt):
+    out = []
+    for ln in txt.splitlines():
+        if ln.startswith("#"): continue
+        m = _PROM.match(ln)
+        if not m: continue
+        try: v = float(m.group(3))
+        except ValueError: continue
+        out.append((m.group(1), dict(re.findall(r'(\w+)="([^"]*)"', m.group(2) or "")), v))
+    return out
+
+def _status(url):
+    try: return _text(url, 5)[0]
+    except urllib.error.HTTPError as e: return e.code
+    except Exception: return None
+
+def _mn_one(u):
+    site = site_label(u)
+    try:
+        live = _status(u + "/minio/health/live"); cluster = _status(u + "/minio/health/cluster")
+        cm = _prom(_text(u + "/minio/v2/metrics/cluster", 8)[1])
+        try: bm = _prom(_text(u + "/minio/v2/metrics/bucket", 8)[1])
+        except Exception: bm = []
+        one = lambda n: next((v for k, l, v in cm if k == n), None)
+        ival = lambda n: None if one(n) is None else int(one(n))
+        apis = {}
+        for k, l, v in cm:
+            if k in ("minio_s3_requests_errors_total", "minio_s3_requests_4xx_errors_total", "minio_s3_requests_5xx_errors_total", "minio_s3_requests_total") and l.get("api"):
+                apis.setdefault(l["api"], {})[k.replace("minio_s3_requests_", "").replace("_total", "")] = int(v)
+        top = sorted(({"api": a, "requests": d.get("total", 0), "e4": d.get("4xx_errors", 0), "e5": d.get("5xx_errors", 0)} for a, d in apis.items()),
+                     key=lambda x: -(x["e4"] + x["e5"]))
+        top = [t for t in top if t["e4"] or t["e5"]][:5]
+        buckets = {}
+        for k, l, v in bm:
+            b = l.get("bucket")
+            if not b: continue
+            if k == "minio_bucket_usage_object_total": buckets.setdefault(b, {})["objects"] = int(v)
+            elif k == "minio_bucket_usage_total_bytes": buckets.setdefault(b, {})["bytes"] = int(v)
+        blist = sorted(({"name": b, **d} for b, d in buckets.items()), key=lambda x: -(x.get("bytes") or 0))
+        return dict(url=u, site=site, ok=True, live=live, cluster=cluster,
+                    total=ival("minio_cluster_capacity_usable_total_bytes"), free=ival("minio_cluster_capacity_usable_free_bytes"), used=ival("minio_cluster_usage_total_bytes"),
+                    objects=ival("minio_cluster_usage_object_total"), bucket_total=ival("minio_cluster_bucket_total"),
+                    drives=dict(online=ival("minio_cluster_drive_online_total"), offline=ival("minio_cluster_drive_offline_total"), total=ival("minio_cluster_drive_total")),
+                    nodes=dict(online=ival("minio_cluster_nodes_online_total"), offline=ival("minio_cluster_nodes_offline_total")),
+                    health=ival("minio_cluster_health_status"), healing=ival("minio_cluster_health_erasure_set_healing_drives"),
+                    uptime=ival("minio_node_process_uptime_seconds"), requests=ival("minio_s3_requests_incoming_total"),
+                    errors4=sum(int(v) for k, l, v in cm if k == "minio_s3_requests_4xx_errors_total"),
+                    errors5=sum(int(v) for k, l, v in cm if k == "minio_s3_requests_5xx_errors_total"),
+                    top_errors=top, buckets=blist)
+    except Exception as e:
+        return dict(url=u, site=site, ok=False, error=(type(e).__name__ + ": " + str(e))[:160])
+
+def minio_detail():
+    global _mn_cache
+    if time.time() - _mn_cache[0] < 15 and _mn_cache[1] is not None: return _mn_cache[1]
+    us = URLS("MINIO_URL")
+    with cf.ThreadPoolExecutor(max_workers=len(us) or 1) as ex: res = list(ex.map(_mn_one, us))
+    _mn_cache = (time.time(), dict(configured=bool(us), sites=res))
+    return _mn_cache[1]
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ct):
@@ -1024,6 +1091,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path == "/api/minio": return self.send(200, json.dumps(minio_detail()).encode(), "application/json")
         if self.path == "/api/lakekeeper": return self.send(200, json.dumps(lakekeeper_detail()).encode(), "application/json")
         if self.path == "/api/flink": return self.send(200, json.dumps(flink_detail()).encode(), "application/json")
         if self.path == "/api/apicurio": return self.send(200, json.dumps(apicurio_detail()).encode(), "application/json")
