@@ -905,6 +905,56 @@ def trino_detail():
     _tr_cache = (time.time(), dict(configured=bool(us), sites=res))
     return _tr_cache[1]
 
+# ---- Skupper Network Observer の情報 (OpsManager のポップアップ用。SKUPPER_UI_URL の API。認証なし) ----
+_sk_cache = (0, None)
+
+def _sk_url():
+    try: u = (load_settings().get("links") or {}).get("skupper")
+    except Exception: u = None
+    return (u or ENV("SKUPPER_UI_URL") or "").rstrip("/")
+
+def _sk_get(u, path): return get(u + "/api/v2alpha1/" + path, timeout=8).get("results") or []
+
+def skupper_detail():
+    global _sk_cache
+    if time.time() - _sk_cache[0] < 10 and _sk_cache[1] is not None: return _sk_cache[1]
+    u = _sk_url()
+    if not u: return dict(configured=False)
+    try:
+        with cf.ThreadPoolExecutor(max_workers=4) as ex:
+            f = {k: ex.submit(_sk_get, u, k) for k in ("sites", "routers", "routerlinks", "connections")}
+            sites, routers, rls, conns = (f[k].result() for k in ("sites", "routers", "routerlinks", "connections"))
+        ids = {x["identity"]: x["name"] for x in sites}
+        # ルーターリンクは両端のルーターが報告するため、(送信元, 宛先) で一意にする。宛先が解決できない down は件数のみ数える
+        seen, links, unresolved = set(), [], {}
+        for l in rls:
+            sn, dn = l.get("sourceSiteName"), l.get("destinationSiteName")
+            if not dn:
+                if l.get("status") != "up": unresolved[sn] = unresolved.get(sn, 0) + 1
+                continue
+            if (sn, dn) in seen: continue
+            seen.add((sn, dn)); links.append(dict(src=sn, dst=dn, cost=l.get("cost"), status=l.get("status"), role=l.get("role"), created=l.get("startTime"), name=l.get("name")))
+        out = []
+        for st in sorted(sites, key=lambda x: x["name"]):
+            n = st["name"]
+            rs = [dict(name=r.get("hostName") or r.get("name"), mode=r.get("mode")) for r in routers if r.get("siteId") == st["identity"]]
+            agg_c, agg_s = {}, {}
+            for c in conns:
+                a, b = c.get("sourceSiteName"), c.get("destSiteName")
+                oc, orv = c.get("octetCount") or 0, c.get("octetCountReverse") or 0
+                for tab, key, me in ((agg_c, a, b), (agg_s, b, a)):
+                    if me == n and key and key != n:
+                        d = tab.setdefault(key, dict(site=key, connections=0, out=0, back=0)); d["connections"] += 1; d["out"] += oc; d["back"] += orv
+            out.append(dict(id=st["identity"], name=n, namespace=st.get("namespace"), platform=st.get("platform"), provider=st.get("provider"), version=st.get("version"),
+                            routers=rs, started=st.get("startTime"), ended=st.get("endTime"),
+                            outgoing=[l for l in links if l["src"] == n], incoming=[l for l in links if l["dst"] == n], unresolved=unresolved.get(n, 0),
+                            clients=sorted(agg_c.values(), key=lambda x: x["site"]), servers=sorted(agg_s.values(), key=lambda x: x["site"])))
+        res = dict(configured=True, ok=True, url=u, sites=out)
+    except Exception as e:
+        res = dict(configured=True, ok=False, url=u, error=(type(e).__name__ + ": " + str(e))[:160])
+    _sk_cache = (time.time(), res)
+    return res
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ct):
@@ -1152,6 +1202,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path == "/api/skupper": return self.send(200, json.dumps(skupper_detail()).encode(), "application/json")
         if self.path == "/api/trino": return self.send(200, json.dumps(trino_detail()).encode(), "application/json")
         if self.path == "/api/minio": return self.send(200, json.dumps(minio_detail()).encode(), "application/json")
         if self.path == "/api/lakekeeper": return self.send(200, json.dumps(lakekeeper_detail()).encode(), "application/json")
