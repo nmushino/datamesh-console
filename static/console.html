@@ -112,7 +112,7 @@ function related(E,R,id){const up=new Set(),dn=new Set();const go=(i,dir,set)=>R
 
 /* ---- グラフ描画 (ReactFlow 風) ---- */
 const NW=190,NH=54,GX=80,GY=22;
-function layout(nodes,es,band){const dep={},inE={};nodes.forEach(n=>inE[n.id]=[]);es.forEach(e=>inE[e.b]&&inE[e.b].push(e.a));
+function layout(nodes,es,band,empties=[]){const dep={},inE={};nodes.forEach(n=>inE[n.id]=[]);es.forEach(e=>inE[e.b]&&inE[e.b].push(e.a));
   /* 上流→下流の列 (深さ): 根 (入力の無いノード) から DFS して循環を閉じる辺 (戻り辺) を除き、残りの最長経路で列を決める */
   const outE={};nodes.forEach(n=>outE[n.id]=[]);es.forEach(e=>outE[e.a]&&inE[e.b]&&outE[e.a].push(e.b));
   const back=new Set(),vis={};const dfs=id=>{vis[id]=1;outE[id].forEach(t=>{if(vis[t]==1)back.add(id+">"+t);else if(!vis[t])dfs(t)});vis[id]=2};
@@ -130,18 +130,20 @@ function layout(nodes,es,band){const dep={},inE={};nodes.forEach(n=>inE[n.id]=[]
       if(x>12&&x+bw>MAXW){x=12;y+=rowH+BG;rowH=0}
       ns.forEach(n=>{const c=cols[ds.indexOf(dep[n.id])],i=c.indexOf(n);n.x=x+PX+ds.indexOf(dep[n.id])*(NW+IG);n.y=y+TOP+i*(NH+GY)});
       bands.push({dm,x,y,w:bw,h:bh});x+=bw+BG;rowH=Math.max(rowH,bh);totW=Math.max(totW,x-BG)});
-    return{w:totW+12,h:y+rowH+12,bands}}
+    empties.forEach(dm=>{const bw=NW+PX*2,bh=TOP+40;if(x>12&&x+bw>MAXW){x=12;y+=rowH+BG;rowH=0}bands.push({dm,x,y,w:bw,h:bh,empty:1});x+=bw+BG;rowH=Math.max(rowH,bh);totW=Math.max(totW,x-BG)});
+    return{w:Math.max(totW,NW+PX*2)+12,h:y+rowH+12,bands}}
   const doms=[...new Set(nodes.map(n=>n.domain))],bands=[];let y=30;
   doms.forEach(dm=>{const ns=nodes.filter(n=>n.domain==dm),cols={};ns.forEach(n=>(cols[dep[n.id]]??=[]).push(n));
     const mr=Math.max(...Object.values(cols).map(c=>c.length)),h=40+mr*(NH+GY)-GY+20;
     ns.forEach(n=>{const c=cols[dep[n.id]],i=c.indexOf(n);n.x=40+dep[n.id]*(NW+GX);n.y=y+34+i*(NH+GY)});
     bands.push({dm,y,h});y+=h+26});
+  empties.forEach(dm=>{const h=70;bands.push({dm,y,h,empty:1});y+=h+26});
   return{w:80+(maxd+1)*(NW+GX)-GX,h:y,bands}}
 const pGeo=c=>c>4?[5,3]:c>3?[7,3]:[10,4],pY=(n,c,k)=>{const[ph,g]=pGeo(c);return n.y+NH/2-(c*ph+(c-1)*g)/2+k*(ph+g)+ph/2},oCnt=n=>Math.max(1,(n.produces||[]).length),iCnt=n=>Math.max(1,(n.consumes||[]).length);
-function drawGraph(nodes,es,{band=false,hi=null,nav=true}={}){
-  const lay=layout(nodes,es,band),N=Object.fromEntries(nodes.map(n=>[n.id,n]));
+function drawGraph(nodes,es,{band=false,hi=null,nav=true,empties=[]}={}){
+  const lay=layout(nodes,es,band,empties),N=Object.fromEntries(nodes.map(n=>[n.id,n]));
   const render=()=>{let s="";
-  lay.bands.forEach(b=>{const c=domOf(b.dm).color;const bx=b.x??12,bw=b.w??lay.w-24;s+=`<rect x="${bx}" y="${b.y}" width="${bw}" height="${b.h}" rx="10" fill="${c}" fill-opacity=".07" stroke="${c}" stroke-dasharray="6 5"/><text x="${bx+14}" y="${b.y+20}" style="font:700 calc(12px*var(--fs,1.15)) system-ui;fill:${c};letter-spacing:.06em">${esc(domOf(b.dm).name.toUpperCase())}</text>`});
+  lay.bands.forEach(b=>{const c=domOf(b.dm).color;const bx=b.x??12,bw=b.w??lay.w-24;s+=`<rect x="${bx}" y="${b.y}" width="${bw}" height="${b.h}" rx="10" fill="${c}" fill-opacity=".07" stroke="${c}" stroke-dasharray="6 5"/><text x="${bx+14}" y="${b.y+20}" style="font:700 calc(12px*var(--fs,1.15)) system-ui;fill:${c};letter-spacing:.06em">${esc(domOf(b.dm).name.toUpperCase())}</text>${b.empty?`<text x="${bx+14}" y="${b.y+46}" style="font:calc(12px*var(--fs,1.15)) system-ui;fill:var(--mut,#888)">データプロダクト・アプリはまだありません</text>`:""}`});
   es.forEach(e=>{const A=N[e.a],B=N[e.b];if(!A||!B)return;const po=Math.max(0,(A.produces||[]).indexOf(e.topic)),pc=Math.max(0,(B.consumes||[]).indexOf(e.topic)),x1=A.x+NW+9,y1=pY(A,oCnt(A),po),x2=B.x-7,y2=pY(B,iCnt(B),pc),m=(x1+x2)/2,on=hi&&(e.a==hi||e.b==hi||(hi.on&&hi.on.has(e.a)&&hi.on.has(e.b)));
     const act=A.state!="down"&&B.state!="down"&&A.state!="warn"&&A.kind=="product"?"act":"";
     s+=`<path class="act" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" fill="none" stroke="${on?"var(--acc)":"#a99bf0"}" stroke-width="${on?1.8:1.2}" opacity="${hi&&!on?.35:1}"/>`});
@@ -753,7 +755,7 @@ let MAPMODE=localStorage.getItem("mapmode")||"lane";
 function pageMap(){const f=route.q,q=$("#q").value,E=entities(),R=edges(E);
   const keep=e=>(!f.domain||e.domain==f.domain)&&(!f.type||e.type==f.type||(e.kind=="app"&&f.type==""))&&(e.kind!="product"||pass(prod(e.key),{...f,domain:"",type:""},q));
   let nodes=E.filter(keep).map(e=>({...e}));if(f.type)nodes=nodes.filter(n=>n.type==f.type);
-  const ids=new Set(nodes.map(n=>n.id)),es=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),g=drawGraph(nodes,es,{band:MAPMODE});
+  const ids=new Set(nodes.map(n=>n.id)),es=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),emp=(!f.domain&&!f.type&&!q&&MAPMODE)?CAT.domains.map(d=>d.id).filter(id=>!nodes.some(n=>n.domain==id)):[],g=drawGraph(nodes,es,{band:MAPMODE,empties:emp});
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › データメッシュ</div><h1>データメッシュ</h1><p class="sub">組織の中でデータがどう流れているかを探索します。</p>
   <div class="filters"><span id="fl">${filters(f,true)}</span><div class="seg" id="mapmode"><button data-m="lane" class="${MAPMODE=="lane"?"on":""}" title="スイムレーン (ドメインを横帯で表示)">スイムレーン</button><button data-m="block" class="${MAPMODE=="block"?"on":""}" title="ブロック (ドメインを塊で表示)">ブロック</button></div></div><div id="gbox"></div>`;
   document.querySelectorAll("#mapmode [data-m]").forEach(b=>b.onclick=()=>{MAPMODE=b.dataset.m;localStorage.setItem("mapmode",MAPMODE);pageMap()});
