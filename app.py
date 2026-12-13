@@ -844,6 +844,31 @@ def minio_detail():
     _mn_cache = (time.time(), dict(configured=bool(us), sites=res))
     return _mn_cache[1]
 
+# ---- Trino の稼働状態 (OpsManager のポップアップ用。TRINO_URL の各サイト。認証なしの /v1/info と /v1/status のみ) ----
+_tr_cache = (0, None)
+
+def _tr_one(u):
+    try:
+        i = get(u + "/v1/info", timeout=6)
+        try: st = get(u + "/v1/status", timeout=6)
+        except Exception: st = {}
+        pool = st.get("memoryInfo", {}).get("pool", {})
+        return dict(url=u, site=site_label(u), ok=True, version=(i.get("nodeVersion") or {}).get("version"), starting=bool(i.get("starting")),
+                    uptime=i.get("uptime"), environment=i.get("environment"), coordinator=i.get("coordinator"),
+                    cpus=st.get("processors"), cpu_proc=st.get("processCpuLoad"), cpu_sys=st.get("systemCpuLoad"),
+                    heap_used=st.get("heapUsed"), heap_max=st.get("heapAvailable"), nonheap=st.get("nonHeapUsed"),
+                    pool_max=pool.get("maxBytes"), pool_free=pool.get("freeBytes"))
+    except Exception as e:
+        return dict(url=u, site=site_label(u), ok=False, error=(type(e).__name__ + ": " + str(e))[:160])
+
+def trino_detail():
+    global _tr_cache
+    if time.time() - _tr_cache[0] < 10 and _tr_cache[1] is not None: return _tr_cache[1]
+    us = URLS("TRINO_URL")
+    with cf.ThreadPoolExecutor(max_workers=len(us) or 1) as ex: res = list(ex.map(_tr_one, us))
+    _tr_cache = (time.time(), dict(configured=bool(us), sites=res))
+    return _tr_cache[1]
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ct):
@@ -1091,6 +1116,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path == "/api/trino": return self.send(200, json.dumps(trino_detail()).encode(), "application/json")
         if self.path == "/api/minio": return self.send(200, json.dumps(minio_detail()).encode(), "application/json")
         if self.path == "/api/lakekeeper": return self.send(200, json.dumps(lakekeeper_detail()).encode(), "application/json")
         if self.path == "/api/flink": return self.send(200, json.dumps(flink_detail()).encode(), "application/json")
