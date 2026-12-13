@@ -725,6 +725,58 @@ def flink_detail():
     _fl_cache = (time.time(), dict(configured=bool(us), sites=res))
     return _fl_cache[1]
 
+# ---- Lakekeeper (Iceberg REST) のウェアハウス・テーブル情報 (OpsManager のポップアップ用。LAKEKEEPER_URL の各サイト) ----
+_lk_cache = (0, None)
+
+def _lk_table(u, wid, ns, name):
+    try:
+        t = get("%s/catalog/v1/%s/namespaces/%s/tables/%s" % (u, wid, urllib.parse.quote(ns, safe=""), urllib.parse.quote(name, safe="")), timeout=10)
+        m = t.get("metadata") or {}
+        snaps = sorted(m.get("snapshots") or [], key=lambda s: s.get("timestamp-ms", 0))
+        cur = next((s for s in snaps if s.get("snapshot-id") == m.get("current-snapshot-id")), snaps[-1] if snaps else None)
+        sm = (cur or {}).get("summary") or {}
+        num = lambda k: int(sm[k]) if sm.get(k) not in (None, "") else None
+        schema = next((s for s in m.get("schemas", []) if s.get("schema-id") == m.get("current-schema-id")), (m.get("schemas") or [{}])[-1])
+        spec = next((s for s in m.get("partition-specs", []) if s.get("spec-id") == m.get("default-spec-id")), (m.get("partition-specs") or [{}])[-1])
+        cols = {f["id"]: f["name"] for f in schema.get("fields", [])}
+        return dict(name=name, ns=ns, location=m.get("location"), format=m.get("format-version"), columns=len(schema.get("fields", [])),
+                    column_names=[f["name"] for f in schema.get("fields", [])][:40],
+                    partition=[("%s(%s)" % (f.get("transform"), cols.get(f.get("source-id"), "?")) if f.get("transform") != "identity" else cols.get(f.get("source-id"), "?")) for f in spec.get("fields", [])],
+                    snapshots=len(snaps), updated=m.get("last-updated-ms"), op=sm.get("operation") or (cur or {}).get("operation"),
+                    snap_time=(cur or {}).get("timestamp-ms"), records=num("total-records"), files=num("total-data-files"), bytes=num("total-files-size"),
+                    added=num("added-records"),
+                    history=[dict(t=s.get("timestamp-ms"), op=(s.get("summary") or {}).get("operation"), added=(s.get("summary") or {}).get("added-records")) for s in snaps[-5:]][::-1])
+    except Exception as e:
+        return dict(name=name, ns=ns, error=(type(e).__name__ + ": " + str(e))[:120])
+
+def _lk_one(u):
+    try:
+        info = get(u + "/management/v1/info", timeout=6)
+        whs = []
+        for w in get(u + "/management/v1/warehouse", timeout=8).get("warehouses", []):
+            wid = w.get("id") or w.get("warehouse-id"); sp = w.get("storage-profile") or {}
+            tables = []
+            nss = [".".join(n) for n in get("%s/catalog/v1/%s/namespaces" % (u, wid), timeout=8).get("namespaces", [])]
+            jobs = []
+            for ns in nss:
+                for i in get("%s/catalog/v1/%s/namespaces/%s/tables" % (u, wid, urllib.parse.quote(ns, safe="")), timeout=8).get("identifiers", []):
+                    jobs.append((ns, i["name"]))
+            with cf.ThreadPoolExecutor(max_workers=8) as ex: tables = list(ex.map(lambda j: _lk_table(u, wid, *j), jobs))
+            tables.sort(key=lambda t: (t.get("updated") or 0), reverse=True)
+            whs.append(dict(id=wid, name=w.get("name"), status=w.get("status"), storage=dict(type=sp.get("type"), bucket=sp.get("bucket"), endpoint=sp.get("endpoint"), region=sp.get("region")),
+                            namespaces=nss, tables=tables))
+        return dict(url=u, site=site_label(u), ok=True, version=info.get("version"), authz=info.get("authz-backend"), warehouses=whs)
+    except Exception as e:
+        return dict(url=u, site=site_label(u), ok=False, error=(type(e).__name__ + ": " + str(e))[:160], warehouses=[])
+
+def lakekeeper_detail():
+    global _lk_cache
+    if time.time() - _lk_cache[0] < 20 and _lk_cache[1] is not None: return _lk_cache[1]
+    us = URLS("LAKEKEEPER_URL")
+    with cf.ThreadPoolExecutor(max_workers=len(us) or 1) as ex: res = list(ex.map(_lk_one, us))
+    _lk_cache = (time.time(), dict(configured=bool(us), sites=res))
+    return _lk_cache[1]
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ct):
@@ -972,6 +1024,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path == "/api/lakekeeper": return self.send(200, json.dumps(lakekeeper_detail()).encode(), "application/json")
         if self.path == "/api/flink": return self.send(200, json.dumps(flink_detail()).encode(), "application/json")
         if self.path == "/api/apicurio": return self.send(200, json.dumps(apicurio_detail()).encode(), "application/json")
         if self.path == "/api/kafka-nodes": return self.send(200, json.dumps(kafka_nodes()).encode(), "application/json")
