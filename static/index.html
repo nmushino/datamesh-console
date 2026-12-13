@@ -120,7 +120,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const rows=[["種別",esc(kind)],["状態",esc(L_[n.state])],...(n.info||[]).map(r=>[r[0],esc(r[1])])];
   const tdSite=n.kind=="topic"&&(LAST.topic_links||{})[n.label]?LAST.topic_links[n.label].site[0]:null;
   const fjSite=n.kind=="job"?(LAST.products.find(p=>p.id==n.pid)?.flink?.site||null):null;
-  if(n.kind=="job"){rows.push(["構成 (入力 → ジョブ → Iceberg)",`<div id="fjcfg" class="mut">読み込み中…</div>`])}
+  if(n.kind=="job"){rows.push(["構成図",`<div id="fjcfg" class="mut">読み込み中…</div>`])}
   if(fjSite){rows.push(["TaskManager の CPU・メモリ ("+fjSite+" サイト)",`<div id="fjtm" class="mut">読み込み中…</div>`]);
     rows.push(["ジョブの状態 ("+fjSite+" サイト)",`<a href="#" class="lk" id="fjopen" title="ジョブの状態・処理の段・チェックポイントをポップアップで表示">${ic("flink")}状態を表示 ↗</a>`])}
   if(tdSite)rows.push(["ブローカーの CPU・メモリ・ディスク ("+tdSite+" サイト)",`<div id="tdbro" class="mut">読み込み中…</div>`]);
@@ -431,31 +431,31 @@ async function loadCFG(n,site){const box=document.getElementById("fjcfg");if(!bo
   const ice=names.length?names.map(nm=>{const t=tabs.find(x=>x.name==nm);return `<div style="margin-bottom:4px"><code>${esc(t?t.wh+"."+t.ns+"."+nm:nm)}</code>${guess.includes(nm)?' <span class="mut">(実データから推定)</span>':""}<div class="mut" style="font-size:calc(11.5px*var(--fs,1.15))">${t?`${fmtN(t.records)} 件 · ${fmtN(t.files)} ファイル · 更新 ${t.updated?esc(new Date(t.updated).toLocaleString("ja-JP")):"-"}`:(lsite?"Lakekeeper に未作成":"Lakekeeper 未取得")}</div></div>`}).join(""):'<span class="mut">Iceberg への書き込みなし</span>';
   const tr=prod.trino.length?`<div class="mut" style="margin-top:6px">Trino: ${prod.trino.map(x=>`<code>${esc(x.name)}</code>`).join(" ")}</div>`:"";
   CFGD={n,site,prod,tabs,names,guess};
-  b2.classList.remove("mut");b2.innerHTML=`<div style="margin-bottom:6px"><a href="#" class="lk" id="cgopen">${ic("flink")}構成図を表示 ↗</a></div><div style="display:flex;flex-direction:column;gap:6px;max-width:520px">${box1("入力トピック",ins)}${arrow}${box1("Flink ジョブ"+(site?" ("+site+" サイト)":""),`<div><code>${esc(prod.flink_job||"-")}</code> <span class="mut">${esc(n.label)}</span></div>`)}${arrow}${box1("出力トピック",outs)}${box1("Iceberg テーブル"+(site?" ("+site+" サイト)":""),ice+tr)}</div>`}
+  b2.classList.remove("mut");b2.innerHTML=`<div id="cgopen" style="cursor:zoom-in" title="クリックで拡大">${cgSVG(CFGD)}</div><div class="mut" style="font-size:calc(11px*var(--fs,1.15))">青: Kafka トピック / 緑: Iceberg / 橙: Trino ビュー · クリックで拡大</div>`}
 let CFGD=null;const cgdlg=document.getElementById("cgdlg");document.getElementById("cgx").onclick=()=>cgdlg.close();cgdlg.addEventListener("click",e=>{if(e.target===cgdlg)cgdlg.close()});
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("#cgopen");if(a){e.preventDefault();openCG()}});
-function cgSVG(d){const {site,prod,tabs,names,guess}=d,W=1240,RH=46,G=12,BX=[0,320,570,960],BW=[260,190,330,280];
+function cgSVG(d,big){const {site,prod,tabs,names,guess}=d,W=big?1240:880,RH=big?46:40,G=big?12:10,BX=big?[0,320,570,960]:[0,235,435,700],BW=big?[260,190,330,280]:[205,150,225,180],FS=big?14:12,FS2=big?12:10.5,CI=big?30:22,CO=big?37:27,CT=big?32:22;
   const tl=(LAST.topic_links||{}),cut=(t,n)=>t.length>n?t.slice(0,n-1)+"…":t;
-  const ins=prod.ins.map(i=>({t:cut(i.topic,30),sub:tl[i.topic]?tl[i.topic].site:"",full:i.topic,c:"#2e6bd1"}));
-  const outs=prod.outs.map(o=>({t:cut(o.topic,37),sub:tl[o.topic]?tl[o.topic].site:"",full:o.topic,c:"#2e6bd1"}));
-  const ice=names.map(nm=>{const t=tabs.find(x=>x.name==nm);return {t:cut(nm,30),sub:t?fmtN(t.records)+" 件 · "+fmtN(t.files)+" ファイル":"未作成",full:(t?t.wh+"."+t.ns+".":"")+nm+(guess.includes(nm)?" (推定)":""),c:"#2a9d8f"}});
-  const trs=prod.trino.map(x=>({t:cut(x.name,32),sub:"",full:x.name,c:"#c9400a"}));
+  const ins=prod.ins.map(i=>({t:cut(i.topic,CI),sub:tl[i.topic]?tl[i.topic].site:"",full:i.topic,c:"#2e6bd1"}));
+  const outs=prod.outs.map(o=>({t:cut(o.topic,CO),sub:tl[o.topic]?tl[o.topic].site:"",full:o.topic,c:"#2e6bd1"}));
+  const ice=names.map(nm=>{const t=tabs.find(x=>x.name==nm);return {t:cut(nm,CI),sub:t?fmtN(t.records)+" 件 · "+fmtN(t.files)+" ファイル":"未作成",full:(t?t.wh+"."+t.ns+".":"")+nm+(guess.includes(nm)?" (推定)":""),c:"#2a9d8f"}});
+  const trs=prod.trino.map(x=>({t:cut(x.name,CT),sub:"",full:x.name,c:"#c9400a"}));
   const colH=n=>n*RH+(n-1)*G,outsH=outs.length?colH(outs.length):0,iceH=ice.length?colH(ice.length):0,gap=outs.length&&ice.length?30:0,col3=outsH+gap+iceH;
   const H=Math.max(colH(Math.max(ins.length,1)),col3,colH(Math.max(trs.length,1)),RH)+50,Y0=36;
   const place=(arr,x,w,top,h)=>{const th=arr.length*RH+(arr.length-1)*G,y0=top+(h-th)/2;return arr.map((a,i)=>Object.assign(a,{x,w,y:y0+i*(RH+G)}))};
   place(ins,BX[0],BW[0],Y0,H-50);const ys=place(outs,BX[2],BW[2],Y0+(H-50-col3)/2,outsH),is=place(ice,BX[2],BW[2],Y0+(H-50-col3)/2+outsH+gap,iceH);place(trs,BX[3],BW[3],Y0,H-50);
   const job={x:BX[1],w:BW[1],y:Y0+(H-50-RH*1.6)/2,h:RH*1.6};
-  const box=(a,hh)=>`<g><title>${esc(a.full)}</title><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${hh||RH}" rx="8" style="fill:${a.c};fill-opacity:.14;stroke:${a.c}" stroke-width="1.5"/><text x="${a.x+10}" y="${a.y+(a.sub?19:RH/2+5)}" style="fill:var(--fg)" font-size="14" font-family="ui-monospace,Menlo,monospace">${esc(a.t)}</text>${a.sub?`<text x="${a.x+10}" y="${a.y+37}" style="fill:var(--mut,#8a93a3)" font-size="12">${esc(a.sub)}</text>`:""}</g>`;
+  const box=(a,hh)=>`<g><title>${esc(a.full)}</title><rect x="${a.x}" y="${a.y}" width="${a.w}" height="${hh||RH}" rx="8" style="fill:${a.c};fill-opacity:.14;stroke:${a.c}" stroke-width="1.5"/><text x="${a.x+10}" y="${a.y+(a.sub?RH*.42:RH/2+5)}" style="fill:var(--fg)" font-size="${FS}" font-family="ui-monospace,Menlo,monospace">${esc(a.t)}</text>${a.sub?`<text x="${a.x+10}" y="${a.y+RH*.8}" style="fill:var(--mut,#8a93a3)" font-size="${FS2}">${esc(a.sub)}</text>`:""}</g>`;
   const edge=(x1,y1,x2,y2,c)=>`<path d="M${x1} ${y1} C${x1+40} ${y1},${x2-40} ${y2},${x2} ${y2}" fill="none" stroke="${c}" stroke-width="1.6" marker-end="url(#ar)" opacity=".75"/>`;
   const jm=job.y+job.h/2;let e="";
   ins.forEach(a=>e+=edge(a.x+a.w,a.y+RH/2,job.x,jm,"#2e6bd1"));ys.forEach(a=>e+=edge(job.x+job.w,jm,a.x,a.y+RH/2,"#2e6bd1"));is.forEach(a=>e+=edge(job.x+job.w,jm,a.x,a.y+RH/2,"#2a9d8f"));
   if(is.length&&trs.length){const gy=is.reduce((s,a)=>s+a.y+RH/2,0)/is.length;trs.forEach(a=>e+=edge(BX[2]+BW[2],gy,a.x,a.y+RH/2,"#c9400a"))}
-  const head=(x,w,t)=>`<text x="${x}" y="20" style="fill:var(--mut,#8a93a3)" font-size="13" font-weight="700">${t}</text>`;
+  const head=(x,w,t)=>`<text x="${x}" y="20" style="fill:var(--mut,#8a93a3)" font-size="${FS2+1}" font-weight="700">${t}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:${W}px"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a93a3"/></marker></defs>`+
-   head(BX[0],0,"入力トピック")+head(BX[1],0,"Flink ジョブ"+(site?" ("+site+" サイト)":""))+head(BX[2],0,"出力トピック / Iceberg"+(site?" ("+site+" サイト)":""))+(trs.length?head(BX[3],0,"Trino ビュー"):"")+e+
-   `<g><title>${esc(prod.flink_job||"")}</title><rect x="${job.x}" y="${job.y}" width="${job.w}" height="${job.h}" rx="10" style="fill:#d6336c;fill-opacity:.16;stroke:#d6336c" stroke-width="2"/><text x="${job.x+12}" y="${job.y+job.h/2-4}" style="fill:var(--fg)" font-size="14" font-weight="700" font-family="ui-monospace,Menlo,monospace">${esc(cut(prod.flink_job||"-",20))}</text><text x="${job.x+12}" y="${job.y+job.h/2+16}" style="fill:var(--mut,#8a93a3)" font-size="12">${esc(cut(d.n.label,26))}</text></g>`+
+   head(BX[0],0,"入力トピック")+head(BX[1],0,"Flink ジョブ"+(site?" ("+site+" サイト)":""))+head(BX[2],0,"出力トピック / Iceberg")+(trs.length?head(BX[3],0,"Trino ビュー"):"")+e+
+   `<g><title>${esc(prod.flink_job||"")}</title><rect x="${job.x}" y="${job.y}" width="${job.w}" height="${job.h}" rx="10" style="fill:#d6336c;fill-opacity:.16;stroke:#d6336c" stroke-width="2"/><text x="${job.x+12}" y="${job.y+job.h/2-4}" style="fill:var(--fg)" font-size="${FS}" font-weight="700" font-family="ui-monospace,Menlo,monospace">${esc(cut(prod.flink_job||"-",big?20:15))}</text><text x="${job.x+12}" y="${job.y+job.h/2+16}" style="fill:var(--mut,#8a93a3)" font-size="${FS2}">${esc(cut(d.n.label,big?26:20))}</text></g>`+
    ins.map(a=>box(a)).join("")+ys.map(a=>box(a)).join("")+is.map(a=>box(a)).join("")+trs.map(a=>box(a)).join("")+(ice.length?"":`<text x="${BX[2]}" y="${H-12}" style="fill:var(--mut,#8a93a3)" font-size="12">Iceberg への書き込みなし</text>`)+`</svg>`}
-function openCG(){if(!CFGD)return;document.getElementById("cgtitle").textContent="構成図 "+CFGD.n.label;document.getElementById("cgsub").textContent=(CFGD.site?CFGD.site+" サイト":"");document.getElementById("cgbody").innerHTML=`<div class="kc">${cgSVG(CFGD)}<div class="mut" style="margin-top:6px">青: Kafka トピック / 緑: Iceberg テーブル / 橙: Trino ビュー。箱にカーソルを合わせると正式名が出ます。</div></div>`;if(!cgdlg.open)cgdlg.showModal()}
+function openCG(){if(!CFGD)return;document.getElementById("cgtitle").textContent="構成図 "+CFGD.n.label;document.getElementById("cgsub").textContent=(CFGD.site?CFGD.site+" サイト":"");document.getElementById("cgbody").innerHTML=`<div class="kc">${cgSVG(CFGD,true)}<div class="mut" style="margin-top:6px">青: Kafka トピック / 緑: Iceberg テーブル / 橙: Trino ビュー。箱にカーソルを合わせると正式名が出ます。</div></div>`;if(!cgdlg.open)cgdlg.showModal()}
 const SITEN={asite:"A サイト",bsite:"B サイト",csite:"C サイト"},fmtB=n=>n==null?"-":n>=1073741824?(n/1073741824).toFixed(1)+" GiB":(n/1048576).toFixed(0)+" MiB";
 const ROLEN={controller:"コントローラー",broker:"ブローカー"};
 async function loadKN(){const el=document.getElementById("knodes");let r;try{r=await (await fetch("api/kafka-nodes")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">Kafka ノードの取得に失敗しました: ${esc(String(e))}</div>`;return}
