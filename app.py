@@ -284,7 +284,15 @@ def topic_detail(topic, letter):
             parts.append(dict(partition=p.get("partition"), leader=p.get("leaderId"), status=p.get("status"), earliest=lo, latest=hi, last_ts=((off.get("maxTimestamp") or {}).get("timestamp")),
                               count=(hi - lo) if lo is not None and hi is not None else None, size=p.get("leaderLocalStorage"), replicas=reps))
         try:
-            groups = [dict(id=g["attributes"].get("groupId"), state=g["attributes"].get("state")) for g in get("%s/api/kafkas/%s/topics/%s/groups" % (base, kt[0], kt[1]), timeout=8).get("data", [])]
+            groups = []
+            for g in get("%s/api/kafkas/%s/topics/%s/groups" % (base, kt[0], kt[1]), timeout=8).get("data", []):
+                gi = dict(id=g["attributes"].get("groupId"), state=g["attributes"].get("state"), offsets={}, lag=None)
+                try:  # コミット済みオフセットとラグ (パーティションごと)
+                    for o in get("%s/api/kafkas/%s/groups/%s" % (base, kt[0], g["id"]), timeout=8)["data"]["attributes"].get("offsets") or []:
+                        if o.get("topicName") == topic: gi["offsets"][str(o.get("partition"))] = dict(offset=o.get("offset"), lag=o.get("lag"))
+                    gi["lag"] = sum((v["lag"] or 0) for v in gi["offsets"].values())
+                except Exception: pass
+                groups.append(gi)
         except Exception: groups = None
         # ブローカー単位の CPU・メモリ・ディスク (Kafka Console API のノードメトリクス。直近 15 分)
         def _nm(nid):
