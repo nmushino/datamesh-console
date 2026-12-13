@@ -319,7 +319,7 @@ def site_links(links):
     out = {}
     for letter, d in dom.items():
         o = {}
-        for k in ("flink", "apicurio", "lakekeeper", "minio", "trino"):
+        for k in ("flink", "apicurio", "lakekeeper", "minio", "trino", "skupper"):
             u = (links.get(k) or "").split(",")[0].strip()
             if u and re.search(r"apps\.ocp\.[^/:]+", u): o[k] = re.sub(r"apps\.ocp\.[^/:]+", d, u, count=1)
         ku = kafka_ui_sites().get(letter)
