@@ -694,6 +694,37 @@ def apicurio_detail():
     _ap_cache = (time.time(), dict(configured=bool(us), registries=res))
     return _ap_cache[1]
 
+# ---- Flink の概要とジョブ状態 (OpsManager のポップアップ用。FLINK_URL の各サイト) ----
+_fl_cache = (0, None)
+_SITE_BY_CLUSTER = {"5v9sq": "A サイト", "jkxjh": "B サイト", "rs8bq": "C サイト"}   # ocp.<id> から推定。当てはまらなければホスト名
+
+def site_label(u):
+    m = re.search(r"\.ocp\.(\w+)\.", u)
+    return _SITE_BY_CLUSTER.get(m.group(1)) if m else None
+
+def _fl_one(u):
+    try:
+        ov = get(u + "/overview", timeout=6)
+        jobs = [dict(id=j["jid"], name=j["name"], state=j["state"], start=j.get("start-time"), duration=j.get("duration"),
+                     running=(j.get("tasks") or {}).get("running"), total=(j.get("tasks") or {}).get("total"),
+                     failed=(j.get("tasks") or {}).get("failed"))
+                for j in get(u + "/jobs/overview", timeout=8).get("jobs", [])]
+        order = {"FAILED": 0, "FAILING": 0, "RESTARTING": 1, "CANCELED": 3, "FINISHED": 3}
+        jobs.sort(key=lambda j: (order.get(j["state"], 2), j["name"]))
+        return dict(url=u, site=site_label(u), ok=True, flink=ov.get("flink-version"), taskmanagers=ov.get("taskmanagers"),
+                    slots_total=ov.get("slots-total"), slots_free=ov.get("slots-available"),
+                    counts={k: ov.get(k, 0) for k in ("jobs-running", "jobs-finished", "jobs-cancelled", "jobs-failed")}, jobs=jobs)
+    except Exception as e:
+        return dict(url=u, site=site_label(u), ok=False, error=(type(e).__name__ + ": " + str(e))[:160], jobs=[])
+
+def flink_detail():
+    global _fl_cache
+    if time.time() - _fl_cache[0] < 10 and _fl_cache[1] is not None: return _fl_cache[1]
+    us = URLS("FLINK_URL")
+    with cf.ThreadPoolExecutor(max_workers=len(us) or 1) as ex: res = list(ex.map(_fl_one, us))
+    _fl_cache = (time.time(), dict(configured=bool(us), sites=res))
+    return _fl_cache[1]
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ct):
@@ -941,6 +972,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path == "/api/flink": return self.send(200, json.dumps(flink_detail()).encode(), "application/json")
         if self.path == "/api/apicurio": return self.send(200, json.dumps(apicurio_detail()).encode(), "application/json")
         if self.path == "/api/kafka-nodes": return self.send(200, json.dumps(kafka_nodes()).encode(), "application/json")
         if self.path == "/api/catalog": return self.send(200, json.dumps(catalog()).encode(), "application/json")
