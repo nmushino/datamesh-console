@@ -43,7 +43,7 @@ def c_flink():
     jobs, errs = [], []
     for u in us:
         try:
-            js = [dict(jid=j["jid"], name=j["name"], state=j["state"], start=j["start-time"], tasks=j["tasks"], _u=u)
+            js = [dict(jid=j["jid"], name=j["name"], state=j["state"], start=j["start-time"], tasks=j["tasks"], site=((site_label(u) or "")[:1] or None), _u=u)
                   for j in get(u + "/jobs/overview")["jobs"]]
             with cf.ThreadPoolExecutor(8) as ex:   # 出力件数 (Kafka に直接つながらない環境の代替)
                 for j, n in zip(js, ex.map(lambda j: _sink_records(u, j["jid"]) if j["state"] == "RUNNING" else None, js)): j["out"] = n
@@ -335,6 +335,71 @@ def site_links(links):
         out[letter] = o
     return out
 
+# ---- Flink ジョブの状態と TaskManager の CPU・メモリ (OpsManager のノード詳細・ポップアップ用) ----
+from collections import deque
+_fl_hist = {}   # (site, tm id) -> deque([ts, cpu, heap_used, heap_max, managed_used, managed_total, nonheap])
+_FL_M = "Status.JVM.CPU.Load,Status.JVM.Memory.Heap.Used,Status.JVM.Memory.Heap.Max,Status.Flink.Memory.Managed.Used,Status.Flink.Memory.Managed.Total,Status.JVM.Memory.NonHeap.Used"
+
+def _fl_url(site):
+    return next((u for u in URLS("FLINK_URL") if (site_label(u) or "")[:1] == site), None)
+
+def _fl_sample(site, u):
+    out = []
+    for t in get(u + "/taskmanagers", timeout=6).get("taskmanagers", []):
+        try:
+            m = {x["id"]: float(x["value"]) for x in get("%s/taskmanagers/%s/metrics?get=%s" % (u, urllib.parse.quote(t["id"], safe=""), _FL_M), timeout=6)}
+            h = _fl_hist.setdefault((site, t["id"]), deque(maxlen=90))
+            now = time.time()
+            if not h or now - h[-1][0] >= 10:
+                h.append([now, m.get("Status.JVM.CPU.Load"), m.get("Status.JVM.Memory.Heap.Used"), m.get("Status.JVM.Memory.Heap.Max"), m.get("Status.Flink.Memory.Managed.Used"), m.get("Status.Flink.Memory.Managed.Total"), m.get("Status.JVM.Memory.NonHeap.Used")])
+        except Exception: pass
+        hw = t.get("hardware") or {}
+        out.append(dict(id=t["id"], slots=t.get("slotsNumber"), free=t.get("freeSlots"), cores=hw.get("cpuCores"), memory=hw.get("physicalMemory"), series=list(_fl_hist.get((site, t["id"]), []))))
+    return out
+
+def _fl_sampler():   # 15 秒ごとに全サイトの TaskManager を記録 (開いていなくても履歴がたまる)
+    while True:
+        for u in URLS("FLINK_URL"):
+            st = (site_label(u) or "")[:1]
+            if st:
+                try: _fl_sample(st, u)
+                except Exception: pass
+        time.sleep(15)
+
+_fj_cache = {}
+
+def flink_job_detail(site, jid):
+    c = _fj_cache.get((site, jid))
+    if c and c[0] > time.time(): return c[1]
+    u = _fl_url(site)
+    try:
+        if not u: raise RuntimeError("Flink の URL がありません")
+        j = get("%s/jobs/%s" % (u, jid), timeout=8)
+        vs = [dict(name=v["name"], parallelism=v.get("parallelism"), status=v.get("status"), read=(v.get("metrics") or {}).get("read-records"), write=(v.get("metrics") or {}).get("write-records"),
+                   duration=v.get("duration")) for v in j.get("vertices", [])]
+        try:
+            jm = {x["id"]: x["value"] for x in get("%s/jobs/%s/metrics?get=numRestarts,lastCheckpointDuration" % (u, jid), timeout=6)}
+        except Exception: jm = {}
+        try:
+            ck = get("%s/jobs/%s/checkpoints" % (u, jid), timeout=6); lc = (ck.get("latest") or {}).get("completed") or {}
+            cks = dict(counts=ck.get("counts"), last_id=lc.get("id"), last_ts=lc.get("latest_ack_timestamp"), last_ms=lc.get("end_to_end_duration"), state_size=lc.get("state_size"))
+        except Exception: cks = None
+        try:
+            ex = get("%s/jobs/%s/exceptions" % (u, jid), timeout=6); re_ = (ex.get("root-exception") or "")[:600]; ets = ex.get("timestamp")
+        except Exception: re_, ets = "", None
+        res = dict(ok=True, site=site + " サイト", name=j.get("name"), state=j.get("state"), start=j.get("start-time"), duration=j.get("duration"),
+                   restarts=int(float(jm["numRestarts"])) if jm.get("numRestarts") not in (None, "") else None, vertices=vs, checkpoints=cks,
+                   exception=re_, exception_ts=ets, taskmanagers=_fl_sample(site, u))
+    except Exception as e:
+        res = dict(ok=False, error=(type(e).__name__ + ": " + str(e))[:160])
+    _fj_cache[(site, jid)] = (time.time() + 8, res)
+    return res
+
+def flink_tm(site):
+    u = _fl_url(site)
+    try: return dict(ok=True, site=site + " サイト", taskmanagers=_fl_sample(site, u) if u else [])
+    except Exception as e: return dict(ok=False, error=(type(e).__name__ + ": " + str(e))[:160])
+
 def evaluate(raw):
     plat = {}
     for p in DEF["platform"]:
@@ -385,7 +450,7 @@ def evaluate(raw):
             ss.append(dict(subject=s, state="unknown" if not api or not api.get("reachable") else ("ok" if s in api["subjects"] else "down")))
         prod_states = [fs] + [o["state"] for o in outs] + [x["state"] for x in ss]
         worst = "down" if "down" in prod_states else "warn" if "warn" in prod_states else "unknown" if "unknown" in prod_states else "ok"
-        products.append(dict(p, flink=dict(state=fs, detail=fd, jid=jid), outs=outs, ins=ins, schemas=ss,
+        products.append(dict(p, flink=dict(state=fs, detail=fd, jid=jid, site=next((j.get("site") for j in js if j.get("jid") == jid), None)), outs=outs, ins=ins, schemas=ss,
                              iceberg=[dict(name=n, state=plat["lakekeeper"]["state"]) for n in p["iceberg"]],
                              trino=[dict(name=n, state=plat["trino"]["state"]) for n in p["trino"]], state=worst))
     if raw.get("kafka"):
@@ -1323,6 +1388,10 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/asyncapi/"):
             r = asyncapi_ops(urllib.parse.unquote(self.path.split("/api/asyncapi/", 1)[1].split("?")[0]))
             return self.send(200 if r is not None else 404, json.dumps(r or []).encode(), "application/json")
+        if self.path.startswith("/api/flink-job"):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query); sx, jd = (q.get("site") or [""])[0].upper(), (q.get("jid") or [""])[0]
+            if sx not in ("A", "B", "C"): return self.send(400, b'{"error":"site(A|B|C) required"}', "application/json")
+            return self.send(200, json.dumps(flink_job_detail(sx, jd) if jd else flink_tm(sx)).encode(), "application/json")
         if self.path.startswith("/api/topic-detail"):
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query); t, l = (q.get("topic") or [""])[0], (q.get("site") or [""])[0].upper()
             if not t or l not in ("A", "B", "C"): return self.send(400, b'{"error":"topic and site(A|B|C) required"}', "application/json")
@@ -1372,4 +1441,5 @@ if __name__ == "__main__":
             time.sleep(int(os.environ.get("WATCH_INTERVAL", "300")))
     threading.Thread(target=_watch_loop, daemon=True).start()
     threading.Thread(target=_snap_refresh, daemon=True).start()     # 起動時に状態を取っておき、最初の画面を待たせない
+    threading.Thread(target=_fl_sampler, daemon=True).start()
     ThreadingHTTPServer((os.environ.get("HOST", "127.0.0.1"), port), H).serve_forever()
