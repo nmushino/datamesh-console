@@ -300,6 +300,12 @@ const trdlg=document.getElementById("trdlg");let TR_T=null;
 document.getElementById("trx").onclick=()=>trdlg.close();document.getElementById("trref").onclick=()=>loadTR();trdlg.addEventListener("click",e=>{if(e.target===trdlg)trdlg.close()});
 trdlg.addEventListener("close",()=>{clearInterval(TR_T);TR_T=null});
 function openTR(){if(!trdlg.open)trdlg.showModal();loadTR();clearInterval(TR_T);TR_T=setInterval(()=>{if(trdlg.open)loadTR()},15000)}
+const QST={RUNNING:"実行中",QUEUED:"待機中",FINISHED:"完了",FAILED:"失敗",PLANNING:"計画中",STARTING:"開始中",FINISHING:"終了中",WAITING_FOR_RESOURCES:"リソース待ち",DISPATCHING:"割当中",CANCELED:"取消"};
+function trExtra(s){if(!s.auth)return `<div class="mut" style="margin-top:8px;font-size:calc(12px*var(--fs,1.15))">ワーカー数とクエリは、認証 (TRINO_TOKEN_URL / TRINO_CLIENT_ID / TRINO_CLIENT_SECRET) が未設定のため出していません。</div>`;
+  if(s.extra_error)return `<div style="margin-top:8px"><span class="tag t-warn">ワーカー・クエリを取得できません</span> <span class="mut">${esc(s.extra_error)}</span></div>`;
+  const c=s.qcount||{},tot=Object.values(c).reduce((a,b)=>a+b,0);
+  return `<div style="margin-top:10px" class="kh"><span class="ch" title="/v1/node">アクティブワーカー ${s.workers}</span>`+Object.entries(c).map(([k,v])=>`<span class="ch" style="${k=="FAILED"?"color:var(--warn);border-color:var(--warn)":""}">${esc(QST[k]||k)} ${v}</span>`).join("")+`<span class="ch">クエリ ${tot} 件</span></div>`+
+   (s.queries.length?`<div class="tw"><table><thead><tr><th>クエリ ID</th><th>状態</th><th>開始</th><th>所要時間</th><th>エラー</th></tr></thead><tbody>`+s.queries.map(q=>`<tr><td class="mut" title="${esc(q.id)}">${esc(String(q.id).slice(-14))}</td><td>${q.state=="FAILED"?'<span class="tag t-warn">失敗</span>':esc(QST[q.state]||q.state)}</td><td class="mut">${q.created?agoLK(Date.parse(q.created)):"-"}</td><td>${esc(q.elapsed||"-")}</td><td class="mut">${esc(q.error||"")}</td></tr>`).join("")+`</tbody></table></div>`:'<div class="mut" style="margin-top:6px">直近のクエリはありません (Trino は一定時間で履歴を破棄します)</div>')}
 async function loadTR(){const el=document.getElementById("trbody");let r;try{r=await (await fetch("api/trino")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">取得に失敗しました: ${esc(String(e))}</div>`;return}
   if(!r.configured){el.innerHTML='<div class="mut">TRINO_URL が設定されていません</div>';return}
   const pc=x=>x==null?"-":(x*100).toFixed(1)+"%";
@@ -308,8 +314,8 @@ async function loadTR(){const el=document.getElementById("trbody");let r;try{r=a
     const hp=s.heap_max?+(s.heap_used/s.heap_max*100).toFixed(1):null,cl=hp==null?"":hp>85?"d":hp>70?"w":"",pu=s.pool_max?+((s.pool_max-s.pool_free)/s.pool_max*100).toFixed(1):null;
     return `<div class="kc"><div class="kh"><b>${esc(nm)}</b>${tag(s.starting?"warn":"ok")}<span class="ch">Trino ${esc(s.version||"-")}</span><span class="ch">${s.starting?"起動中":"稼働中"}</span><span class="ch">稼働 ${esc(s.uptime||"-")}</span><span class="ch">環境 ${esc(s.environment||"-")}</span></div><div class="hs" style="margin-bottom:8px">${esc(host)}</div>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;max-width:520px"><span class="mut" style="white-space:nowrap">ヒープ ${fmtSz(s.heap_used)} / ${fmtSz(s.heap_max)}</span><div class="bar" style="flex:1" title="${hp}%"><i class="${cl}" style="width:${Math.min(100,hp||0)}%"></i></div><span class="mut">${hp==null?"-":hp+"%"}</span></div>
-      <div class="mut">CPU ${s.cpus??"-"} コア · プロセス ${pc(s.cpu_proc)} · システム ${pc(s.cpu_sys)} · 非ヒープ ${fmtSz(s.nonheap)} · クエリ用メモリ使用 ${pu==null?"-":pu+"%"}</div></div>`}).join("")
-  +`<div class="mut" style="font-size:calc(12px*var(--fs,1.15))">コーディネーターの /v1/info と /v1/status (認証なし) のみ。クエリやワーカーの情報は認証が必要なため出していません。</div>`}
+      <div class="mut">CPU ${s.cpus??"-"} コア · プロセス ${pc(s.cpu_proc)} · システム ${pc(s.cpu_sys)} · 非ヒープ ${fmtSz(s.nonheap)} · クエリ用メモリ使用 ${pu==null?"-":pu+"%"}</div>${trExtra(s)}</div>`}).join("")
+  +`<div class="mut" style="font-size:calc(12px*var(--fs,1.15))">稼働状態は /v1/info と /v1/status (認証なし)。ワーカーとクエリは Keycloak のサービスアカウントで取得します (SQL 本文・ユーザー名は出しません)。</div>`}
 const mndlg=document.getElementById("mndlg");let MN_T=null;
 document.getElementById("mnx").onclick=()=>mndlg.close();document.getElementById("mnref").onclick=()=>loadMN();mndlg.addEventListener("click",e=>{if(e.target===mndlg)mndlg.close()});
 mndlg.addEventListener("close",()=>{clearInterval(MN_T);MN_T=null});

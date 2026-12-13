@@ -847,7 +847,43 @@ def minio_detail():
 # ---- Trino の稼働状態 (OpsManager のポップアップ用。TRINO_URL の各サイト。認証なしの /v1/info と /v1/status のみ) ----
 _tr_cache = (0, None)
 
-def _tr_one(u):
+_tr_tok = {}   # url -> (期限, トークン)
+
+def _tr_auth(i):
+    """TRINO_TOKEN_URL / TRINO_CLIENT_ID / TRINO_CLIENT_SECRET (TRINO_URL と同じ順のカンマ区切り) が揃っていれば i 番目のサイトの設定を返す。"""
+    ts, ids, ss = URLS("TRINO_TOKEN_URL"), URLS("TRINO_CLIENT_ID"), URLS("TRINO_CLIENT_SECRET")
+    return (ts[i], ids[i], ss[i]) if i < min(len(ts), len(ids), len(ss)) else None
+
+def _tr_token(u, auth):
+    t = _tr_tok.get(u)
+    if t and t[0] > time.time() + 20: return t[1]
+    body = urllib.parse.urlencode(dict(grant_type="client_credentials", scope="openid", client_id=auth[1], client_secret=auth[2])).encode()
+    with urllib.request.urlopen(urllib.request.Request(auth[0], data=body), timeout=6) as r: d = json.loads(r.read())
+    _tr_tok[u] = (time.time() + int(d.get("expires_in", 60)), d["access_token"])
+    return d["access_token"]
+
+def _tr_api(u, path, tok):
+    # X-Trino-User は付けない (付けるとなりすまし扱いで拒否される)
+    with urllib.request.urlopen(urllib.request.Request(u + path, headers={"Authorization": "Bearer " + tok}), timeout=8) as r: return json.loads(r.read())
+
+def _tr_extra(u, i):
+    a = _tr_auth(i)
+    if not a: return dict(auth=False)
+    try:
+        tok = _tr_token(u, a)
+        nodes = _tr_api(u, "/v1/node", tok); qs = _tr_api(u, "/v1/query", tok)
+        cnt = {}
+        for q in qs: cnt[q.get("state")] = cnt.get(q.get("state"), 0) + 1
+        qs.sort(key=lambda q: (q.get("queryStats") or {}).get("createTime") or "", reverse=True)
+        return dict(auth=True, workers=len(nodes), worker_list=[dict(id=n.get("nodeId") or n.get("uri"), version=n.get("nodeVersion"), recent_failures=n.get("recentFailures"), age=n.get("lastResponseTime")) for n in nodes],
+                    qcount=cnt, queries=[dict(id=q.get("queryId"), state=q.get("state"), created=(q.get("queryStats") or {}).get("createTime"), elapsed=(q.get("queryStats") or {}).get("elapsedTime"),
+                                              error=(q.get("errorCode") or {}).get("name") if q.get("state") == "FAILED" else None) for q in qs[:10]])
+    except Exception as e:
+        _tr_tok.pop(u, None)
+        return dict(auth=True, extra_error=(type(e).__name__ + ": " + str(e))[:140])
+
+def _tr_one(a):
+    idx, u = a
     try:
         i = get(u + "/v1/info", timeout=6)
         try: st = get(u + "/v1/status", timeout=6)
@@ -857,7 +893,7 @@ def _tr_one(u):
                     uptime=i.get("uptime"), environment=i.get("environment"), coordinator=i.get("coordinator"),
                     cpus=st.get("processors"), cpu_proc=st.get("processCpuLoad"), cpu_sys=st.get("systemCpuLoad"),
                     heap_used=st.get("heapUsed"), heap_max=st.get("heapAvailable"), nonheap=st.get("nonHeapUsed"),
-                    pool_max=pool.get("maxBytes"), pool_free=pool.get("freeBytes"))
+                    pool_max=pool.get("maxBytes"), pool_free=pool.get("freeBytes"), **_tr_extra(u, idx))
     except Exception as e:
         return dict(url=u, site=site_label(u), ok=False, error=(type(e).__name__ + ": " + str(e))[:160])
 
@@ -865,7 +901,7 @@ def trino_detail():
     global _tr_cache
     if time.time() - _tr_cache[0] < 10 and _tr_cache[1] is not None: return _tr_cache[1]
     us = URLS("TRINO_URL")
-    with cf.ThreadPoolExecutor(max_workers=len(us) or 1) as ex: res = list(ex.map(_tr_one, us))
+    with cf.ThreadPoolExecutor(max_workers=len(us) or 1) as ex: res = list(ex.map(_tr_one, enumerate(us)))
     _tr_cache = (time.time(), dict(configured=bool(us), sites=res))
     return _tr_cache[1]
 
