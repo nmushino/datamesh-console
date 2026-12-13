@@ -281,7 +281,7 @@ def topic_detail(topic, letter):
             lo, hi = ((off.get("earliest") or {}).get("offset")), ((off.get("latest") or {}).get("offset"))
             reps = [dict(node=r.get("nodeId"), in_sync=bool(r.get("inSync")), size=(r.get("localStorage") or {}).get("size"), lag=(r.get("localStorage") or {}).get("offsetLag"),
                          leader=r.get("nodeId") == p.get("leaderId")) for r in p.get("replicas") or []]
-            parts.append(dict(partition=p.get("partition"), leader=p.get("leaderId"), status=p.get("status"), earliest=lo, latest=hi,
+            parts.append(dict(partition=p.get("partition"), leader=p.get("leaderId"), status=p.get("status"), earliest=lo, latest=hi, last_ts=((off.get("maxTimestamp") or {}).get("timestamp")),
                               count=(hi - lo) if lo is not None and hi is not None else None, size=p.get("leaderLocalStorage"), replicas=reps))
         try:
             groups = [dict(id=g["attributes"].get("groupId"), state=g["attributes"].get("state")) for g in get("%s/api/kafkas/%s/topics/%s/groups" % (base, kt[0], kt[1]), timeout=8).get("data", [])]
