@@ -100,7 +100,7 @@ function render(d){
       ${col("Trino ビュー",p.trino[0]?.state||"unknown",tri)}</div></div>`}).join("");
 }
 
-let VIEW=localStorage.getItem("view")||"graph",LAST=null;
+let VIEW=localStorage.getItem("view")||"graph",LAST=null,DBZ=[];
 const COL={ok:"var(--ok)",warn:"var(--warn)",down:"var(--down)",unknown:"var(--unk)"},BG={ok:"var(--okbg)",warn:"var(--warnbg)",down:"var(--downbg)",unknown:"var(--unkbg)"};
 
 let OMDATA=[],GN={},GE=[],SEL=null,GW=190,GH=42,DRAG=false,POS={};try{POS=JSON.parse(localStorage.getItem("pos")||"{}")}catch(e){}
@@ -114,12 +114,13 @@ function renderFinals(d){const ins=new Set(d.products.flatMap(p=>p.ins.map(i=>i.
   document.querySelectorAll("[data-ft]").forEach(x=>x.onclick=()=>{SEL="t:"+x.dataset.ft;VIEW="graph";localStorage.setItem("view",VIEW);apply();document.getElementById("graph").scrollIntoView({behavior:"smooth",block:"center"})})}
 function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   if(!n||VIEW!="graph"){el.hidden=true;return}
-  const kind={topic:"Kafka topic",job:"Flink ジョブ",ice:"Iceberg",trino:"Trino"}[n.kind];
+  const kind={topic:"Kafka topic",job:"Flink ジョブ",ice:"Iceberg",trino:"Trino",cdc:"Debezium コネクタ"}[n.kind];
   const nl=e=>GN[e];const jump=ids=>ids.length?ids.map(i=>`<a href="#" data-jump="${esc(i)}">${esc(GN[i].label)}</a>`).join(", "):"なし";
   const ups=GE.filter(e=>e[1]==n.id).map(e=>e[0]),downs=GE.filter(e=>e[0]==n.id).map(e=>e[1]);
   const rows=[["種別",esc(kind)],["状態",esc(L_[n.state])],...(n.info||[]).map(r=>[r[0],esc(r[1])])];
   const tdSite=n.kind=="topic"&&(LAST.topic_links||{})[n.label]?LAST.topic_links[n.label].site[0]:null;
   const fjSite=n.kind=="job"?(LAST.products.find(p=>p.id==n.pid)?.flink?.site||null):null;
+  if(n.kind=="cdc")rows.push(["コネクタの詳細",`<a href="#" class="lk" id="dbopen">${ic("debezium")}状態を表示 ↗</a>`]);
   if(n.kind=="job"){rows.push(["構成図",`<div id="fjcfg" class="mut">読み込み中…</div>`])}
   if(fjSite){rows.push(["TaskManager の CPU・メモリ ("+fjSite+" サイト)",`<div id="fjtm" class="mut">読み込み中…</div>`]);
     rows.push(["ジョブの状態 ("+fjSite+" サイト)",`<a href="#" class="lk" id="fjopen" title="ジョブの状態・処理の段・チェックポイントをポップアップで表示">${ic("flink")}状態を表示 ↗</a>`])}
@@ -153,6 +154,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   if(tdSite)loadBRO(n.label,tdSite);
   if(n.kind=="job")loadCFG(n,fjSite);
   if(fjSite){loadFTM(n.jid,fjSite);const o=document.getElementById("fjopen");if(o)o.onclick=ev=>{ev.preventDefault();openFJ(n.jid,fjSite,n.label)}}
+  {const o=document.getElementById("dbopen");if(o)o.onclick=ev=>{ev.preventDefault();openDB()}}
   if(tdSite){const o=document.getElementById("tdopen");if(o)o.onclick=ev=>{ev.preventDefault();openTP(n.label,tdSite)}}
   el.querySelectorAll("[data-set]").forEach(x=>x.onclick=ev=>{ev.preventDefault();document.getElementById("st").click()});
   el.querySelectorAll("[data-jump]").forEach(x=>x.onclick=ev=>{ev.preventDefault();SEL=x.dataset.jump;showDetail()});
@@ -177,6 +179,10 @@ function graph(d){
     if(p.iceberg.length){const x=node("i:"+p.id,"ice",p.title,p.iceberg[0].state,p.iceberg.length+" tables");edge(j.id,x.id);
       if(p.trino.length){const y=node("v:"+p.id,"trino",p.title,p.trino[0].state,p.trino.length+" views");edge(x.id,y.id)}}
   });
+  DBZ.forEach(c=>{const tp=(c.topics||[]).filter(t=>N["t:"+t]);if(!tp.length)return;
+    const st=c.ok?"ok":"down",x=node("c:"+c.site+":"+c.name,"cdc",c.name,st,((c.type||"")+(c.version?" "+c.version:"")).trim());
+    x.cdc=c;x.info=[["コネクタ",c.name],["Debezium",(c.type||"")+(c.version?" "+c.version:"")],["サイト",c.site+" サイト"],["読み込み元",(c.config||{})["table.include.list"]||"-"],["スロット",(c.config||{})["slot.name"]||"-"],["タスク",(c.tasks||[]).map(t=>t.id+": "+t.state).join(", ")||"-"],["ワーカー Pod",c.pod?c.pod.name+(c.pod.restarts!=null?" (再起動 "+c.pod.restarts+")":""):(c.worker||"-")]];
+    tp.forEach(t=>edge(x.id,"t:"+t))});
   d.products.forEach(p=>{
     p.outs.forEach(o=>{N["t:"+o.topic].pid=p.id;N["t:"+o.topic].rate=o.rate;N["t:"+o.topic].info=[["流量",o.rate==null?"計測中":o.rate>0?o.rate.toFixed(1)+" 件/分":"流れていない (0 件/分)"],["件数",o.count==null?"未取得":o.count],["最終書き込み",o.age==null?"未取得":ago(o.age)],["書き込み元",""]];const w=N["t:"+o.topic];(w.writers??=[]).push(p.title);w.info[3][1]=w.writers.map(x=>x+" (Flink)").join(" / ")});
     p.ins.forEach(i=>{const n=N["t:"+i.topic];(n.cons??=[]).push(p.title)});
@@ -189,8 +195,8 @@ function graph(d){
   });
   GE=E;
   Object.values(N).forEach(n=>{if(n.kind=="topic")n.final=!E.some(e=>e[0]==n.id)});
-  const dep={};const depth=id=>dep[id]!=null?dep[id]:(dep[id]=N[id].in.filter(x=>N[x].kind=="topic"||N[x].kind=="job").length?1+Math.max(...N[id].in.filter(x=>N[x].kind=="topic"||N[x].kind=="job").map(depth)):0);
-  Object.keys(N).filter(k=>N[k].kind=="topic"||N[k].kind=="job").forEach(depth);
+  const dep={};const depth=id=>dep[id]!=null?dep[id]:(dep[id]=N[id].in.filter(x=>["topic","job","cdc"].includes(N[x].kind)).length?1+Math.max(...N[id].in.filter(x=>["topic","job","cdc"].includes(N[x].kind)).map(depth)):0);
+  Object.keys(N).filter(k=>["topic","job","cdc"].includes(N[k].kind)).forEach(depth);
   const md=Math.max(...Object.values(dep));Object.keys(N).forEach(k=>{if(N[k].kind=="ice")dep[k]=md+1;if(N[k].kind=="trino")dep[k]=md+2});
   const layers={};Object.values(N).forEach(n=>(layers[dep[n.id]]??=[]).push(n));
   const W=190,H=42,GX=70,GY=14,X0=10,Y0=26,L=Object.keys(layers).map(Number).sort((a,b)=>a-b);
@@ -204,7 +210,7 @@ function graph(d){
     const bad=A.state=="down"||A.state=="warn"&&A.kind=="topic";
     const T=B.kind=="topic"?B:A.kind=="topic"?A:null,act=!bad&&(T&&T.rate!=null?T.rate>0:(A.state=="ok"||A.state=="unknown"&&B.state=="ok"));
     s+=`<path class="${act?"act":""}" data-e="${i}" data-a="${a}" data-b="${b}" d="${pd(A,B)}" fill="none" stroke="${bad?COL[A.state]:act?"var(--ok)":"var(--unk)"}" stroke-width="${bad?2:1.3}" ${bad?'stroke-dasharray="5 4"':""} marker-end="url(#ar)"/>`});
-  const icon={topic:"Kafka topic",job:"Flink job",ice:"Iceberg",trino:"Trino"};
+  const icon={topic:"Kafka topic",job:"Flink job",ice:"Iceberg",trino:"Trino",cdc:"Debezium"};
   Object.values(N).forEach(n=>{const lab=n.label.length>26?n.label.slice(0,25)+"…":n.label,o=POS[n.id]||[0,0];
     s+=`<g class="nd" data-id="${n.id}" transform="translate(${o[0]} ${o[1]})" style="cursor:grab"><title>${esc(n.label)} — ${L_[n.state]}${n.sub?" / "+esc(n.sub):""}</title><rect x="${n.x}" y="${n.y}" width="${W}" height="${H}" rx="8" fill="${BG[n.state]}" stroke="${COL[n.state]}" stroke-width="${n.state=="down"?2:1.2}"/>
     ${n.kind=="job"&&n.state=="ok"?`<circle class="pl" cx="${n.x+12}" cy="${n.y+14}" r="4.5" stroke="${COL.ok}"/>`:""}<circle cx="${n.x+12}" cy="${n.y+14}" r="4.5" fill="${COL[n.state]}"/><text class="nl" x="${n.x+23}" y="${n.y+18}">${esc(lab)}</text>
@@ -228,6 +234,13 @@ document.getElementById("zi").onclick=()=>gsvg()&&zoomTo(curZoom()*1.25);
 document.getElementById("zo").onclick=()=>gsvg()&&zoomTo(curZoom()/1.25);
 document.getElementById("zf").onclick=()=>{ZOOM=null;applyZoom();const c=document.getElementById("graph");c.scrollLeft=0;c.scrollTop=0};
 document.getElementById("z1").onclick=()=>gsvg()&&zoomTo(1);
+/* 右クリックを押したままドラッグすると、その方向に表示をずらす (パン)。動かさずに離したときは通常の右クリックメニュー */
+(()=>{const g=document.getElementById("graph");let st=null,moved=false;
+  const vscroller=()=>{for(let el=g;el&&el!==document.body;el=el.parentElement){const o=getComputedStyle(el).overflowY;if((o=="auto"||o=="scroll")&&el.scrollHeight>el.clientHeight+1)return el}return document.scrollingElement};
+  g.addEventListener("mousedown",e=>{if(e.button!==2)return;const v=vscroller();st={x:e.clientX,y:e.clientY,sl:g.scrollLeft,v,st:v.scrollTop};moved=false;g.style.cursor="grabbing"});
+  window.addEventListener("mousemove",e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!moved&&Math.abs(dx)+Math.abs(dy)<4)return;moved=true;g.scrollLeft=st.sl-dx;st.v.scrollTop=st.st-dy;e.preventDefault()});
+  window.addEventListener("mouseup",e=>{if(e.button!==2||!st)return;st=null;g.style.cursor=""});
+  g.addEventListener("contextmenu",e=>{if(moved){e.preventDefault();moved=false}})})();
 document.getElementById("graph").addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey)||!gsvg())return;e.preventDefault();zoomTo(curZoom()*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*0.005),e.clientX,e.clientY)},{passive:false});
 function apply(){document.getElementById("gw").classList.toggle("lst",VIEW!="graph");document.getElementById("graph").hidden=VIEW!="graph";document.getElementById("gt").hidden=VIEW!="graph";document.getElementById("prods").hidden=VIEW=="graph";
   document.getElementById("vg").className=VIEW=="graph"?"on":"";document.getElementById("vl").className=VIEW=="graph"?"":"on";
@@ -328,7 +341,7 @@ async function loadDB(){const el=document.getElementById("dbbody");let r;try{r=a
   el.innerHTML=r.connectors.map(c=>{const p=c.pod,cf=c.config||{},tp=(c.topics||[]).map(t=>`<a href="#" class="dbtp" data-t="${esc(t)}" data-s="${esc(c.site)}">${esc(t)}</a>`).join(", ");
     const rs=p&&p.restarts>=5?` <span class="tag t-down" title="Pod の再起動回数が多い">再起動 ${p.restarts}</span>`:"";
     return `<div class="kc"><div class="kh"><b>${esc(c.name)}</b><span class="tag ${c.ok?"t-ok":"t-down"}">${esc(c.ok?c.state:(c.state=="RUNNING"?"要確認":c.state))}</span>${c.debezium?`<span class="ch" title="${esc(c.cls)}">Debezium${c.type?" ("+esc(c.type)+")":""}${c.version?" "+esc(c.version):""}</span>`:`<span class="ch" style="color:var(--warn);border-color:var(--warn)" title="${esc(c.cls)}">Debezium ではありません</span>`}<span class="ch">${esc(c.site)} サイト</span><span class="ch">Connect ${esc(c.cluster||"-")}</span>${c.ctype?`<span class="ch">${esc(c.ctype)}</span>`:""}${c.tasks_max?`<span class="ch">tasks.max ${esc(String(c.tasks_max))}</span>`:""}</div>
-    <div class="tw"><table><tbody>${kv("書き込み先トピック",tp)}${kv("読み込み元テーブル",esc(cf["table.include.list"]||""))}${kv("スロット",cf["slot.name"]?`<span class="hs">${esc(cf["slot.name"])}</span>`:"")}${kv("パブリケーション",cf["publication.name"]?`<span class="hs">${esc(cf["publication.name"])}</span>`:"")}${kv("topic.prefix",esc(cf["topic.prefix"]||""))}${kv("ワーカー Pod",p?`<span class="hs">${esc(p.name)}</span> <span class="mut">(${esc(p.phase)})</span>${rs}`:(c.worker?`<span class="hs">${esc(c.worker)}</span>`:""))}${kv("ノード",p?esc(p.node):"")}${kv("Pod IP",p?esc(p.ip):"")}${kv("Pod 起動",p&&p.started?esc(new Date(p.started).toLocaleString("ja-JP")):"")}${kv("Pod 再起動回数",p?esc(String(p.restarts)):"")}</tbody></table></div>
+    <div class="tw"><table><tbody>${kv("書き込み先トピック",tp)}${kv("読み込み元テーブル",esc(cf["table.include.list"]||""))}${kv("スロット",cf["slot.name"]?`<span class="hs">${esc(cf["slot.name"])}</span>`:"")}${kv("パブリケーション",cf["publication.name"]?`<span class="hs">${esc(cf["publication.name"])}</span>`:"")}${kv("topic.prefix",esc(cf["topic.prefix"]||""))}${kv("ワーカー Pod",p?`<span class="hs">${esc(p.name)}</span> <span class="mut">(${esc(p.phase)})</span>${rs}`:(c.worker?`<span class="hs">${esc(c.worker)}</span>`:""))}${kv("ノード",p?esc(p.node):"")}${kv("Pod IP",p?esc(p.ip):"")}${kv("Pod 起動",p&&p.started?esc(new Date(p.started).toLocaleString("ja-JP")):"")}${kv("Pod 再起動回数",p?esc(String(p.restarts)):"")}${kv("CPU 使用量",p&&p.cpu_m!=null?esc(p.cpu_m+" m"):"")}${kv("メモリ使用量",p&&p.mem_mib!=null?esc(Math.round(p.mem_mib)+" MiB"):"")}</tbody></table></div>
     <div class="tw"><table><thead><tr><th>タスク</th><th>状態</th><th>ワーカー</th><th>エラー</th></tr></thead><tbody>${c.tasks.length?c.tasks.map(t=>`<tr><td>${esc(String(t.id))}</td><td><span class="tag ${t.state=="RUNNING"?"t-ok":"t-down"}">${esc(t.state)}</span></td><td><span class="hs">${esc(t.worker||"-")}</span></td><td><span class="hs">${esc((t.trace||"").split("\n")[0])}</span></td></tr>`).join(""):'<tr><td colspan="4" class="mut">タスクなし</td></tr>'}</tbody></table></div>
     <div class="mut" style="font-size:calc(12px*var(--fs,1.15))">class: <span class="hs">${esc(c.cls)}</span> / ${Math.round(c.age/1000)} 秒前に受信</div></div>`}).join("");
   el.querySelectorAll(".dbtp").forEach(x=>x.onclick=ev=>{ev.preventDefault();openTP(x.dataset.t,x.dataset.s)})}
@@ -486,6 +499,6 @@ async function loadKN(){const el=document.getElementById("knodes");let r;try{r=a
         return `<tr><td title="${esc(n.host||"")}"><b>${esc(n.id)}</b></td><td>${n.roles.map(x=>esc(ROLEN[x]||x)).join(" / ")||"-"}</td><td class="mut">${esc(n.pool||"-")}</td>
         <td>${tag(n.state)} <span class="mut">${esc(n.status||"")}</span></td><td class="mut">${esc(n.metadata||"-")}${n.lag!=null?` (遅れ ${n.lag})`:""}</td>
         <td style="min-width:170px">${p==null?"-":`<div class="bar" title="${p}%"><i class="${cl}" style="width:${Math.min(100,p)}%"></i></div><div class="mut" style="font-size:calc(12px*var(--fs,1.15))">${fmtB(n.used)} / ${fmtB(n.capacity)} (${p}%)</div>`}</td></tr>`}).join("")+`</tbody></table></div></div>`}).join("")}).join("")}
-async function load(){try{render(await (await fetch("api/status")).json())}catch(e){document.getElementById("ts").textContent="取得失敗: "+e}}
+async function load(){try{try{DBZ=((await (await fetch("api/debezium")).json()).connectors||[]).filter(c=>c.debezium)}catch(e){}render(await (await fetch("api/status")).json())}catch(e){document.getElementById("ts").textContent="取得失敗: "+e}}
 window.addEventListener("settings-saved",()=>{load()});document.getElementById("rf").onclick=load;load();setInterval(load,15000);
 </script><script src="/settings.js"></script></body></html>
