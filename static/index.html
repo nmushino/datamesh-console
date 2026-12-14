@@ -53,6 +53,7 @@ button.on{background:var(--accbg);color:var(--acc)}button{font:inherit;border:1p
 .kn td,.kn th{white-space:nowrap}.kn .tw{overflow-x:auto}.kn td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.kn tr:last-child td{border-bottom:0}
 .kn .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:90px}.kn .bar i{display:block;height:100%;border-radius:4px;background:var(--ok)}.kn .bar i.w{background:var(--warn)}.kn .bar i.d{background:var(--down)}
 .kn .hs{font-family:ui-monospace,monospace;font-size:calc(12px*var(--fs,1.15));color:var(--mut);overflow-wrap:anywhere}
+#detail dd{min-width:0}#icdet{max-width:100%;overflow-x:auto}#icdet td,#icdet th{white-space:nowrap}
 </style><link rel="stylesheet" href="/theme.css" id="theme-css"></head><body>
 <div class="top"><div class="logo"><svg class="lg" viewBox="6 5.5 28 31" role="img" aria-label="Datamesh Console"><g transform="translate(5 5) scale(.75)"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 7 14v14l13 8 13-8V14z"/><path d="M20 6v30M7 14l26 14M33 14 7 28"/></g><g fill="#ee0000"><circle cx="20" cy="6" r="3.2"/><circle cx="7" cy="14" r="3.2"/><circle cx="33" cy="14" r="3.2"/><circle cx="7" cy="28" r="3.2"/><circle cx="33" cy="28" r="3.2"/><circle cx="20" cy="36" r="3.2"/></g></g></svg><span class="lt"><small>Data Integration Modernize</small><b>Datamesh Console</b></span></div>
 <nav class="tabs"><a href="/console">Datamesh Console</a><a class="on" href="/opsmanager">OpsManager</a></nav>
@@ -122,6 +123,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   const fjSite=n.kind=="job"?(LAST.products.find(p=>p.id==n.pid)?.flink?.site||null):null;
   if(n.kind=="cdc")rows.push(["コネクタの詳細",`<a href="#" class="lk" id="dbopen">${ic("debezium")}状態を表示 ↗</a>`]);
   if(n.kind=="job"){rows.push(["構成図",`<div id="fjcfg" class="mut">読み込み中…</div>`])}
+  if(n.kind=="ice")rows.push(["テーブルの詳細 (Lakekeeper)",`<div id="icdet" class="mut">読み込み中…</div>`]);
   if(fjSite){rows.push(["TaskManager の CPU・メモリ ("+fjSite+" サイト)",`<div id="fjtm" class="mut">読み込み中…</div>`]);
     rows.push(["ジョブの状態 ("+fjSite+" サイト)",`<a href="#" class="lk" id="fjopen" title="ジョブの状態・処理の段・チェックポイントをポップアップで表示">${ic("flink")}状態を表示 ↗</a>`])}
   if(tdSite)rows.push(["ブローカーの CPU・メモリ・ディスク ("+tdSite+" サイト)",`<div id="tdbro" class="mut">読み込み中…</div>`]);
@@ -153,6 +155,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   el.innerHTML=`<h3><span class="tag t-${n.state}">${L_[n.state]}</span>${esc(n.label)}<button class="x" id="dx">閉じる</button></h3><dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join("")}</dl>`;
   if(tdSite)loadBRO(n.label,tdSite);
   if(n.kind=="job")loadCFG(n,fjSite);
+  if(n.kind=="ice")loadICE(n);
   if(fjSite){loadFTM(n.jid,fjSite);const o=document.getElementById("fjopen");if(o)o.onclick=ev=>{ev.preventDefault();openFJ(n.jid,fjSite,n.label)}}
   {const o=document.getElementById("dbopen");if(o)o.onclick=ev=>{ev.preventDefault();openDB()}}
   if(tdSite){const o=document.getElementById("tdopen");if(o)o.onclick=ev=>{ev.preventDefault();openTP(n.label,tdSite)}}
@@ -313,6 +316,24 @@ const fmtN=n=>n==null?"-":n.toLocaleString(),fmtSz=n=>n==null?"-":n>=1073741824?
 const agoLK=ms=>{if(!ms)return"-";const s=(Date.now()-ms)/1000;return s<90?"1 分以内":s<3600?Math.round(s/60)+" 分前":s<86400?Math.round(s/3600)+" 時間前":Math.round(s/86400)+" 日前"};
 const locShort=l=>{if(!l)return"-";const m=l.match(/^(s3a?:\/\/[^/]+\/)(.*)$/);return m&&m[2].length>34?m[1]+"…"+m[2].slice(-30):l};
 function lkCopy(el){navigator.clipboard?.writeText(el.dataset.loc).then(()=>{const o=el.textContent;el.textContent="コピーしました";setTimeout(()=>el.textContent=o,1200)})}
+const lkHead=()=>`<div class="tw"><table><thead><tr><th>テーブル</th><th>最終更新</th><th title="Iceberg の total-records。upsert のテーブル (*_current) は更新の累積で、実際の行数より多くなります">件数 ⓘ</th><th>ファイル</th><th>サイズ</th><th>スナップショット</th><th>パーティション</th><th>データの場所</th></tr></thead><tbody>`;
+const lkRow=t=>t.error?`<tr><td><b>${esc(t.name)}</b></td><td colspan="7" class="mut">${esc(t.error)}</td></tr>`:
+        `<tr><td title="${esc(t.column_names.join(", "))}"><b>${esc(t.name)}</b> <span class="mut">${t.columns} 列</span></td><td class="mut" title="${t.updated?new Date(t.updated).toLocaleString():""}">${agoLK(t.updated)}</td>
+        <td>${t.records===0?'<span class="tag t-warn">0 (空)</span>':fmtN(t.records)}</td><td>${fmtN(t.files)}</td><td>${fmtSz(t.bytes)}</td><td title="${esc(t.history.map(h=>new Date(h.t).toLocaleString()+" "+(h.op||"")+(h.added?" +"+h.added:"")).join("\n"))}">${t.snapshots} <span class="mut">${esc(t.op||"")}</span></td>
+        <td class="mut">${esc(t.partition.join(", ")||"なし")}</td><td><span class="hs" style="cursor:copy" title="${esc(t.location||"")}&#10;(クリックでコピー)" data-loc="${esc(t.location||"")}" onclick="lkCopy(this)">${esc(locShort(t.location))}</span></td></tr>`;
+let ICE_C=null;
+async function loadICE(n){const box=document.getElementById("icdet");if(!box)return;const prod=LAST.products.find(p=>p.id==n.pid);
+  if(!prod){box.textContent="製品情報なし";return}
+  if(!ICE_C||Date.now()-ICE_C.t>20000){try{ICE_C={r:await (await fetch("api/lakekeeper")).json(),t:Date.now()}}catch(e){ICE_C={r:null,t:0}}}
+  const b2=document.getElementById("icdet");if(!b2||SEL!=n.id)return;
+  if(!ICE_C.r||!ICE_C.r.configured){b2.textContent="Lakekeeper に接続できません (LAKEKEEPER_URL 未設定、または取得に失敗)";return}
+  const names=prod.iceberg.map(x=>x.name),sites=ICE_C.r.sites||[];
+  const fs=(prod.flink&&prod.flink.site||"")[0],pick=sites.filter(x=>x.ok&&(!fs||(x.site||"")[0]==fs)),use=pick.length?pick:sites.filter(x=>x.ok);
+  const found=[];use.forEach(s=>(s.warehouses||[]).forEach(w=>(w.tables||[]).forEach(t=>{if(names.includes(t.name))found.push(Object.assign({site:s.site},t))})));
+  const miss=names.filter(nm=>!found.some(t=>t.name==nm));
+  b2.classList.remove("mut");
+  b2.innerHTML=(found.length?`<div class="mut" style="font-size:calc(12px*var(--fs,1.15));margin-bottom:4px">${esc(use.map(s=>s.site||"").filter(Boolean).join(" / "))} の Lakekeeper · 件数は Iceberg の累計値です (upsert の *_current は実際の行数より多くなります)</div>`+lkHead()+found.map(lkRow).join("")+`</tbody></table></div>`:"")
+    +(miss.length?`<div class="mut" style="margin-top:4px">Lakekeeper に見つからないテーブル: ${miss.map(x=>`<code>${esc(x)}</code>`).join(" ")}</div>`:"")}
 async function loadLK(){const el=document.getElementById("lkbody");let r;try{r=await (await fetch("api/lakekeeper")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">取得に失敗しました: ${esc(String(e))}</div>`;return}
   if(!r.configured){el.innerHTML='<div class="mut">LAKEKEEPER_URL が設定されていません</div>';return}
   el.innerHTML=r.sites.map((s,i)=>{const nm=s.site||("Lakekeeper "+(i+1)),host=s.url.replace(/^https?:\/\//,"");
