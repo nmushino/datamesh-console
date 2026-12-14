@@ -164,9 +164,16 @@ def ingest_k8s(site, data, apps):
         if isinstance(data.get("connectors"), list):    # Debezium など (表示用。提案は作らない)
             st.setdefault("connectors", {})[site] = dict(at=_now(), items=[
                 {k: c.get(k) for k in ("name", "cluster", "class", "state", "ready", "tasks", "version", "type", "tasksMax", "topics", "worker", "config", "pod")} for c in data["connectors"][:100]])
+        if isinstance(data.get("postgres"), list):    # PostgreSQL (PGO) の状態 (表示用。提案は作らない)
+            st.setdefault("postgres", {})[site] = dict(at=_now(), items=data["postgres"][:20])
         st["updated"] = _now()
         _save(st)
         return len([p for p in st["proposals"] if p["status"] == "open"])
+
+
+def postgres():
+    """ingest_k8s が最後に受け取った PostgresCluster の状態 (サイト別)。"""
+    return _load().get("postgres", {})
 
 
 def connectors():
@@ -208,7 +215,7 @@ def collect_own(sites, registry_of, bootstrap_of):
 
 def list_proposals(status=None, needs_llm=False):
     with _LOCK:
-        ps = _load()["proposals"]
+        ps = [p for p in _load()["proposals"] if p.get("kind") != "gpu_stall"]     # 以前に作られた GPU 起動の提案も、承認には出さない
     if status:
         ps = [p for p in ps if p["status"] == status]
     if needs_llm:
@@ -529,6 +536,7 @@ def ingest_gpu_stall(ev):
     if info["machineMessage"]:
         detail += " 理由: %s" % info["machineMessage"]
     detail += " クラウドの容量やクォータ、ウォッチャーのジョブ (%s) を確認してください。" % job
+    return None     # 承認には出さない。GPU 起動の滞りは、watcher が AI チャットの定期実行の報告にまとめて載せる (旧版の watcher からの通知は、受けても何もしない)
     with _LOCK:
         st = _load()
         key = "%s@%s" % (ms, job)

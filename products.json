@@ -39,6 +39,11 @@
       "id": "debezium",
       "name": "Debezium (CDC)",
       "kind": "debezium"
+    },
+    {
+      "id": "postgres",
+      "name": "PostgreSQL (PGO)",
+      "kind": "postgres"
     }
   ],
   "products": [

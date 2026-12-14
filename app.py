@@ -123,6 +123,27 @@ def debezium_detail():
                             worker=c.get("worker") or "", config=c.get("config") or {}, pod=c.get("pod"), age=int(time.time() * 1000) - v.get("at", 0)))
     return dict(ok=True, connectors=out, received=bool(out))
 
+def postgres_detail():
+    """watcher が各サイトから集めた PostgresCluster の状態 (DB へは接続しない)。"""
+    import watch
+    out = []
+    for site, v in sorted((watch.postgres() or {}).items()):
+        for c in v.get("items", []):
+            pods = c.get("pods") or []
+            inst = c.get("instances") or []
+            ready = bool(inst) and all(i.get("ready", 0) >= i.get("replicas", 1) > 0 for i in inst)
+            live = [p for p in pods if p.get("role") in ("master", "replica", "primary", "repo-host")]
+            podsok = all(p.get("phase") == "Running" and p.get("ready", "0/1").split("/")[0] == p.get("ready", "0/1").split("/")[1] for p in live)
+            out.append(dict(site=site, name=c.get("name"), version=c.get("version"), instances=inst, ready=ready, ok=ready and podsok,
+                            pgbouncer=c.get("pgbouncer"), monitoring=c.get("monitoring"), pods=pods, pvcs=c.get("pvcs") or [],
+                            backup_last=c.get("backup_last") or "", age=int(time.time() * 1000) - v.get("at", 0)))
+    return dict(ok=True, clusters=out, received=bool(out))
+
+def c_postgres():
+    r = postgres_detail()
+    if not r["received"]: return dict(reachable=None, error="PostgreSQL の情報を未受信 (watcher の実行を待っています)")
+    return dict(reachable=True, clusters=r["clusters"])
+
 def c_debezium():
     r = debezium_detail()
     if not r["received"]: return dict(reachable=None, error="コネクタ情報を未受信 (watcher の実行を待っています)")
@@ -192,7 +213,7 @@ def collect_live():
     with cf.ThreadPoolExecutor(8) as ex:
         fs = dict(flink=ex.submit(c_flink), apicurio=ex.submit(c_apicurio), lakekeeper=ex.submit(c_lakekeeper),
                   trino=ex.submit(c_simple("TRINO_URL", "/v1/info")), minio=ex.submit(c_simple("MINIO_URL", "/minio/health/live")),
-                  kafka=ex.submit(c_kafka), skupper=ex.submit(c_skupper), debezium=ex.submit(c_debezium))
+                  kafka=ex.submit(c_kafka), skupper=ex.submit(c_skupper), debezium=ex.submit(c_debezium), postgres=ex.submit(c_postgres))
         return {k: v.result() for k, v in fs.items()}
 
 def collect_mock():
@@ -211,7 +232,7 @@ def collect_mock():
                 apicurio=dict(reachable=True, subjects=subs), lakekeeper=dict(reachable=True),
                 skupper=dict(reachable=True, ready=True, message="OK", count=4, me="skupper-rhdh",
                              sites={"skupper-rhdh": dict(links=6, up=6), "skupper-asite": dict(links=4, up=4), "skupper-bsite": dict(links=2, up=2), "skupper-csite": dict(links=0, up=0)}),
-                trino=dict(reachable=True), minio=dict(reachable=True), kafka=dict(reachable=True, topics=topics), debezium=c_debezium(), _mock=True)
+                trino=dict(reachable=True), minio=dict(reachable=True), kafka=dict(reachable=True, topics=topics), debezium=c_debezium(), postgres=c_postgres(), _mock=True)
 
 # ---- 判定 ----
 def age(ts): return None if not ts else (time.time() * 1000 - ts) / 1000
@@ -440,6 +461,9 @@ def evaluate(raw):
                 st = "ok" if run else "down"; d = f"RUNNING ジョブ {len(run)} / {len(r['jobs'])}"
             if p["id"] == "apicurio": d = f"スキーマ {len(r['subjects'])} 件"
             if p["id"] == "skupper": st, d = _skupper_state(r)
+            if p["id"] == "postgres":
+                cs = r["clusters"]; run = [c for c in cs if c["ok"]]
+                st = "ok" if len(run) == len(cs) else "down"; d = f"クラスター {len(run)} / {len(cs)} 正常 (" + " ".join(c["site"] + ":" + str(sum(i.get("ready", 0) for i in c["instances"])) + "/" + str(sum(i.get("replicas", 0) for i in c["instances"])) for c in cs) + ")"
             if p["id"] == "debezium":
                 cs = r["connectors"]; run = [c for c in cs if c["ok"]]
                 st = "ok" if len(run) == len(cs) else "down"; d = f"コネクタ {len(run)} / {len(cs)} 稼働"
@@ -1425,6 +1449,7 @@ class H(BaseHTTPRequestHandler):
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query); t, l = (q.get("topic") or [""])[0], (q.get("site") or [""])[0].upper()
             if not t or l not in ("A", "B", "C"): return self.send(400, b'{"error":"topic and site(A|B|C) required"}', "application/json")
             return self.send(200, json.dumps(topic_detail(t, l)).encode(), "application/json")
+        if self.path == "/api/postgres": return self.send(200, json.dumps(postgres_detail()).encode(), "application/json")
         if self.path == "/api/debezium": return self.send(200, json.dumps(debezium_detail()).encode(), "application/json")
         if self.path == "/api/skupper": return self.send(200, json.dumps(skupper_detail()).encode(), "application/json")
         if self.path == "/api/trino": return self.send(200, json.dumps(trino_detail()).encode(), "application/json")
