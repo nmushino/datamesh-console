@@ -34,6 +34,11 @@
       "id": "skupper",
       "name": "Skupper (サイト間接続)",
       "kind": "skupper"
+    },
+    {
+      "id": "debezium",
+      "name": "Debezium (CDC)",
+      "kind": "debezium"
     }
   ],
   "products": [

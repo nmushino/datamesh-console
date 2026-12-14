@@ -161,9 +161,17 @@ def ingest_k8s(site, data, apps):
         new = dict(routes=[dict(name=str(r.get("name")), host=str(r.get("host", "")), svc=str(r.get("to_service", ""))) for r in data.get("routes", [])][:500],
                    deployments=[dict(name=str(d.get("name")), ready=int(d.get("ready") or 0), desired=int(d.get("desired") or 0)) for d in data.get("deployments", [])][:500])
         diff_k8s(st, site, new, apps)
+        if isinstance(data.get("connectors"), list):    # Debezium など (表示用。提案は作らない)
+            st.setdefault("connectors", {})[site] = dict(at=_now(), items=[
+                {k: c.get(k) for k in ("name", "cluster", "class", "state", "ready", "tasks")} for c in data["connectors"][:100]])
         st["updated"] = _now()
         _save(st)
         return len([p for p in st["proposals"] if p["status"] == "open"])
+
+
+def connectors():
+    """ingest_k8s が最後に受け取った KafkaConnector の状態 (サイト別)。"""
+    return _load().get("connectors", {})
 
 
 def collect_own(sites, registry_of, bootstrap_of):
