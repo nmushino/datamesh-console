@@ -345,10 +345,16 @@ async function loadDB(){const el=document.getElementById("dbbody");let r;try{r=a
     <div class="tw"><table><thead><tr><th>タスク</th><th>状態</th><th>ワーカー</th><th>エラー</th></tr></thead><tbody>${c.tasks.length?c.tasks.map(t=>`<tr><td>${esc(String(t.id))}</td><td><span class="tag ${t.state=="RUNNING"?"t-ok":"t-down"}">${esc(t.state)}</span></td><td><span class="hs">${esc(t.worker||"-")}</span></td><td><span class="hs">${esc((t.trace||"").split("\n")[0])}</span></td></tr>`).join(""):'<tr><td colspan="4" class="mut">タスクなし</td></tr>'}</tbody></table></div>
     <div class="mut" style="font-size:calc(12px*var(--fs,1.15))">class: <span class="hs">${esc(c.cls)}</span> / ${Math.round(c.age/1000)} 秒前に受信</div></div>`}).join("");
   el.querySelectorAll(".dbtp").forEach(x=>x.onclick=ev=>{ev.preventDefault();openTP(x.dataset.t,x.dataset.s)})}
-const pgdlg=document.getElementById("pgdlg");let PG_T=null;
+const pgdlg=document.getElementById("pgdlg");let PG_T=null,PG_SEL={};
 document.getElementById("pgx").onclick=()=>pgdlg.close();document.getElementById("pgref").onclick=()=>loadPG();pgdlg.addEventListener("click",e=>{if(e.target===pgdlg)pgdlg.close()});
 pgdlg.addEventListener("close",()=>{clearInterval(PG_T);PG_T=null});
 function openPG(){if(!pgdlg.open)pgdlg.showModal();loadPG();clearInterval(PG_T);PG_T=setInterval(()=>{if(pgdlg.open)loadPG()},15000)}
+const pgSize=b=>b==null?"-":b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KiB":(b/1048576).toFixed(1)+" MiB";
+function pgTables(c){if(c.tables==null)return `<div class="mut" style="margin:8px 0 2px"><b>テーブル</b> この環境では、テーブルの一覧を取得していません (DB 読み取りトークンが未設定、または取得に失敗)</div>`;
+  const sel=PG_SEL[c.site],cur=sel&&c.tables.find(t=>t.schema+"."+t.name==sel);
+  const rows=c.tables.map(t=>{const k=t.schema+"."+t.name;return `<tr class="pgt" data-site="${esc(c.site)}" data-k="${esc(k)}" style="cursor:pointer${k==sel?";background:rgba(120,160,255,.15)":""}" title="クリックでデータを表示"><td><span class="hs">${esc(k)}</span></td><td>約 ${esc(String(t.rows))} 行</td><td>${esc(pgSize(t.bytes))}</td><td class="mut">${t.columns.length} 列</td></tr>`}).join("");
+  let data="";if(cur){const cols=cur.columns.map(x=>x.n);data=`<div class="mut" style="margin:8px 0 2px"><b>${esc(sel)}</b> のデータ (先頭 ${cur.sample.length} 行。個人情報に当たりそうな列は *** で隠しています)</div>`+(cur.sample.length?`<div class="tw"><table><thead><tr>${cols.map(n=>`<th>${esc(n)}</th>`).join("")}</tr></thead><tbody>${cur.sample.map(r=>`<tr>${cols.map(n=>`<td>${r[n]==null?'<span class="mut">NULL</span>':esc(String(r[n]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:'<div class="mut">データはありません</div>')}
+  return `<div class="mut" style="margin:8px 0 2px"><b>テーブル</b> ${c.tables.length} 件 (行数は統計値で、概数です。行をクリックするとデータを表示)</div><div class="tw"><table><thead><tr><th>スキーマ.テーブル</th><th>行数</th><th>サイズ</th><th>列</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="mut">テーブルがありません</td></tr>'}</tbody></table></div>${data}`}
 async function loadPG(){const el=document.getElementById("pgbody");let r;try{r=await (await fetch("api/postgres")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">取得に失敗しました: ${esc(String(e))}</div>`;return}
   if(!r.clusters.length){el.innerHTML='<div class="mut">PostgreSQL の情報をまだ受信していません (watcher の定期実行後に表示されます)</div>';return}
   const tmj=t=>{if(!t)return "-";const d=new Date(t);return isNaN(d)?esc(t):d.toLocaleString("ja-JP")};
@@ -358,7 +364,8 @@ async function loadPG(){const el=document.getElementById("pgbody");let r;try{r=a
     return `<div class="kc"><div class="kh"><b>${esc(c.name)}</b><span class="tag ${c.ok?"t-ok":"t-down"}">${c.ok?"正常":"要確認"}</span><span class="ch">PostgreSQL ${esc(String(c.version||"-"))}</span><span class="ch">${esc(c.site)} サイト</span><span class="ch">インスタンス ${ir}/${it}</span>${c.pgbouncer?'<span class="ch">pgBouncer</span>':""}${c.monitoring?'<span class="ch">監視エクスポーター</span>':""}</div>
     <div class="tw"><table><thead><tr><th>Pod</th><th>役割</th><th>状態</th><th>再起動</th><th>ノード</th><th>起動</th><th>CPU</th><th>メモリ</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="mut">Pod を取得できません</td></tr>'}</tbody></table></div>
     <div class="tw"><table><thead><tr><th>ボリューム (PVC)</th><th>状態</th><th>容量</th></tr></thead><tbody>${c.pvcs.map(v=>`<tr><td><span class="hs">${esc(v.name)}</span></td><td><span class="tag ${v.phase=="Bound"?"t-ok":"t-down"}">${esc(v.phase)}</span></td><td>${esc(v.capacity||"-")}</td></tr>`).join("")||'<tr><td colspan="3" class="mut">なし</td></tr>'}</tbody></table></div>
-    <div class="mut" style="font-size:calc(12px*var(--fs,1.15))">最後に成功したバックアップ: ${c.backup_last?tmj(c.backup_last):"記録なし"} / ${Math.round(c.age/1000)} 秒前に受信。容量は PVC の割り当てで、使用量ではありません。</div></div>`}).join("")}
+    ${pgTables(c)}
+    <div class="mut" style="font-size:calc(12px*var(--fs,1.15))">最後に成功したバックアップ: ${c.backup_last?tmj(c.backup_last):"記録なし"} / ${Math.round(c.age/1000)} 秒前に受信。容量は PVC の割り当てで、使用量ではありません。</div></div>`}).join("");el.querySelectorAll("tr.pgt").forEach(tr=>tr.onclick=()=>{const st=tr.dataset.site;PG_SEL[st]=PG_SEL[st]==tr.dataset.k?null:tr.dataset.k;loadPG()})}
 async function loadSK(){const el=document.getElementById("skbody");let r;try{r=await (await fetch("api/skupper")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">取得に失敗しました: ${esc(String(e))}</div>`;return}
   const op=document.getElementById("skopen");if(r.url){op.href=r.url;op.hidden=false}else op.hidden=true;
   if(!r.configured){el.innerHTML='<div class="mut">SKUPPER_UI_URL (または設定の「接続・リンク」の Skupper コンソール) が登録されていません</div>';return}
