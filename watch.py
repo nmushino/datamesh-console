@@ -92,7 +92,9 @@ def diff_k8s(st, site, new, apps):
     old_routes = {r["name"] for r in old.get("routes", [])}
     for r in new.get("routes", []):
         n = r["name"]
-        if n in old_routes or n in app_ids or r.get("host") in hosts or _INFRA_RE.search(n) or not _UI_RE.search(n):
+        # 画面 (-ui 等) だけでなく、Route を持つバックエンドのサービス (例: reward) も新アプリの候補にする。
+        # 基盤コンポーネントは _INFRA_RE で除外し、承認するまでマップには載らない。
+        if n in old_routes or n in app_ids or r.get("host") in hosts or _INFRA_RE.search(n):
             continue
         url = "https://%s/" % r["host"] if r.get("host") else ""
         _add(st, "app_candidate", site, n, "新しいアプリを検知: %s (%sサイト)" % (n, site),
