@@ -321,26 +321,30 @@ const lkRow=t=>t.error?`<tr><td><b>${esc(t.name)}</b></td><td colspan="7" class=
         `<tr><td title="${esc(t.column_names.join(", "))}"><b>${esc(t.name)}</b> <span class="mut">${t.columns} 列</span></td><td class="mut" title="${t.updated?new Date(t.updated).toLocaleString():""}">${agoLK(t.updated)}</td>
         <td>${t.records===0?'<span class="tag t-warn">0 (空)</span>':fmtN(t.records)}</td><td>${fmtN(t.files)}</td><td>${fmtSz(t.bytes)}</td><td title="${esc(t.history.map(h=>new Date(h.t).toLocaleString()+" "+(h.op||"")+(h.added?" +"+h.added:"")).join("\n"))}">${t.snapshots} <span class="mut">${esc(t.op||"")}</span></td>
         <td class="mut">${esc(t.partition.join(", ")||"なし")}</td><td><span class="hs" style="cursor:copy" title="${esc(t.location||"")}&#10;(クリックでコピー)" data-loc="${esc(t.location||"")}" onclick="lkCopy(this)">${esc(locShort(t.location))}</span></td></tr>`;
-let ICE_C=null;
+let ICE_C=null;const ICEH={};
+// 描画済みの内容を覚えておく (15 秒ごとの全体の読み込みで、パネルが「読み込み中…」に戻ってちらつくのを防ぐ。Flink の構成図 CFGH と同じ方式)
+function iceFill(box,hit){box.classList.remove("mut");box.innerHTML=hit.html;box.scrollLeft=hit.sl||0;box.onscroll=()=>{hit.sl=box.scrollLeft}}
 async function loadICE(n){const box=document.getElementById("icdet");if(!box)return;const prod=LAST.products.find(p=>p.id==n.pid);
   if(!prod){box.textContent="製品情報なし";return}
+  const hit=ICEH[n.id];if(hit){iceFill(box,hit);if(Date.now()-hit.t<14000)return}
   if(!ICE_C||Date.now()-ICE_C.t>20000){try{ICE_C={r:await (await fetch("api/lakekeeper")).json(),t:Date.now()}}catch(e){ICE_C={r:null,t:0}}}
   const b2=document.getElementById("icdet");if(!b2||SEL!=n.id)return;
-  if(!ICE_C.r||!ICE_C.r.configured){b2.textContent="Lakekeeper に接続できません (LAKEKEEPER_URL 未設定、または取得に失敗)";return}
+  if(!ICE_C.r||!ICE_C.r.configured){if(!hit)b2.textContent="Lakekeeper に接続できません (LAKEKEEPER_URL 未設定、または取得に失敗)";return}
   const names=prod.iceberg.map(x=>x.name),sites=ICE_C.r.sites||[];
   const fs=(prod.flink&&prod.flink.site||"")[0],pick=sites.filter(x=>x.ok&&(!fs||(x.site||"")[0]==fs)),use=pick.length?pick:sites.filter(x=>x.ok);
   const found=[];use.forEach(s=>(s.warehouses||[]).forEach(w=>(w.tables||[]).forEach(t=>{if(names.includes(t.name))found.push(Object.assign({site:s.site},t))})));
   const miss=names.filter(nm=>!found.some(t=>t.name==nm));
-  b2.classList.remove("mut");
-  b2.innerHTML=(found.length?`<div class="mut" style="font-size:calc(12px*var(--fs,1.15));margin-bottom:4px">${esc(use.map(s=>s.site||"").filter(Boolean).join(" / "))} の Lakekeeper · 件数は Iceberg の累計値です (upsert の *_current は実際の行数より多くなります)</div>`+lkHead()+found.map(lkRow).join("")+`</tbody></table></div>`:"")
-    +(miss.length?`<div class="mut" style="margin-top:4px">Lakekeeper に見つからないテーブル: ${miss.map(x=>`<code>${esc(x)}</code>`).join(" ")}</div>`:"")}
+  const html=(found.length?`<div class="mut" style="font-size:calc(12px*var(--fs,1.15));margin-bottom:4px">${esc(use.map(s=>s.site||"").filter(Boolean).join(" / "))} の Lakekeeper · 件数は Iceberg の累計値です (upsert の *_current は実際の行数より多くなります)</div>`+lkHead()+found.map(lkRow).join("")+`</tbody></table></div>`:"")
+    +(miss.length?`<div class="mut" style="margin-top:4px">Lakekeeper に見つからないテーブル: ${miss.map(x=>`<code>${esc(x)}</code>`).join(" ")}</div>`:"");
+  if(hit&&hit.html===html){hit.t=Date.now();return}          // 変わっていなければ、描き直さない
+  const nh={html,t:Date.now(),sl:hit?hit.sl:0};ICEH[n.id]=nh;iceFill(b2,nh)}
 async function loadLK(){const el=document.getElementById("lkbody");let r;try{r=await (await fetch("api/lakekeeper")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">取得に失敗しました: ${esc(String(e))}</div>`;return}
   if(!r.configured){el.innerHTML='<div class="mut">LAKEKEEPER_URL が設定されていません</div>';return}
   el.innerHTML=r.sites.map((s,i)=>{const nm=s.site||("Lakekeeper "+(i+1)),host=s.url.replace(/^https?:\/\//,"");
     if(!s.ok)return `<div class="kc"><div class="kh"><b>${esc(nm)}</b><span class="tag t-down">取得できません</span><span class="mut">${esc(s.error||"")}</span></div><div class="hs">${esc(host)}</div></div>`;
     const nt=s.warehouses.reduce((a,w)=>a+w.tables.length,0),empty=s.warehouses.reduce((a,w)=>a+w.tables.filter(t=>t.records===0).length,0),noauth=s.authz=="allow-all";
     return `<div class="kc"><div class="kh"><b>${esc(nm)}</b>${tag(empty?"warn":"ok")}<span class="ch">Lakekeeper ${esc(s.version||"-")}</span><span class="ch">テーブル ${nt}</span>${empty?`<span class="ch">データなし ${empty}</span>`:""}
-      <span class="ch" style="${noauth?"color:var(--warn);border-color:var(--warn)":""}" title="認可の方式 (allow-all は認証なし)">認可: ${esc(s.authz||"-")}${noauth?" (認証 OFF)":""}</span></div><div class="hs" style="margin-bottom:8px">${esc(host)}</div>`+
+      <span class="ch" style="${noauth?"color:var(--warn);border-color:var(--warn)":""}" title="認可の方式 (allow-all は認証なし)">認可: ${esc(s.authz||"-")}${noauth?" (認証 OFF)":""}</span></div><div class="hs" style="margin-bottom:8px">${esc(host)}</div>`+lkRes(s)+
       s.warehouses.map(w=>{const st=w.storage||{};return `<div class="mut" style="margin:4px 0 2px;font-size:calc(12px*var(--fs,1.15))">件数は Iceberg の累計値です。upsert のテーブル (*_current) は更新のたびに加算されるため、実際の行数より多くなります。</div><div class="mut" style="margin:4px 0 6px">ウェアハウス <b>${esc(w.name)}</b> (${esc(w.status||"-")}) · ${esc(st.type||"-")} · バケット <b>${esc(st.bucket||"-")}</b> · ${esc(st.endpoint||"-")}</div>
       <div class="tw"><table><thead><tr><th>テーブル</th><th>最終更新</th><th title="Iceberg の total-records。upsert のテーブル (*_current) は更新の累積で、実際の行数より多くなります">件数 ⓘ</th><th>ファイル</th><th>サイズ</th><th>スナップショット</th><th>パーティション</th><th>データの場所</th></tr></thead><tbody>`+
       (w.tables.length?w.tables.map(t=>t.error?`<tr><td><b>${esc(t.name)}</b></td><td colspan="7" class="mut">${esc(t.error)}</td></tr>`:

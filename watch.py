@@ -166,6 +166,8 @@ def ingest_k8s(site, data, apps):
                 {k: c.get(k) for k in ("name", "cluster", "class", "state", "ready", "tasks", "version", "type", "tasksMax", "topics", "worker", "config", "pod")} for c in data["connectors"][:100]])
         if isinstance(data.get("postgres"), list):    # PostgreSQL (PGO) の状態 (表示用。提案は作らない)
             st.setdefault("postgres", {})[site] = dict(at=_now(), items=data["postgres"][:20])
+        if isinstance(data.get("lakekeeper"), list):    # Lakekeeper の Pod・CPU/メモリ・PVC (表示用。提案は作らない)
+            st.setdefault("lakekeeper", {})[site] = dict(at=_now(), items=data["lakekeeper"][:10])
         st["updated"] = _now()
         _save(st)
         return len([p for p in st["proposals"] if p["status"] == "open"])
@@ -174,6 +176,11 @@ def ingest_k8s(site, data, apps):
 def postgres():
     """ingest_k8s が最後に受け取った PostgresCluster の状態 (サイト別)。"""
     return _load().get("postgres", {})
+
+
+def lakekeeper():
+    """ingest_k8s が最後に受け取った Lakekeeper のリソース情報 (サイト別)。"""
+    return _load().get("lakekeeper", {})
 
 
 def connectors():

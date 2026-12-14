@@ -1010,11 +1010,22 @@ def _lk_one(u):
 
 def lakekeeper_detail():
     global _lk_cache
-    if time.time() - _lk_cache[0] < 20 and _lk_cache[1] is not None: return _lk_cache[1]
-    us = URLS("LAKEKEEPER_URL")
-    with cf.ThreadPoolExecutor(max_workers=len(us) or 1) as ex: res = list(ex.map(_lk_one, us))
-    _lk_cache = (time.time(), dict(configured=bool(us), sites=res))
-    return _lk_cache[1]
+    if not (time.time() - _lk_cache[0] < 20 and _lk_cache[1] is not None):
+        us = URLS("LAKEKEEPER_URL")
+        with cf.ThreadPoolExecutor(max_workers=len(us) or 1) as ex: res = list(ex.map(_lk_one, us))
+        _lk_cache = (time.time(), dict(configured=bool(us), sites=res))
+    return _lk_with_resources(_lk_cache[1])
+
+def _lk_with_resources(base):
+    """キャッシュした Lakekeeper の情報に、watcher が集めた Pod の CPU・メモリ・PVC 容量をサイトごとに付ける (キャッシュ自体は変えない)。"""
+    import watch
+    got = watch.lakekeeper() or {}
+    now = int(time.time() * 1000)
+    sites = []
+    for s in base.get("sites", []):
+        v = got.get(((s.get("site") or "")[:1].lower() + "site") if s.get("site") else "")
+        sites.append(dict(s, resources=(v.get("items") if v else None), resources_age=(now - v.get("at", 0)) if v else None))
+    return dict(base, sites=sites)
 
 # ---- MinIO (S3) の状態 (OpsManager のポップアップ用。MINIO_URL の各サイト。認証なしの Prometheus / health エンドポイントのみ使用) ----
 _mn_cache = (0, None)
