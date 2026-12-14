@@ -118,7 +118,9 @@ def debezium_detail():
             ok = c.get("state") == "RUNNING" and not bad and c.get("ready") == "True"
             out.append(dict(site=site, name=c.get("name"), cluster=c.get("cluster"), cls=cls, debezium=dbz,
                             type=_DBZ_TYPE.get(cls.rsplit(".", 1)[-1], cls.rsplit(".", 1)[-1]) if dbz else "",
-                            state=c.get("state") or "-", ready=c.get("ready"), ok=ok, tasks=tasks, age=int(time.time() * 1000) - v.get("at", 0)))
+                            state=c.get("state") or "-", ready=c.get("ready"), ok=ok, tasks=tasks,
+                            version=c.get("version") or "", ctype=c.get("type") or "", tasks_max=c.get("tasksMax"), topics=c.get("topics") or [],
+                            worker=c.get("worker") or "", config=c.get("config") or {}, pod=c.get("pod"), age=int(time.time() * 1000) - v.get("at", 0)))
     return dict(ok=True, connectors=out, received=bool(out))
 
 def c_debezium():

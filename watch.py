@@ -163,7 +163,7 @@ def ingest_k8s(site, data, apps):
         diff_k8s(st, site, new, apps)
         if isinstance(data.get("connectors"), list):    # Debezium など (表示用。提案は作らない)
             st.setdefault("connectors", {})[site] = dict(at=_now(), items=[
-                {k: c.get(k) for k in ("name", "cluster", "class", "state", "ready", "tasks")} for c in data["connectors"][:100]])
+                {k: c.get(k) for k in ("name", "cluster", "class", "state", "ready", "tasks", "version", "type", "tasksMax", "topics", "worker", "config", "pod")} for c in data["connectors"][:100]])
         st["updated"] = _now()
         _save(st)
         return len([p for p in st["proposals"] if p["status"] == "open"])
