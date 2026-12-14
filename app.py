@@ -136,7 +136,8 @@ def postgres_detail():
             podsok = all(p.get("phase") == "Running" and p.get("ready", "0/1").split("/")[0] == p.get("ready", "0/1").split("/")[1] for p in live)
             out.append(dict(site=site, name=c.get("name"), version=c.get("version"), instances=inst, ready=ready, ok=ready and podsok,
                             pgbouncer=c.get("pgbouncer"), monitoring=c.get("monitoring"), pods=pods, pvcs=c.get("pvcs") or [],
-                            backup_last=c.get("backup_last") or "", age=int(time.time() * 1000) - v.get("at", 0)))
+                            backup_last=c.get("backup_last") or "", age=int(time.time() * 1000) - v.get("at", 0),
+                            pgadmin=(lambda h: "https://" + h + "/login" if h else "")(watch.route_host(site, "pgadmin4"))))
     return dict(ok=True, clusters=out, received=bool(out))
 
 def c_postgres():

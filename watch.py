@@ -171,6 +171,14 @@ def ingest_k8s(site, data, apps):
         return len([p for p in st["proposals"] if p["status"] == "open"])
 
 
+def route_host(site, name):
+    """ingest_k8s が最後に受け取った、そのサイトの Route (名前が一致するもの) のホスト名。無ければ空。"""
+    for r in (_load().get("snapshot", {}).get("k8s", {}).get(site, {}) or {}).get("routes", []):
+        if r.get("name") == name and r.get("host"):
+            return str(r["host"])
+    return ""
+
+
 def postgres():
     """ingest_k8s が最後に受け取った PostgresCluster の状態 (サイト別)。"""
     return _load().get("postgres", {})
