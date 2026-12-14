@@ -53,7 +53,7 @@ button.on{background:var(--accbg);color:var(--acc)}button{font:inherit;border:1p
 .kn td,.kn th{white-space:nowrap}.kn .tw{overflow-x:auto}.kn td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.kn tr:last-child td{border-bottom:0}
 .kn .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:90px}.kn .bar i{display:block;height:100%;border-radius:4px;background:var(--ok)}.kn .bar i.w{background:var(--warn)}.kn .bar i.d{background:var(--down)}
 .kn .hs{font-family:ui-monospace,monospace;font-size:calc(12px*var(--fs,1.15));color:var(--mut);overflow-wrap:anywhere}
-#detail dd{min-width:0}#icdet{max-width:100%;overflow-x:auto}#icdet td,#icdet th{white-space:nowrap}
+#detail dd{min-width:0}#icdet{max-width:100%;overflow-x:auto}#trdet{max-width:100%;overflow-x:auto}#trdet .kh{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#icdet td,#icdet th{white-space:nowrap}
 </style><link rel="stylesheet" href="/theme.css" id="theme-css"></head><body>
 <div class="top"><div class="logo"><svg class="lg" viewBox="6 5.5 28 31" role="img" aria-label="Datamesh Console"><g transform="translate(5 5) scale(.75)"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 7 14v14l13 8 13-8V14z"/><path d="M20 6v30M7 14l26 14M33 14 7 28"/></g><g fill="#ee0000"><circle cx="20" cy="6" r="3.2"/><circle cx="7" cy="14" r="3.2"/><circle cx="33" cy="14" r="3.2"/><circle cx="7" cy="28" r="3.2"/><circle cx="33" cy="28" r="3.2"/><circle cx="20" cy="36" r="3.2"/></g></g></svg><span class="lt"><small>Data Integration Modernize</small><b>Datamesh Console</b></span></div>
 <nav class="tabs"><a href="/console">Datamesh Console</a><a class="on" href="/opsmanager">OpsManager</a></nav>
@@ -124,6 +124,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   if(n.kind=="cdc")rows.push(["コネクタの詳細",`<a href="#" class="lk" id="dbopen">${ic("debezium")}状態を表示 ↗</a>`]);
   if(n.kind=="job"){rows.push(["構成図",`<div id="fjcfg" class="mut">読み込み中…</div>`])}
   if(n.kind=="ice")rows.push(["テーブルの詳細 (Lakekeeper)",`<div id="icdet" class="mut">読み込み中…</div>`]);
+  if(n.kind=="trino")rows.push(["Trino の状態",`<div id="trdet" class="mut">読み込み中…</div>`]);
   if(fjSite){rows.push(["TaskManager の CPU・メモリ ("+fjSite+" サイト)",`<div id="fjtm" class="mut">読み込み中…</div>`]);
     rows.push(["ジョブの状態 ("+fjSite+" サイト)",`<a href="#" class="lk" id="fjopen" title="ジョブの状態・処理の段・チェックポイントをポップアップで表示">${ic("flink")}状態を表示 ↗</a>`])}
   if(tdSite)rows.push(["ブローカーの CPU・メモリ・ディスク ("+tdSite+" サイト)",`<div id="tdbro" class="mut">読み込み中…</div>`]);
@@ -156,6 +157,7 @@ function showDetail(){const el=document.getElementById("detail"),n=GN[SEL];
   if(tdSite)loadBRO(n.label,tdSite);
   if(n.kind=="job")loadCFG(n,fjSite);
   if(n.kind=="ice")loadICE(n);
+  if(n.kind=="trino")loadTRN(n);
   if(fjSite){loadFTM(n.jid,fjSite);const o=document.getElementById("fjopen");if(o)o.onclick=ev=>{ev.preventDefault();openFJ(n.jid,fjSite,n.label)}}
   {const o=document.getElementById("dbopen");if(o)o.onclick=ev=>{ev.preventDefault();openDB()}}
   if(tdSite){const o=document.getElementById("tdopen");if(o)o.onclick=ev=>{ev.preventDefault();openTP(n.label,tdSite)}}
@@ -338,6 +340,22 @@ async function loadICE(n){const box=document.getElementById("icdet");if(!box)ret
     +(miss.length?`<div class="mut" style="margin-top:4px">Lakekeeper に見つからないテーブル: ${miss.map(x=>`<code>${esc(x)}</code>`).join(" ")}</div>`:"");
   if(hit&&hit.html===html){hit.t=Date.now();return}          // 変わっていなければ、描き直さない
   const nh={html,t:Date.now(),sl:hit?hit.sl:0};ICEH[n.id]=nh;iceFill(b2,nh)}
+let TR_C=null;const TRH={};
+function trBody(s){const pc=x=>x==null?"-":(x*100).toFixed(1)+"%",hp=s.heap_max?+(s.heap_used/s.heap_max*100).toFixed(1):null,cl=hp==null?"":hp>85?"d":hp>70?"w":"",pu=s.pool_max?+((s.pool_max-s.pool_free)/s.pool_max*100).toFixed(1):null;
+  return `<div class="kh" style="margin-bottom:6px"><b>${esc(s.site||"Trino")}</b>${tag(s.starting?"warn":"ok")}<span class="ch">Trino ${esc(s.version||"-")}</span><span class="ch">${s.starting?"起動中":"稼働中"}</span><span class="ch">稼働 ${esc(s.uptime||"-")}</span></div>
+   <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;max-width:520px"><span class="mut" style="white-space:nowrap">ヒープ ${fmtSz(s.heap_used)} / ${fmtSz(s.heap_max)}</span><div class="bar" style="flex:1" title="${hp}%"><i class="${cl}" style="width:${Math.min(100,hp||0)}%"></i></div><span class="mut">${hp==null?"-":hp+"%"}</span></div>
+   <div class="mut">CPU ${s.cpus??"-"} コア · プロセス ${pc(s.cpu_proc)} · システム ${pc(s.cpu_sys)} · 非ヒープ ${fmtSz(s.nonheap)} · クエリ用メモリ使用 ${pu==null?"-":pu+"%"}</div>${trExtra(s)}`}
+function trFill(box,hit){box.classList.remove("mut");box.innerHTML=hit.html;box.scrollLeft=hit.sl||0;box.onscroll=()=>{hit.sl=box.scrollLeft}}
+// 描画済みの内容を覚えておく (15 秒ごとの全体の読み込みで、パネルが「読み込み中…」に戻ってちらつくのを防ぐ)
+async function loadTRN(n){const box=document.getElementById("trdet");if(!box)return;const prod=LAST.products.find(p=>p.id==n.pid);
+  const hit=TRH[n.id];if(hit){trFill(box,hit);if(Date.now()-hit.t<9000)return}
+  if(!TR_C||Date.now()-TR_C.t>10000){try{TR_C={r:await (await fetch("api/trino")).json(),t:Date.now()}}catch(e){TR_C={r:null,t:0}}}
+  const b2=document.getElementById("trdet");if(!b2||SEL!=n.id)return;
+  if(!TR_C.r||!TR_C.r.configured){if(!hit)b2.textContent="Trino に接続できません (TRINO_URL 未設定、または取得に失敗)";return}
+  const sites=TR_C.r.sites||[],fs=((prod&&prod.flink&&prod.flink.site)||"")[0],pick=sites.filter(x=>!fs||(x.site||"")[0]==fs),use=pick.length?pick:sites;
+  const html=use.map(s=>s.ok?`<div style="margin-bottom:8px">${trBody(s)}</div>`:`<div style="margin-bottom:8px"><b>${esc(s.site||"Trino")}</b> <span class="tag t-down">取得できません</span> <span class="mut">${esc(s.error||"")}</span></div>`).join("")||'<span class="mut">Trino のサイトがありません</span>';
+  if(hit&&hit.html===html){hit.t=Date.now();return}
+  const nh={html,t:Date.now(),sl:hit?hit.sl:0};TRH[n.id]=nh;trFill(b2,nh)}
 async function loadLK(){const el=document.getElementById("lkbody");let r;try{r=await (await fetch("api/lakekeeper")).json()}catch(e){el.innerHTML=`<div class="banner" style="border-radius:8px">取得に失敗しました: ${esc(String(e))}</div>`;return}
   if(!r.configured){el.innerHTML='<div class="mut">LAKEKEEPER_URL が設定されていません</div>';return}
   el.innerHTML=r.sites.map((s,i)=>{const nm=s.site||("Lakekeeper "+(i+1)),host=s.url.replace(/^https?:\/\//,"");
