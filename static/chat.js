@@ -83,9 +83,12 @@ function drawOpts(){const el=document.getElementById("chatopts");if(!el)return;
   el.innerHTML=`<span class="mut" style="font-size:.85em">利用モデル: <span id="chatmodel">${esc(CHAT.model||"…")}</span></span><span class="mut">|</span><button id="optth" style="padding:2px 12px;border:1px solid var(--line);border-radius:14px;background:${CHAT.cur.think?"var(--accbg)":"var(--card)"};color:${CHAT.cur.think?"var(--acc)":"var(--fg)"};cursor:pointer" title="Thinking (推論過程) のオン/オフ">Thinking: ${CHAT.cur.think?"ON":"OFF"}</button><span style="display:inline-flex;background:var(--bg);border-radius:16px;padding:2px" role="group" aria-label="応答の長さ">`+LVL.map(([k,l])=>`<button data-l="${k}" style="${pill(CHAT.cur.lvl==k)}" title="応答の長さ: ${l}">${l}</button>`).join("")+`</span><button id="optset" style="${BTN};margin-left:auto">設定</button>`;
   document.getElementById("optth").onclick=()=>{CHAT.cur.think=!CHAT.cur.think;drawOpts()};el.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{CHAT.cur.lvl=b.dataset.l;drawOpts()});document.getElementById("optset").onclick=openSettings}
 async function chatSend(){const inp=document.getElementById("chatin"),txt=inp.value.trim();if(!txt||CHAT.busy)return;
-  const cfg=await authCfg(),tk=await ensureToken();
-  if(!tk){sessionStorage.setItem("dm_pend",txt);sessionStorage.setItem("dm_ret","#/chat");await loginRedirect();return}   // 戻ってきたら自動で送る
-  const t=curThread()||newThread(),now=Date.now();inp.value="";CHAT.busy=true;
+  // 二重送信を防ぐ: 確認を通ったら、await の前に、すぐ busy を立てて入力欄を空にする
+  // (await の後だと、応答が遅いときに押し直した Enter / ボタンが、同じ文を、もう 1 回送る)
+  CHAT.busy=true;inp.value="";
+  let cfg,tk;try{cfg=await authCfg();tk=await ensureToken()}catch(e){CHAT.busy=false;inp.value=txt;throw e}
+  if(!tk){CHAT.busy=false;sessionStorage.setItem("dm_pend",txt);sessionStorage.setItem("dm_ret","#/chat");await loginRedirect();return}   // 戻ってきたら自動で送る
+  const t=curThread()||newThread(),now=Date.now();
   if(!t.messages.length)t.title=txt.slice(0,24);t.messages.push({id:crypto.randomUUID(),role:"user",content:txt,createdAt:now});t.updatedAt=now;CHAT.pending="考えています…";CHAT.t0=Date.now();CHAT.pt=0;clearInterval(CHAT.tick);CHAT.tick=setInterval(()=>{CHAT.pt+=Math.floor(Math.random()*3)+1;const e=document.getElementById("pendmeta");if(e)e.textContent="考え中… "+CHAT.pt+" tokens / "+((Date.now()-CHAT.t0)/1000).toFixed(1)+"s"},220);saveThreads();drawThreads();drawLog();
   let out;try{const h={"Content-Type":"application/json",Authorization:"Bearer "+tk};
     const res=await fetch(cfg.apiUrl+"/api/v1/chat",{method:"POST",headers:h,body:JSON.stringify({message:txt,thread_id:t.id,enable_thinking:CHAT.cur.think,max_tokens_level:CHAT.cur.lvl})});
