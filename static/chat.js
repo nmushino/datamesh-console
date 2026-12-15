@@ -81,7 +81,9 @@ function drawLog(){const box=document.getElementById("chatlog");if(!box)return;c
 function drawOpts(){const el=document.getElementById("chatopts");if(!el)return;
   const pill=(on)=>`padding:3px 12px;border:0;border-radius:14px;cursor:pointer;background:${on?"var(--acc)":"transparent"};color:${on?"#fff":"var(--fg)"}`;
   el.innerHTML=`<span class="mut" style="font-size:.85em">利用モデル: <span id="chatmodel">${esc(CHAT.model||"…")}</span></span><span class="mut">|</span><button id="optth" style="padding:2px 12px;border:1px solid var(--line);border-radius:14px;background:${CHAT.cur.think?"var(--accbg)":"var(--card)"};color:${CHAT.cur.think?"var(--acc)":"var(--fg)"};cursor:pointer" title="Thinking (推論過程) のオン/オフ">Thinking: ${CHAT.cur.think?"ON":"OFF"}</button><span style="display:inline-flex;background:var(--bg);border-radius:16px;padding:2px" role="group" aria-label="応答の長さ">`+LVL.map(([k,l])=>`<button data-l="${k}" style="${pill(CHAT.cur.lvl==k)}" title="応答の長さ: ${l}">${l}</button>`).join("")+`</span><button id="optset" style="${BTN};margin-left:auto">設定</button>`;
-  document.getElementById("optth").onclick=()=>{CHAT.cur.think=!CHAT.cur.think;drawOpts()};el.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{CHAT.cur.lvl=b.dataset.l;drawOpts()});document.getElementById("optset").onclick=openSettings}
+  document.getElementById("optth").onclick=()=>{CHAT.cur.think=!CHAT.cur.think;drawOpts()};el.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{CHAT.cur.lvl=b.dataset.l;drawOpts()});document.getElementById("optset").onclick=()=>{
+    // 設定の画面 (openSettings) は Console にだけある。OpsManager では、Console の AI チャットへ移る
+    if(typeof openSettings=="function")openSettings();else location.href=(window.CHAT_BASE||"/console")+"#/chat"}}
 async function chatSend(){const inp=document.getElementById("chatin"),txt=inp.value.trim();if(!txt||CHAT.busy)return;
   // 二重送信を防ぐ: 確認を通ったら、await の前に、すぐ busy を立てて入力欄を空にする
   // (await の後だと、応答が遅いときに押し直した Enter / ボタンが、同じ文を、もう 1 回送る)
@@ -132,3 +134,17 @@ async function pageChat(host){const cfg=await authCfg();
   drawThreads();drawOpts();drawLog();drawSide();
   const pend=sessionStorage.getItem("dm_pend");if(pend&&authToken()){sessionStorage.removeItem("dm_pend");document.getElementById("chatin").value=pend;chatSend()}
   fetch(cfg.apiUrl+"/api/v1/model").then(r=>r.json()).then(j=>{CHAT.model=j.chat||"";drawOpts()}).catch(()=>{})}
+// ---- SSE の購読 (Console と OpsManager で共通。切れたら 5 秒後に再接続) ----
+function chatSse(path,cb){let stop=false;(async()=>{const c=await authCfg();while(!stop){try{const tk=await ensureToken();if(!tk){await new Promise(r=>setTimeout(r,15000));continue}
+    const res=await fetch(c.apiUrl+path,{headers:{Accept:"text/event-stream",Authorization:"Bearer "+tk}});if(res.status==401||res.status==403)sessionStorage.removeItem(AUTHK);if(!res.ok||!res.body)throw new Error(res.status);
+    const rd=res.body.getReader(),dec=new TextDecoder();let buf="";for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf("\n\n"))!==-1){const raw=buf.slice(0,i);buf=buf.slice(i+2);const line=raw.split("\n").find(l=>l.startsWith("data:"));if(!line)continue;try{cb(JSON.parse(line.slice(5).trim()))}catch(e){}}}
+  }catch(e){}await new Promise(r=>setTimeout(r,5000))}})();return()=>{stop=true}}
+// OpsManager 用: 定期チェックの履歴を読み込み、新しい結果を受け取り、承認待ちを 30 秒ごとに更新する。
+// (Console は、同じことを、chatLive() でヘッダーの通知と一緒にやっている。重ねて呼ばないこと)
+async function chatTasksLive(){if(CHAT.tlive)return;CHAT.tlive=true;const c=await authCfg();if(!c.apiUrl)return;
+  setInterval(()=>{if(!document.hidden&&document.getElementById("chatside"))drawSide()},30000);
+  const tk=await ensureToken();if(!tk)return;
+  const r=await fetch(c.apiUrl+"/api/v1/scheduled-tasks/recent",{headers:{Authorization:"Bearer "+tk}}).then(r=>r.ok?r.json():{}).catch(()=>({}));
+  taskMerge(r.tasks||[]);drawTasks();
+  chatSse("/api/v1/scheduled-tasks/stream",t=>{taskMerge([t]);drawTasks()})}

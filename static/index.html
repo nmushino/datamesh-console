@@ -587,7 +587,7 @@ function chatRoute(){
   if(dash)dash.hidden=on;cm.hidden=!on;
   document.querySelectorAll("nav.tabs a").forEach(a=>a.classList.toggle("on",on?a.id=="tabchat":a.getAttribute("href")=="/opsmanager"));
   const sc=document.getElementById("sidechat");document.querySelectorAll("nav.side a").forEach(a=>a.classList.remove("on"));
-  if(on){if(sc)sc.classList.add("on");if(!CHAT_DRAWN){CHAT_DRAWN=true;pageChat(cm)}window.scrollTo(0,0)}
+  if(on){if(sc)sc.classList.add("on");if(!CHAT_DRAWN){CHAT_DRAWN=true;pageChat(cm).then(()=>chatTasksLive())}window.scrollTo(0,0)}
   else{const el=location.hash.length>1&&document.querySelector(location.hash);if(el)el.scrollIntoView();const f=document.querySelector("nav.side a");if(f&&!document.querySelector("nav.side a.on"))f.classList.add("on")}}
 addEventListener("hashchange",chatRoute);
 if(location.hash=="#chat")chatRoute();
