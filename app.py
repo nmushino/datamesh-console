@@ -139,6 +139,65 @@ def postgres_detail():
                             backup_last=c.get("backup_last") or "", tables=c.get("tables"), age=int(time.time() * 1000) - v.get("at", 0)))
     return dict(ok=True, clusters=out, received=bool(out))
 
+# ---- 運用上の問題の一覧 (AI チャットの運用エージェント用。OpsManager が画面に出している状態と同じ元のデータを、問題のある箇所に絞ってまとめる。読み取りだけ) ----
+def _dur_ja(sec):
+    if sec is None: return "不明"
+    sec = int(sec)
+    return "%d 秒" % sec if sec < 90 else "%d 分" % round(sec / 60) if sec < 5400 else "%d 時間" % round(sec / 3600) if sec < 172800 else "%d 日" % round(sec / 86400)
+
+def ops_summary():
+    import watch
+    snap = snapshot()
+    probs, unknown = [], []
+    def add(level, area, target, msg): probs.append(dict(level=level, area=area, target=target, message=msg))
+    for c in snap.get("platform") or []:
+        st = c.get("state")
+        if st in ("down", "warn"): add(st, "基盤", c.get("name"), c.get("detail") or "")
+        elif st == "unknown": unknown.append(c.get("name"))
+    prods = snap.get("products") or []
+    for p in prods:
+        title = p.get("title") or p.get("id")
+        fl = p.get("flink") or {}
+        if fl.get("state") in ("down", "warn"): add(fl["state"], "Flink ジョブ", title, "ジョブの状態: %s" % (fl.get("detail") or "不明"))
+        for o in p.get("outs") or []:
+            if o.get("state") in ("down", "warn"):
+                bits = ["出力トピック %s" % o.get("topic")]
+                if o.get("age") is not None: bits.append("最後の書き込みから %s 経過" % _dur_ja(o["age"]))
+                if o.get("rate") is not None: bits.append("流量 %.1f 件/分" % o["rate"])
+                if o.get("count") is not None: bits.append("件数 %s" % o["count"])
+                add(o["state"], "データの鮮度", title, " / ".join(bits))
+        for sc in p.get("schemas") or []:
+            if sc.get("state") in ("down", "warn"): add(sc["state"], "スキーマ", title, "スキーマ %s の状態が %s" % (sc.get("subject"), sc["state"]))
+    try:
+        for c in debezium_detail().get("connectors", []):
+            if c.get("debezium") and not c.get("ok"):
+                bad = [t for t in (c.get("tasks") or []) if t.get("state") != "RUNNING"]
+                tr = next((str(t.get("trace") or "") for t in bad if t.get("trace")), "")
+                add("down", "Debezium", "%s サイト %s" % (str(c.get("site", ""))[:1].upper(), c.get("name")),
+                    "コネクタ %s / 失敗したタスク %s%s" % (c.get("state"), ",".join("%s=%s" % (t.get("id"), t.get("state")) for t in bad) or "なし", (" / エラー: " + tr[:200].replace("\n", " ")) if tr else ""))
+    except Exception as e: unknown.append("Debezium (%s)" % type(e).__name__)
+    try:
+        for c in postgres_detail().get("clusters", []):
+            who = "%s サイト %s" % (str(c.get("site", ""))[:1].upper(), c.get("name"))
+            if not c.get("ok"):
+                inst = ", ".join("%s %s/%s" % (i.get("name"), i.get("ready"), i.get("replicas")) for i in c.get("instances") or [])
+                badp = [p.get("name") for p in c.get("pods") or [] if p.get("role") in ("master", "replica", "primary", "repo-host") and p.get("phase") != "Running"]
+                add("down", "PostgreSQL", who, "起動していない (インスタンス: %s)%s" % (inst or "なし", (" / 起動していない Pod: " + ", ".join(badp)) if badp else ""))
+            for pd in c.get("pods") or []:
+                if (pd.get("restarts") or 0) >= 5 and pd.get("role") in ("master", "replica", "primary", "repo-host"):
+                    add("warn", "PostgreSQL", who, "Pod %s の再起動が %s 回" % (pd.get("name"), pd.get("restarts")))
+    except Exception as e: unknown.append("PostgreSQL (%s)" % type(e).__name__)
+    try: pending = len(watch.list_proposals("open"))
+    except Exception: pending = None
+    order = {"down": 0, "warn": 1}
+    probs.sort(key=lambda x: (order.get(x["level"], 9), x["area"]))
+    cnt = dict(down=sum(1 for x in probs if x["level"] == "down"), warn=sum(1 for x in probs if x["level"] == "warn"))
+    text = "問題なし (確認した範囲では、異常な箇所はありません)" if not probs else "異常 %d 件、注意 %d 件" % (cnt["down"], cnt["warn"])
+    return dict(ok=True, generated=int(time.time() * 1000), mock=bool(snap.get("mock")), snapshot_age_sec=int(time.time() - _cache[0]) if _cache[0] else None,
+                summary=text, counts=cnt, problems=probs[:60], not_checked=unknown, pending_approvals=pending,
+                checked=dict(platform=len(snap.get("platform") or []), products=len(prods)),
+                note="Debezium・PostgreSQL・Lakekeeper の情報は watcher の定期実行 (15 分おき) の時点の値。Kafka・Flink・Trino などは Console が直接取得した値。")
+
 def c_postgres():
     r = postgres_detail()
     if not r["received"]: return dict(reachable=None, error="PostgreSQL の情報を未受信 (watcher の実行を待っています)")
@@ -1499,6 +1558,7 @@ class H(BaseHTTPRequestHandler):
             if not t or l not in ("A", "B", "C"): return self.send(400, b'{"error":"topic and site(A|B|C) required"}', "application/json")
             return self.send(200, json.dumps(topic_detail(t, l)).encode(), "application/json")
         if self.path == "/api/postgres": return self.send(200, json.dumps(postgres_detail()).encode(), "application/json")
+        if self.path == "/api/ops-summary": return self.send(200, json.dumps(ops_summary()).encode(), "application/json")
         if self.path == "/api/debezium": return self.send(200, json.dumps(debezium_detail()).encode(), "application/json")
         if self.path == "/api/skupper": return self.send(200, json.dumps(skupper_detail()).encode(), "application/json")
         if self.path == "/api/trino": return self.send(200, json.dumps(trino_detail()).encode(), "application/json")
