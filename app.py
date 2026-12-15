@@ -1143,9 +1143,47 @@ def _tr_one(a):
                     uptime=i.get("uptime"), environment=i.get("environment"), coordinator=i.get("coordinator"),
                     cpus=st.get("processors"), cpu_proc=st.get("processCpuLoad"), cpu_sys=st.get("systemCpuLoad"),
                     heap_used=st.get("heapUsed"), heap_max=st.get("heapAvailable"), nonheap=st.get("nonHeapUsed"),
-                    pool_max=pool.get("maxBytes"), pool_free=pool.get("freeBytes"), **_tr_extra(u, idx))
+                    pool_max=pool.get("maxBytes"), pool_free=pool.get("freeBytes"), history=list(_tr_hist.get(u, [])), **_tr_extra(u, idx))
     except Exception as e:
         return dict(url=u, site=site_label(u), ok=False, error=(type(e).__name__ + ": " + str(e))[:160])
+
+# ---- Trino のヒープ・CPU の履歴 (グラフ用)。/v1/status を 30 秒ごとに記録し、直近 3 時間をメモリに持つ。/data にも保存して再起動で消えないようにする ----
+_tr_hist = {}   # Trino の URL -> deque([ミリ秒, ヒープ使用, ヒープ最大, プロセス CPU, システム CPU])
+_TR_HIST_MAX = int(os.environ.get("TRINO_HISTORY_POINTS", "360"))
+_TR_HIST_SEC = int(os.environ.get("TRINO_HISTORY_INTERVAL", "30"))
+_TR_HIST_FILE = os.environ.get("TRINO_HISTORY_FILE", "/data/trino-history.json")
+
+def _tr_sample(u):
+    st = get(u + "/v1/status", timeout=6)
+    h = _tr_hist.setdefault(u, deque(maxlen=_TR_HIST_MAX))
+    h.append([int(time.time() * 1000), st.get("heapUsed"), st.get("heapAvailable"), st.get("processCpuLoad"), st.get("systemCpuLoad")])
+
+def _tr_hist_load():
+    try:
+        d = json.load(open(_TR_HIST_FILE))
+        for u, pts in d.items():
+            _tr_hist[u] = deque(([p for p in pts if isinstance(p, list) and len(p) == 5])[-_TR_HIST_MAX:], maxlen=_TR_HIST_MAX)
+    except Exception: pass          # 無い・壊れているときは、空から始める
+
+def _tr_hist_save():
+    if not _tr_hist: return          # 記録するものが無い (Trino 未設定) ときは書かない
+    try:
+        os.makedirs(os.path.dirname(_TR_HIST_FILE) or ".", exist_ok=True)
+        tmp = _TR_HIST_FILE + ".tmp"
+        json.dump({u: list(h) for u, h in _tr_hist.items()}, open(tmp, "w"))
+        os.replace(tmp, _TR_HIST_FILE)
+    except Exception as e: print("trino history save error:", e)
+
+def _tr_sampler():   # 開いていなくても履歴がたまる。数分おきに保存する
+    _tr_hist_load()
+    n = 0
+    while True:
+        for u in URLS("TRINO_URL"):
+            try: _tr_sample(u)
+            except Exception: pass
+        n += 1
+        if n % max(1, 300 // max(1, _TR_HIST_SEC)) == 0: _tr_hist_save()
+        time.sleep(_TR_HIST_SEC)
 
 def trino_detail():
     global _tr_cache
@@ -1508,4 +1546,5 @@ if __name__ == "__main__":
     threading.Thread(target=_watch_loop, daemon=True).start()
     threading.Thread(target=_snap_refresh, daemon=True).start()     # 起動時に状態を取っておき、最初の画面を待たせない
     threading.Thread(target=_fl_sampler, daemon=True).start()
+    threading.Thread(target=_tr_sampler, daemon=True).start()
     ThreadingHTTPServer((os.environ.get("HOST", "127.0.0.1"), port), H).serve_forever()
