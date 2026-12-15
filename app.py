@@ -632,7 +632,7 @@ def asyncapi_doc(p, topic, tops, key=None):
             "channels": {topic: {"description": p["title"] + " の出力ポート (Kafka トピック)", "subscribe": {"operationId": "consume_" + re.sub(r"\W", "_", topic), "message": msg}}}}
 
 def catalog_yaml():
-    """データプロダクトの Kafka 出力トピックを Backstage (Developer Hub) の API(asyncapi) として返す。"""
+    """データプロダクトの Kafka 出力トピックを Backstage (Developer Hub) の API(asyncapi, タグ data-product) として返す。"""
     cat = catalog(); om = (ENV("OPENMETADATA_URL") or "").rstrip("/")
     q = lambda v: json.dumps(str(v), ensure_ascii=False)
     docs = []
@@ -646,7 +646,7 @@ def catalog_yaml():
             if p.get("usage"): ann.append("    datamesh/usage: " + q(p["usage"]))
             if p.get("contract"): ann.append("    datamesh/contract: " + q("; ".join(c["k"] + ": " + c["v"] for c in p["contract"])))
             links = "  links:\n    - url: %s\n      title: OpenMetadata データカタログ\n" % q(om + "/dataProduct") if om else ""
-            docs.append("apiVersion: backstage.io/v1alpha1\nkind: API\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n%s\n%s  tags:\n    - kafka\n    - kafka-topic\nspec:\n  type: asyncapi\n  lifecycle: production\n  owner: group:default/admins\n  definition: %s\n"
+            docs.append("apiVersion: backstage.io/v1alpha1\nkind: API\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n%s\n%s  tags:\n    - kafka\n    - kafka-topic\n    - data-product\nspec:\n  type: asyncapi\n  lifecycle: production\n  owner: group:default/admins\n  definition: %s\n"
                         % (key, q(key), q(p.get("description") or p["title"]), "\n".join(ann), links, q(json.dumps(asyncapi_doc(p, t, tops, key), ensure_ascii=False))))
     # 承認済みトピックも API (asyncapi) として載せる (Developer Hub が次回の取り込みで拾う)
     for t in cat.get("topics", []):
@@ -656,10 +656,8 @@ def catalog_yaml():
                "channels": {t["name"]: {"description": desc, "subscribe": {"operationId": "consume_" + re.sub(r"\W", "_", t["name"]), "message": {"name": t["name"] + "-value", "contentType": "application/json", "payload": {"type": "object"}}}}}}
         docs.append("apiVersion: backstage.io/v1alpha1\nkind: API\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n    datamesh/site: %s\n  tags:\n    - kafka\n    - kafka-topic\nspec:\n  type: asyncapi\n  lifecycle: production\n  owner: group:default/admins\n  definition: %s\n"
                     % (key, q(t["name"] + " (" + t["site"] + "サイト)"), q(desc), q(t["site"]), q(json.dumps(doc, ensure_ascii=False))))
-    # データプロダクト自体は Resource (type: data-product) として別メニュー「DataProduct」に出す
-    for p in cat["products"]:
-        docs.append("apiVersion: backstage.io/v1alpha1\nkind: Resource\nmetadata:\n  name: %s\n  title: %s\n  description: %s\n  annotations:\n    datamesh/product-id: %s\n  tags:\n    - data-product\nspec:\n  type: data-product\n  lifecycle: production\n  owner: group:default/admins\n"
-                    % ("dataproduct-" + p["id"] if not p["id"].startswith("dataproduct-") else p["id"], q(p["title"]), q(p.get("description") or p["title"]), q(p["id"])))
+    # データプロダクトは、出力トピックの API (asyncapi) に、タグ data-product を付けて表す (Resource としては出さない)。
+    # 左メニューの「DataProduct」は、このタグで絞り込む。
     return "\n---\n".join(docs).encode()
 
 def asyncapi_ops(pid):
