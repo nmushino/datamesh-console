@@ -102,11 +102,17 @@ def diff_k8s(st, site, new, apps):
              action=dict(type="register_app", app=dict(id=n, name=_title(n), type="consumer", domain="homeoffice", consumes=[], produces=[], feeds=[], url=url)),
              targets=("datamesh-console",), needs_llm=True,
              prompt="%sサイトに新しいアプリ %s (%s) が追加されました。マップに追加してください。" % (site, n, url))
+    new_names = {x["name"] for x in new.get("routes", [])}
     for r in old.get("routes", []):
-        if r["name"] not in {x["name"] for x in new.get("routes", [])} and r["name"] in app_ids:
+        if r["name"] not in new_names and r["name"] in app_ids:
             _add(st, "app_gone", site, r["name"], "アプリの Route が消えました: %s (%sサイト)" % (r["name"], site),
                  "マップに載っているアプリ %s の Route が %sサイトから無くなりました。マップから外しますか?" % (r["name"], site),
                  action=dict(type="remove_app", id=r["name"]))
+        elif r["name"] not in new_names and new_names:
+            # マップに載せていないアプリの Route が消えた (削除して、作り直す途中)。同じ名前で、また作られたときに、
+            # 新しいアプリとして提案し直せるよう、処理済み (承認/却下) の提案を解消済みに戻す。
+            # new_names が空のときは、取得の失敗かもしれないので、何もしない (全ての却下を、誤って戻さないため)。
+            _rearm(st, "app_candidate", site, r["name"])
     # Deployment の健全性
     for d in new.get("deployments", []):
         key = d["name"]
