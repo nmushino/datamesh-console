@@ -34,3 +34,12 @@ def test_empty_fetch_does_not_rearm_everything():
         p["status"] = "rejected"
     W.diff_k8s(st, "B", _k8s(), [])                           # 取得の失敗 (空)
     assert all(p["status"] == "rejected" for p in st["proposals"])
+
+
+def test_candidate_routes_are_not_detected_as_new_apps():
+    st = _st()
+    W.diff_k8s(st, "A", _k8s("web"), [])                                           # baseline
+    W.diff_k8s(st, "A", _k8s("web", "counter-candidate", "web-candidate", "reward"), [])
+    names = [p["key"] if "key" in p else p["id"] for p in st["proposals"] if p["kind"] == "app_candidate"]
+    assert any("reward" in n for n in names)                                        # 通常の新アプリは、今までどおり検知する
+    assert not any("candidate" in n for n in names)                                 # *-candidate は、検知しない

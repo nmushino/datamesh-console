@@ -14,6 +14,8 @@ WATCH_FILE = os.environ.get("WATCH_FILE", "/data/watch.json")
 _LOCK = threading.RLock()
 _UI_RE = re.compile(r"(-ui|-web|-app|-portal)$")
 _INFRA_RE = re.compile(r"(apicurio|kafka|flink|trino|minio|lakekeeper|openmetadata|console|test-report|grafana|prometheus|alertmanager|keycloak|pgadmin|postgres|skupper|bootstrap|broker|metrics)", re.I)
+# リリース前の確認用 (ArgoCD のゲートで、candidate をテストする) の Route。本番のアプリではないので、新しいアプリとして検知しない
+_CANDIDATE_RE = re.compile(r"-candidate$", re.I)
 _HIDE_TOPIC = re.compile(r"^(__|_|mm2-|connect-|.*\.internal$|.*-changelog$|.*-repartition$|heartbeats$|.*\.checkpoints\.internal$)")
 
 
@@ -93,8 +95,8 @@ def diff_k8s(st, site, new, apps):
     for r in new.get("routes", []):
         n = r["name"]
         # 画面 (-ui 等) だけでなく、Route を持つバックエンドのサービス (例: reward) も新アプリの候補にする。
-        # 基盤コンポーネントは _INFRA_RE で除外し、承認するまでマップには載らない。
-        if n in old_routes or n in app_ids or r.get("host") in hosts or _INFRA_RE.search(n):
+        # 基盤コンポーネントは _INFRA_RE で、確認用の *-candidate は _CANDIDATE_RE で除外する。承認するまでマップには載らない。
+        if n in old_routes or n in app_ids or r.get("host") in hosts or _INFRA_RE.search(n) or _CANDIDATE_RE.search(n):
             continue
         url = "https://%s/" % r["host"] if r.get("host") else ""
         _add(st, "app_candidate", site, n, "新しいアプリを検知: %s (%sサイト)" % (n, site),
