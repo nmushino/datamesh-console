@@ -9,7 +9,10 @@ metadata:
     image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"datamesh-console:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"datamesh-console\")].image"}]'
 spec:
   replicas: 1
-  strategy: {type: Recreate}
+  # Recreate だと、新しい Pod がスケジュールできないとき (ノードの disk-pressure 等) に古い Pod まで止まり、Console が落ちる。
+  # RollingUpdate で、新しい Pod が Ready になってから古い Pod を止める。/data の PVC は RWO だが、同じノードなら同時に掴める。
+  # 入れ替え中の数秒は 2 つの Pod が /data に書く (書き込みは一時ファイル + rename)。別ノードに載ると新しい Pod が待ち続け、古い Pod が残る。
+  strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
   selector: {matchLabels: {app: datamesh-console}}
   template:
     metadata: {labels: {app: datamesh-console}}
