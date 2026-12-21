@@ -316,6 +316,7 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
       <span class="mut" style="margin-left:auto">${new Date(p.created).toLocaleString("ja-JP")}</span></div>
       <p style="margin:6px 0">${esc(p.detail)}</p>
       <div class="mut">反映先: ${p.targets.map(t=>esc(TGT_LBL[t]||t)).join(" / ")}${p.targets.some(t=>t!="datamesh-console")?" (OpenMetadata / Developer Hub への反映は、下のチャット用の依頼文をチャットボットに送ります)":""}</div>
+      ${reg?`<div style="margin:8px 0"><label class="mut">所属ドメイン <select class="dom">${CAT.domains.map(d=>`<option value="${esc(d.id)}" ${(p.action.app.domain||"homeoffice")==d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select></label></div>`:""}
       ${reg?`<div style="margin:8px 0"><div class="mut">このアプリが使うデータプロダクト (consumes)${p.llm_note?` · AI の提案: ${esc(p.llm_note)}`:""}</div>
         ${topics.map(t=>`<label style="display:inline-block;margin:2px 10px 2px 0"><input type="checkbox" class="cons" value="${esc(t)}" ${(p.action.app.consumes||[]).includes(t)?"checked":""}> ${esc(t)}</label>`).join("")}</div>`:""}
       ${p.lineage&&p.lineage.length?`<div style="margin:6px 0"><div class="mut">データ系統の候補 (AI の推定。根拠はソース中の記述のみ)</div><ul style="margin:2px 0 2px 18px">${p.lineage.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
@@ -333,9 +334,17 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
 async function analyze(){const u=document.getElementById("gurl").value.trim(),m=document.getElementById("gmsg");m.textContent="解析中…";
   const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
   m.textContent=r.ok?"提案を作成しました":"失敗: "+(r.error||"");if(r.ok)loadProposals()}
+async function setDomain(id){const sel=document.getElementById("domsel");if(!sel)return;
+  const ah=await authHeaders();if(!ah)return;
+  const r=await fetch("/api/apps/"+encodeURIComponent(id),{method:"PATCH",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify({domain:sel.value})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
+  if(r.login){sessionStorage.removeItem(AUTHK);await loginRedirect();return}
+  if(!r.ok){alert("失敗: "+(r.error||""));return}
+  try{CAT=await fetch("/api/catalog").then(r=>r.json())}catch(e){}
+  render()}
 async function decide(id,act){const card=document.querySelector('[data-p="'+id+'"]');
   const consumes=card?[...card.querySelectorAll(".cons:checked")].map(x=>x.value):undefined;
   const body=consumes?{consumes}:{};const PROPS=window.PROPS||{};
+  const dm=card?card.querySelector(".dom"):null;if(dm&&act=="approve")body.domain=dm.value;   // 所属ドメイン (承認時に選ぶ)
   const rv=card?[...card.querySelectorAll(".rv")]:[];
   if(rv.length)body.checks=Object.fromEntries(rv.map(x=>[x.dataset.k,x.checked]));          // 承認記録 (サーバー側でも全項目を検証する)
   const fin=collectLlm(card);if(fin&&act=="approve"){const l=(PROPS[id]||{}).llm||{};body.final=Object.assign({risk_notes:l.risk_notes||"",note:l.note||""},fin)}
@@ -599,7 +608,7 @@ function pageApp(id){const a=CAT.apps.find(x=>x.id==id);if(!a){$("#main").innerH
   const link=i=>{const e=E.find(x=>x.id==i);return`<a href="#/${e.kind=="product"?"products":"apps"}/${e.key}">${esc(e.name)}</a>`};
   $("#main").innerHTML=`<div class="crumb"><a href="#/products">Datamesh Console</a> › <a href="#/map">データメッシュ</a> › ${esc(a.name)}</div>
   <div class="hd"><div class="hico">${I(a.type=="consumer"?"plug":"app",28)}</div><div style="flex:1"><h1>${esc(a.name)}</h1><div class="mut" style="font-size:calc(17px*var(--fs,1.15))">${esc(a.id)}</div>
-  <div class="chips"><span>${I("users",16)} ${esc(team(a.team))}</span><span>${I("globe",16)} ${esc(domOf(a.domain).name)}</span><span>${a.type=="consumer"?"データ利用者":"アプリケーション"}</span></div></div></div>
+  <div class="chips"><span>${I("users",16)} ${esc(team(a.team))}</span><span>${I("globe",16)} ${esc(domOf(a.domain).name)}</span>${a.added?`<span><select id="domsel">${CAT.domains.map(d=>`<option value="${esc(d.id)}" ${a.domain==d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select> <button onclick="setDomain('${esc(a.id)}')">ドメインを変更</button></span>`:""}<span>${a.type=="consumer"?"データ利用者":"アプリケーション"}</span></div></div></div>
   <div style="margin:14px 0" id="gbox"></div>
   <div class="two"><div><h2>Kafka トピック</h2><p class="sub">このアプリが読み書きするトピックと、その鮮度</p>
    <div class="card" style="padding:0">${rows?`<table style="border:0"><thead><tr><th>トピック</th><th>向き</th><th>状態</th><th>件数</th><th>最終書き込み</th><th>提供元</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mut" style="padding:14px 16px;margin:0">Kafka を直接は使っていません。</p>'}</div></div>

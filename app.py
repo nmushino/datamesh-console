@@ -815,6 +815,18 @@ def validate_app(b):
     return dict(id=aid, name=str(b.get("name") or aid)[:80], type=str(b.get("type") or "consumer"), domain=dom, team=team,
                 produces=produces, consumes=consumes, feeds=feeds, url=str(b.get("url") or "")[:300], added=True)
 
+def set_app_domain(aid, domain):
+    """登録されたアプリ (extra-apps.json) の所属ドメインを変える。team はドメインと同じにする。
+    組み込みのアプリは products.json (配線情報) なので変えられない。"""
+    domain = str(domain or "").strip()
+    if aid in {a["id"] for a in DEF["apps"]}: raise ValueError("'%s' は組み込みのアプリです (products.json で管理しているため、画面からは変えられません)" % aid)
+    if domain not in {d["id"] for d in DEF["domains"]}: raise ValueError("未知のドメイン: " + domain)
+    cur = load_extra_apps(); app = next((a for a in cur if a["id"] == aid), None)
+    if app is None: raise LookupError("登録されたアプリがありません: " + aid)
+    app["domain"] = domain; app["team"] = domain
+    save_extra_apps(cur); globals()["_cache"] = (0, None)
+    return app
+
 def catalog():
     """products.json (配線情報) に OpenMetadata のメタ情報 (名称・説明・ドメイン・オーナー・タグ) を重ねる。書き込みはしない。"""
     cat = json.loads(json.dumps(DEF)); st = load_settings()
@@ -1384,6 +1396,19 @@ class H(BaseHTTPRequestHandler):
         if len(new) == len(cur): return self.send(404, json.dumps(dict(ok=False, error="登録されたアプリがありません (組み込みは削除できません)")).encode(), "application/json")
         save_extra_apps(new); globals()["_cache"] = (0, None)
         self.send(200, json.dumps(dict(ok=True, removed=aid)).encode(), "application/json")
+    def do_PATCH(self):
+        """PATCH /api/apps/<id> {"domain": "..."}: 登録されたアプリの所属ドメインを変える (承認と同じ認可: ログイン + 承認ロール)。"""
+        if not self.path.startswith("/api/apps/"): return self.send(404, b"{}", "application/json")
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0)     # 認証で断るときも、本文は先に読む (読まずに閉じると、相手が接続切れになる)
+        who = self._decider()
+        if who is None: return
+        aid = urllib.parse.unquote(self.path.split("/api/apps/", 1)[1].split("?")[0])
+        try:
+            app = set_app_domain(aid, (json.loads(raw or b"{}") or {}).get("domain"))
+            print("app domain changed:", aid, "->", app["domain"], "by", who)
+            return self.send(200, json.dumps(dict(ok=True, app=app, by=who)).encode(), "application/json")
+        except LookupError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
     def _json_body(self):
         return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
     def do_POST(self):
@@ -1482,6 +1507,7 @@ class H(BaseHTTPRequestHandler):
                 if act["type"] == "register_app":
                     app_in = dict(act["app"])
                     if isinstance(b.get("consumes"), list): app_in["consumes"] = [str(x) for x in b["consumes"]]   # 承認時に人が調整できる
+                    if b.get("domain"): app_in["domain"] = str(b["domain"]); app_in["team"] = app_in["domain"]       # 所属ドメインも承認時に選べる (team はドメインと同じ。未知のドメインは validate_app が弾く)
                     a = validate_app(app_in)
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != a["id"]] + [a])
                 elif act["type"] == "remove_app":
