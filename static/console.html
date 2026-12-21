@@ -139,7 +139,7 @@ function mountGraph(el,g,fit=true){el.innerHTML=`<div style="position:relative">
   el.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>b.dataset.z=="fit"?(set(null),w.scrollTo(0,0)):zoom(b.dataset.z=="in"?1.25:.8));
   w.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.005),e.clientX,e.clientY)}},{passive:false});
   let drag=null,moved=false;
-  svg.addEventListener("pointerdown",e=>{const nd=e.target.closest&&e.target.closest(".nd");if(!nd||!g.render)return;const N=g.nodes[nd.dataset.id];if(!N)return;
+  svg.addEventListener("pointerdown",e=>{if(e.button!==0)return;const nd=e.target.closest&&e.target.closest(".nd");if(!nd||!g.render)return;const N=g.nodes[nd.dataset.id];if(!N)return;
     const m=svg.getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);drag={N,nd,dx:p.x-N.x,dy:p.y-N.y,x0:e.clientX,y0:e.clientY};moved=false;svg.setPointerCapture(e.pointerId);e.preventDefault()});
   svg.addEventListener("pointermove",e=>{if(!drag)return;if(!moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<4)return;moved=true;
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());drag.N.x=Math.max(0,p.x-drag.dx);drag.N.y=Math.max(0,p.y-drag.dy);svg.innerHTML=g.render();svg.style.cursor="grabbing"});
@@ -147,6 +147,7 @@ function mountGraph(el,g,fit=true){el.innerHTML=`<div style="position:relative">
     /* ポインタキャプチャ中は click の対象が svg になるため、動かさずに離したときはここで詳細へ遷移する */
     if(up&&!moved)location.hash=(d.nd.dataset.kind=="product"?"#/products/":"#/apps/")+d.nd.dataset.key};
   svg.addEventListener("pointerup",e=>end(e,true));svg.addEventListener("pointercancel",e=>end(e,false));
+  svg.addEventListener("contextmenu",e=>{const nd=e.target.closest&&e.target.closest(".nd");if(!nd)return;e.preventDefault();nodeMenu(e.clientX,e.clientY,nd.dataset.kind,nd.dataset.key)});
   svg.querySelectorAll(".nd").forEach(n=>n.style.cursor="grab")}
 
 /* ---- スコア ---- */
@@ -334,9 +335,19 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
 async function analyze(){const u=document.getElementById("gurl").value.trim(),m=document.getElementById("gmsg");m.textContent="解析中…";
   const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
   m.textContent=r.ok?"提案を作成しました":"失敗: "+(r.error||"");if(r.ok)loadProposals()}
-async function setDomain(id){const sel=document.getElementById("domsel");if(!sel)return;
+function nodeMenu(x,y,kind,key){document.getElementById("nodemenu")?.remove();
+  const a=kind=="app"?CAT.apps.find(v=>v.id==key):null,m=document.createElement("div");m.id="nodemenu";
+  m.style.cssText="position:fixed;z-index:9999;left:"+Math.min(x,innerWidth-230)+"px;top:"+Math.min(y,innerHeight-260)+"px;min-width:210px;background:var(--bg,#fff);color:var(--fg,#222);border:1px solid #8886;border-radius:8px;box-shadow:0 6px 24px #0004;padding:4px 0;font-size:14px";
+  const it=(t,fn,dis,note)=>{const d=document.createElement("div");d.textContent=t+(note?"  ("+note+")":"");d.style.cssText="padding:6px 14px;"+(dis?"opacity:.45;cursor:not-allowed":"cursor:pointer");if(!dis){d.onmouseenter=()=>d.style.background="#8883";d.onmouseleave=()=>d.style.background="";d.onclick=()=>{m.remove();fn()}}m.appendChild(d)};
+  it("詳細を開く",()=>{location.hash=(kind=="product"?"#/products/":"#/apps/")+key});
+  if(kind=="app"){const h=document.createElement("div");h.textContent="所属ドメインを変更";h.style.cssText="padding:6px 14px 2px;font-size:12px;opacity:.65;border-top:1px solid #8884;margin-top:4px";m.appendChild(h);
+    const can=a&&a.added;CAT.domains.forEach(d=>it((a&&a.domain==d.id?"✓ ":"　")+d.name,()=>setDomain(key,d.id),!can||(a&&a.domain==d.id),!can&&d===CAT.domains[0]?"組み込みは変更不可":""))}
+  document.body.appendChild(m);
+  const close=e=>{if(e.type=="keydown"&&e.key!="Escape")return;if(e.type!="keydown"&&m.contains(e.target))return;m.remove();["pointerdown","keydown","scroll","resize"].forEach(t=>removeEventListener(t,close,true))};
+  setTimeout(()=>["pointerdown","keydown","scroll","resize"].forEach(t=>addEventListener(t,close,true)),0)}
+async function setDomain(id,dom){
   const ah=await authHeaders();if(!ah)return;
-  const r=await fetch("/api/apps/"+encodeURIComponent(id),{method:"PATCH",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify({domain:sel.value})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
+  const r=await fetch("/api/apps/"+encodeURIComponent(id),{method:"PATCH",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify({domain:dom})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
   if(r.login){sessionStorage.removeItem(AUTHK);await loginRedirect();return}
   if(!r.ok){alert("失敗: "+(r.error||""));return}
   try{CAT=await fetch("/api/catalog").then(r=>r.json())}catch(e){}
@@ -608,7 +619,7 @@ function pageApp(id){const a=CAT.apps.find(x=>x.id==id);if(!a){$("#main").innerH
   const link=i=>{const e=E.find(x=>x.id==i);return`<a href="#/${e.kind=="product"?"products":"apps"}/${e.key}">${esc(e.name)}</a>`};
   $("#main").innerHTML=`<div class="crumb"><a href="#/products">Datamesh Console</a> › <a href="#/map">データメッシュ</a> › ${esc(a.name)}</div>
   <div class="hd"><div class="hico">${I(a.type=="consumer"?"plug":"app",28)}</div><div style="flex:1"><h1>${esc(a.name)}</h1><div class="mut" style="font-size:calc(17px*var(--fs,1.15))">${esc(a.id)}</div>
-  <div class="chips"><span>${I("users",16)} ${esc(team(a.team))}</span><span>${I("globe",16)} ${esc(domOf(a.domain).name)}</span>${a.added?`<span><select id="domsel">${CAT.domains.map(d=>`<option value="${esc(d.id)}" ${a.domain==d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select> <button onclick="setDomain('${esc(a.id)}')">ドメインを変更</button></span>`:""}<span>${a.type=="consumer"?"データ利用者":"アプリケーション"}</span></div></div></div>
+  <div class="chips"><span>${I("users",16)} ${esc(team(a.team))}</span><span>${I("globe",16)} ${esc(domOf(a.domain).name)}</span><span>${a.type=="consumer"?"データ利用者":"アプリケーション"}</span></div></div></div>
   <div style="margin:14px 0" id="gbox"></div>
   <div class="two"><div><h2>Kafka トピック</h2><p class="sub">このアプリが読み書きするトピックと、その鮮度</p>
    <div class="card" style="padding:0">${rows?`<table style="border:0"><thead><tr><th>トピック</th><th>向き</th><th>状態</th><th>件数</th><th>最終書き込み</th><th>提供元</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mut" style="padding:14px 16px;margin:0">Kafka を直接は使っていません。</p>'}</div></div>
