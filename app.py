@@ -1409,6 +1409,15 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, json.dumps(dict(ok=True, app=app, by=who)).encode(), "application/json")
         except LookupError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+    def _feedback(self, pr, d):
+        """承認・却下の記録を FeedbackEvent にする (失敗しても承認の結果は変えない)。昇格の提案が承認されたら、元のイベントを昇格済みにする。"""
+        try:
+            import feedback
+            if pr.get("kind") == "rule_promotion" and d.get("outcome") == "approved":
+                feedback.mark_promoted((pr.get("promotion") or {}).get("rule", ""))
+            else:
+                feedback.from_decision(pr, d)
+        except Exception as e: print("WARN: feedback:", e)
     def _json_body(self):
         return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
     def do_POST(self):
@@ -1427,6 +1436,13 @@ class H(BaseHTTPRequestHandler):
                 import watch
                 p = watch.ingest_api_change(self._json_body())
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None, skipped=p is None)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/feedback":       # CI の検証ゲート失敗などを FeedbackEvent として記録する。閾値を超えたルールは昇格候補の提案になる
+            if not self._apps_auth(): return
+            try:
+                import feedback
+                e, made = feedback.record(self._json_body())
+                return self.send(200, json.dumps(dict(ok=True, eventId=e["eventId"], promotions=made)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/app-candidate":  # スキャフォールドが送る新しいアプリ。承認待ちの提案を作るだけ (マップへの追加は承認後)
             if not self._apps_auth(): return
@@ -1497,6 +1513,7 @@ class H(BaseHTTPRequestHandler):
                     b = self._json_body()
                     d = watch.make_decision(pr, "rejected", b.get("checks"), b.get("reason"), who)
                     watch.set_status(pr["id"], "rejected", note=d["reason"], decision=d)
+                    self._feedback(pr, d)
                     return self.send(200, json.dumps(dict(ok=True)).encode(), "application/json")
                 except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
             try:
@@ -1514,6 +1531,7 @@ class H(BaseHTTPRequestHandler):
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != act["id"]])
                 globals()["_cache"] = (0, None)
                 watch.set_status(pr["id"], "approved", decision=decision)
+                self._feedback(pr, decision)
                 return self.send(200, json.dumps(dict(ok=True, action=act["type"], by=who, registration=reg)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/topics":
@@ -1555,6 +1573,9 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/auth-config":
             return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",")[0] or "chat-ui"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
         if self.path.startswith("/catalog/dataproducts.yaml"): return self.send(200, catalog_yaml(), "text/yaml; charset=utf-8")
+        if self.path.split("?")[0] == "/api/feedback":      # FeedbackEvent の集計と昇格候補
+            import feedback
+            return self.send(200, json.dumps(feedback.summary()).encode(), "application/json")
         if self.path.split("?")[0] == "/api/proposals/metrics":     # 承認率・承認までの時間 (kind ごと)
             import watch
             return self.send(200, json.dumps(watch.metrics()).encode(), "application/json")

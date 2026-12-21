@@ -243,7 +243,7 @@ function chgDraw(){const cv=document.getElementById("chgcv"),d=window.CHD;if(win
       scales:{x:{stacked:true,grid:{display:false},ticks:{color:mut,autoSkip:true,maxRotation:0,font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,color:mut,font:{size:11}},grid:{color:line}}}}})}
 function chgToggle(i){const c=window.CHCH;if(!c)return;c.setDatasetVisibility(i,!c.isDatasetVisible(i));c.update();const e=document.querySelector('[data-lg="'+i+'"]');if(e)e.style.opacity=c.isDatasetVisible(i)?1:.4}
 function chgSet(m){window.CHMODE=m;const e=document.getElementById("chgc");if(e){e.innerHTML=chgView(window.PLIST||[]);chgDraw()}}
-const KIND_LBL={app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",gpu_stall:"GPU 起動の滞り"};
+const KIND_LBL={app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",gpu_stall:"GPU 起動の滞り",rule_promotion:"ガードレール昇格"};
 const RISK_LBL={high:["高","#c0392b"],medium:["中","#d68910"],low:["低","#1e8449"]};
 const REVIEW_ITEMS=["技術: スキーマ・型・認証・契約の互換性を確認した","意味: 既存の用語と重複・矛盾せず、項目の定義が根拠と一致する","安全: 個人情報・権限・公開範囲に問題がない","影響: 下流の連携 (リネージ) への影響を確認した","根拠: 判断した仕様・差分の該当箇所を確認した"];
 const REVIEW_IDS=["technical","semantic","safety","impact","evidence"];
@@ -304,7 +304,8 @@ const apiChangeView=p=>{const e=p.event;if(!e)return"";const rv=p.review||{},rk=
     ${llmView(p)}
     ${e.changeType=="detect-failed"?"":checklistView(p,e,rv)}`};
 function rvToggle(id){const c=document.querySelector('[data-p="'+id+'"]');if(!c)return;const all=[...c.querySelectorAll(".rv")];c.querySelector(".appr").disabled=!all.every(x=>x.checked)}
-const TGT_LBL={"datamesh-console":"Datamesh Console","openmetadata":"OpenMetadata","developerhub":"Developer Hub"};
+function prDraftView(d){return `<div style="margin:6px 0"><div class="mut">承認後に作る PR の下書き (${d.draft?"Draft · ":""}ブランチ <code>${esc(d.branch)}</code> · ${esc(d.repo_hint)})</div><div style="margin:2px 0"><b>${esc(d.title)}</b></div>${d.files.map(f=>`<details style="margin:2px 0"><summary><code>${esc(f.path)}</code></summary><pre style="white-space:pre-wrap;font-size:12px">${esc(f.content)}</pre></details>`).join("")}<details style="margin:2px 0"><summary class="mut">PR の本文</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(d.body)}</pre></details></div>`}
+const TGT_LBL={"datamesh-console":"Datamesh Console","openmetadata":"OpenMetadata","developerhub":"Developer Hub","ci_policy":"CI ポリシー (OPA 等)","template":"Developer Hub テンプレート","agent_spec":"エージェントの出力仕様"};
 async function loadProposals(){const el=document.getElementById("proposals");if(!el)return;
   let r;try{r=await fetch("/api/proposals").then(r=>r.json())}catch(e){el.innerHTML="";return}
   window.PROPS=Object.fromEntries(r.proposals.map(p=>[p.id,p]));window.PLIST=r.proposals;
@@ -323,9 +324,10 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
       ${p.lineage&&p.lineage.length?`<div style="margin:6px 0"><div class="mut">データ系統の候補 (AI の推定。根拠はソース中の記述のみ)</div><ul style="margin:2px 0 2px 18px">${p.lineage.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
       ${p.action.app&&p.action.app.description?`<div style="margin:6px 0">説明 (AI): ${esc(p.action.app.description)}</div>`:""}
       ${p.kind=="api_change"?apiChangeView(p):""}
+      ${p.pr_draft?prDraftView(p.pr_draft):""}
       ${p.facts?`<details style="margin:6px 0"><summary class="mut">解析結果 (事実)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(JSON.stringify(p.facts,null,1))}</pre></details><details style="margin:6px 0"><summary class="mut">Developer Hub 用 catalog-info.yaml (下書き)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.catalog_info||"")}</pre></details>`:""}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-        <button class="appr pbtn pri" onclick="decide('${p.id}','approve')" ${p.kind=="api_change"&&p.event&&p.event.changeType!="detect-failed"?"disabled":""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${reg?"承認してマップに追加":p.action.type=="remove_app"?"承認してマップから外す":"確認済みにする"}</button>
+        <button class="appr pbtn pri" onclick="decide('${p.id}','approve')" ${p.kind=="api_change"&&p.event&&p.event.changeType!="detect-failed"?"disabled":""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${reg?"承認してマップに追加":p.action.type=="remove_app"?"承認してマップから外す":p.kind=="rule_promotion"?"承認して PR 作成を依頼する":"確認済みにする"}</button>
         <button class="pbtn dng" onclick="decide('${p.id}','reject')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>却下</button>
         ${p.suggest_prompt?`<button class="pbtn gh" data-prompt="${esc(p.suggest_prompt)}" onclick="navigator.clipboard.writeText(this.dataset.prompt);this.textContent='コピーしました'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>チャット用の依頼文をコピー</button>`:""}</div></div>`};
   el.innerHTML=`<h2 style="margin-top:24px">クラスタの変更検知 (承認待ち ${open.length} 件)</h2><p class="sub">A/B/C サイトを定期的に調べ、前回との差分を提案にしています。承認したものだけを反映します。</p><div id="chgc">${chgView(r.proposals)}</div>${metricsView(mt)}<div class="card" style="margin-bottom:10px"><b>Quarkus アプリを解析</b><div class="mut">GitHub の URL (https://github.com/&lt;owner&gt;/&lt;repo&gt;) から、依存・設定・Kafka・REST・DB を読み取って提案にします。</div>

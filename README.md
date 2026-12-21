@@ -40,3 +40,13 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 - 書き込みは 1 回だけ (再送で、人が見始めた内容を差し替えない)。値は型・長さ・語彙を絞って保存する (仕様書由来の文字列が入りうるため)。
 - 画面では、要約・定義・対応する用語を直し、不要な項目は「採用」を外して承認できる。承認時の最終内容は `final` として送られ、`decision.llm` に `unchanged` / `edited` (直した件数) / `rejected` と最終内容を残す。
 - `GET /api/proposals/metrics` の `match_rate` は「AI の提案が修正なしで承認された割合」(`llm_unchanged / llm_decided`)。承認率とは別の指標で、自動承認へ広げる判断には `match_rate` を使う。
+
+## FeedbackEvent とガードレール昇格 (`feedback.py`)
+
+繰り返すミスを「AI へのお願い」ではなく、CI ポリシー・テンプレート・エージェント出力仕様のルールに昇格させるための記録と起票。
+
+- 記録: `POST /api/watch/feedback` (`X-Console-Token`)。CI の検証ゲート失敗などを送る。必須は `category` (`ci_gate_failure` / `pr_review_diff` / `review_rejected` / `llm_edited` / `ops_incident`) と `ruleOrGateId`。任意は `domain` `dataProduct` `prNumber` `severity` `summary` `artifactRef` `promoteTo` (`ci_policy` / `template` / `agent_spec`)。
+- 自動記録: 提案の却下と、AI の提案を人が直した/却下した承認は、`decision` から FeedbackEvent を自動で作る (`REVIEW-REJECTED-<kind>` / `LLM-EDITED-<kind>`)。
+- 昇格候補: 同じ `ruleOrGateId` が `PROMO_WINDOW_DAYS` (既定 30) 日以内に `PROMO_THRESHOLD` (既定 3) 回以上起きると、承認待ちの提案 `rule_promotion` を 1 件作る。承認 = 「ルール変更の PR を作ってよい」で、ポリシーは自動では書き換えない。承認するとそのルールの過去イベントは `promotedToRule: true` になる。
+- 参照: `GET /api/feedback` (件数、ルール別、再発率 `recurring_issue_rate`、昇格候補、直近のイベント)。保存先は `FEEDBACK_FILE` (既定 `/data/feedback.json`)。
+- 実データ・PII の生値は受け取らない。要約は 300 文字まで、ID は英数字と `. _ : -` のみ。
