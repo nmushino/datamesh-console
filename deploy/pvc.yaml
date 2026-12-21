@@ -3,5 +3,8 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata: {name: datamesh-console-data}
 spec:
+  # storageClassName と容量は作成後に変えられないため、実クラスタ (AWS の gp3-csi, 1Gi) に合わせる。
+  # 合わせないと Argo CD の比較が失敗し、Console の他のリソースも同期されない。
   accessModes: [ReadWriteOnce]
-  resources: {requests: {storage: 100Mi}}
+  storageClassName: gp3-csi
+  resources: {requests: {storage: 1Gi}}
