@@ -507,6 +507,46 @@ def ingest_api_change(ev):
 
 
 
+_NEW_APP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")      # app.py の _APP_ID と同じ (承認時の validate_app が弾かないように)
+
+
+def ingest_app_candidate(ev):
+    """スキャフォールド (Developer Hub) が送る「新しいアプリ」を、承認待ちの提案にする。
+
+    マップに載せるのは承認後 (action=register_app は /api/proposals の承認で実行される)。
+    Route の検知 (diff_k8s) が先に同じアプリを提案していれば、それを返して二重に作らない。
+    consumes は承認時の validate_app が検証する (未知のトピックなら、承認時に人が直す)。
+    """
+    if not isinstance(ev, dict):
+        raise ValueError("JSON オブジェクトで送ってください")
+    app = str(ev.get("app") or "").strip()           # 切り詰めずに検査する (長すぎる名前を、短くして通さない)
+    if not _NEW_APP_RE.match(app):
+        raise ValueError("app が不正です (英小文字・数字・ハイフンのみ、63 文字以内)")
+    site = _s(ev.get("site"), 1) or "-"
+    if site not in ("A", "B", "C", "-"):
+        raise ValueError("site は A / B / C です")
+    lst = lambda k: [_s(x, 100) for x in ev.get(k)[:30]] if isinstance(ev.get(k), list) else []
+    consumes, produces = lst("consumes"), lst("produces")
+    domain = _s(ev.get("domain"), 40) or "homeoffice"
+    repo = _s(ev.get("repoUrl"), 300)
+    url = _s(ev.get("url"), 300)
+    with _LOCK:
+        st = _load()
+        ex = next((p for p in st["proposals"] if p["kind"] == "app_candidate" and p["key"] == app), None)
+        if ex:
+            return ex
+        p = _add(st, "app_candidate", site, app, "新しいアプリ (スキャフォールド): %s" % app,
+                 "Developer Hub のテンプレートで %s が作られました%s。データメッシュのマップに載せますか? 購読 (consumes) は承認時に調整できます。" % (
+                     app, (" (リポジトリ: %s)" % repo) if repo else ""),
+                 action=dict(type="register_app", app=dict(id=app, name=_s(ev.get("name"), 80) or _title(app), type=_s(ev.get("type"), 20) or "consumer",
+                                                           domain=domain, consumes=consumes, produces=produces, feeds=[], url=url)),
+                 targets=("datamesh-console",), needs_llm=False,
+                 prompt="新しいアプリ %s が作られました。マップに追加してください。" % app)
+        st["updated"] = _now()
+        _save(st)
+        return p
+
+
 def enrich_api_change(pid, analysis):
     """LLM が作った再解析 (要約・意味の変更候補) を、承認前の提案に書き込む。人はこれを見て直してから承認する。"""
     with _LOCK:

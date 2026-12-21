@@ -1403,6 +1403,13 @@ class H(BaseHTTPRequestHandler):
                 p = watch.ingest_api_change(self._json_body())
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None, skipped=p is None)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/app-candidate":  # スキャフォールドが送る新しいアプリ。承認待ちの提案を作るだけ (マップへの追加は承認後)
+            if not self._apps_auth(): return
+            try:
+                import watch
+                p = watch.ingest_app_candidate(self._json_body())
+                return self.send(200, json.dumps(dict(ok=True, id=p["id"], status=p["status"])).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/gpu-stall":      # watcher の GPU ノード待機が長引いたときの通知 (提案として表示するだけ)
             if not self._apps_auth(): return
             try:
