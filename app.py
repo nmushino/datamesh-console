@@ -1520,6 +1520,15 @@ class H(BaseHTTPRequestHandler):
                                         lambda site: samples.site_info(site)["registry"] if os.environ.get("SITE_%s_REGISTRY" % site) else "")
                 return self.send(200, json.dumps(dict(ok=True, pipeline=dict(status=pl["status"], run=pl["run"]))).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        m = re.match(r"^/api/onboarding/([0-9a-f]{6,16})/released$", self.path)
+        if m:             # サイト側のリリースの報告 (サービス用のトークン必須)。報告のあった依頼は、承認の一覧から外れる
+            if not self._apps_auth(): return
+            try:
+                import onboarding
+                b = self._json_body()
+                rel = onboarding.record_release(m.group(1), (b or {}).get("status") if isinstance(b, dict) else "", (b or {}).get("message", "") if isinstance(b, dict) else "")
+                return self.send(200, json.dumps(dict(ok=True, release=rel)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/app-candidate":  # スキャフォールドが送る新しいアプリ。承認待ちの提案を作るだけ (マップへの追加は承認後)
             if not self._apps_auth(): return
             try:
@@ -1603,6 +1612,10 @@ class H(BaseHTTPRequestHandler):
             try:
                 b = self._json_body()
                 decision = watch.make_decision(pr, "approved", b.get("checks"), b.get("reason"), who, b.get("final"))    # API 変更はチェックリスト未確認なら 400
+                approval = None
+                if pr["kind"] == "topic_onboarding":
+                    import onboarding
+                    approval = onboarding.approval_gate(pr, b)       # PII の判定・検査の結果・コミットの一致を確かめる (満たさなければ 400)
                 act = pr["action"]
                 reg = self._registration(pr, True)       # トピック追加/削除は、先に登録(失敗したら承認しない)
                 if act["type"] == "register_app":
@@ -1617,6 +1630,9 @@ class H(BaseHTTPRequestHandler):
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != act["id"]])
                 globals()["_cache"] = (0, None)
                 watch.set_status(pr["id"], "approved", decision=decision)
+                if approval:
+                    import onboarding
+                    onboarding.record_approval(pr["id"], approval)
                 self._feedback(pr, decision)
                 return self.send(200, json.dumps(dict(ok=True, action=act["type"], by=who, registration=reg)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
@@ -1688,6 +1704,12 @@ class H(BaseHTTPRequestHandler):
             import knowledge, watch
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             return self.send(200, json.dumps(dict(cases=knowledge.search((q.get("q") or [""])[0], watch.list_proposals(), (q.get("kind") or [""])[0]))).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/onboarding/approved":      # サイト側のリリースが、取りに来る (サービス用のトークン必須)
+            if not self._apps_auth(): return
+            import onboarding
+            site = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("site") or [""])[0].upper()
+            if site not in ("A", "B", "C"): return self.send(400, json.dumps(dict(ok=False, error="site は A / B / C です")).encode(), "application/json")
+            return self.send(200, json.dumps(dict(ok=True, site=site, approved=onboarding.approved_for_site(site))).encode(), "application/json")
         if self.path.split("?")[0] == "/api/proposals/metrics":     # 承認率・承認までの時間 (kind ごと)
             import watch
             return self.send(200, json.dumps(watch.metrics()).encode(), "application/json")

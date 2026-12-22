@@ -133,3 +133,16 @@ Developer Hub のテンプレートは、依頼を Console に出したあと、
 - 変換・マスキング・項目の絞り込みは、しない。元のキーは引き継がない (出力のキーは null)。読み始めは group-offsets。
 - 作れないとき (JSON の Topic の可能性・対応外の Avro の型・列名に使えない名前) は、理由を出して、定義と雛形だけを出す。
 - 検査のパイプラインが、生成物を、`main` の生成器の出力と比べ、既存の検査 (A〜L) にかける。`gen_deploy.py` を元から複製し直したら、`tests/test_passthrough.py` が、隣のリポジトリとの一致を確かめる。
+
+
+## 承認の条件と、サイト側が読む API (段階 2-2)
+
+Topic オンボーディングの依頼を承認する (`POST /api/proposals/<id>/approve`) と、「検査したコミットを、Sync してよい」という記録 (`approval`) が残ります。承認できる条件 (`onboarding.approval_gate`):
+- 承認する人が、PII の有無 (含む / 含まない) を選ぶ (依頼者の申告とは別)。未選択は、承認できない。
+- 検査のパイプラインが完了し、止める項目が無く、検査したコミットが、Developer Hub が伝えたコミットと同じ。
+- 「含む」の全項目コピーは、承認できない (個人情報が、そのまま出力 Topic に流れる)。
+- 「含まない」でも、PII らしい項目名があれば、判断の理由 (5 文字以上) が要る。
+
+サイト側のリリース用 (どちらも `X-Console-Token` 必須):
+- `GET /api/onboarding/approved?site=A|B|C` — 承認済みで、Sync してよく、まだ報告の無い依頼 (`name`・`branch`・`commit`・`pii`・`approved_at`)。承認者の名前は出さない。
+- `POST /api/onboarding/<id>/released` — `{"status": "synced|failed|blocked", "message": "..."}`。報告のあった依頼は、一覧から外れる (自動のやり直しは、しない)。

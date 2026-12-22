@@ -105,3 +105,69 @@ def test_vendored_gen_deploy_matches_dataproducts_repo_when_available():
     mine = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "gen_deploy.py")).read().split('"""', 1)[1]
     theirs = open(src).read().split('"""', 1)[1]
     assert mine == theirs, "gen_deploy.py が、元 (datamesh-dataproducts/release/gen_deploy.py) とずれています。複製し直してください"
+
+
+# ---------------- 段階 2-2: 承認の条件・記録・サイト側の API ----------------
+def _proposal(monkeypatch, name="demo-x", site="B", pii_names=(), pipeline=None, supported=True):
+    if os.path.exists(W.WATCH_FILE): os.remove(W.WATCH_FILE)
+    sch = {"fields": [dict(name=n, type="string", pii_suspect=True) for n in pii_names] + [dict(name="id", type="string", pii_suspect=False)]}
+    monkeypatch.setattr(O, "schema_info", lambda r, u: dict(artifact="a", versions=1, fields=sch["fields"], format_hint="avro-confluent", latest_text=SCHEMA, rule="BACKWARD", error="", unreachable=False, rule_scope="global", group="default", previous=None, compat=None))
+    p = O.ingest(dict(name=name, domain="sales", owner="group:t", visibility="internal", purpose="p", site=site, source_topic="component_stock_current", contains_pii="no"), DOMAINS, set(), set(), "http://r")
+    if pipeline is not False:
+        pl = pipeline or dict(status="done", ok=True, commit="a" * 40, commit_matches=True)
+        with W._LOCK:
+            st = W._load(); next(x for x in st["proposals"] if x["id"] == p["id"])["pipeline"] = pl; W._save(st)
+    return W.get(p["id"])
+
+
+def test_approval_requires_pii_decision(monkeypatch):
+    p = _proposal(monkeypatch)
+    for body in ({}, {"pii": ""}, {"pii": "unknown"}, {"pii": True}):
+        with pytest.raises(ValueError, match="PII"): O.approval_gate(p, body)
+    a = O.approval_gate(p, {"pii": "no"})
+    assert a["deployable"] and a["commit"] == "a" * 40 and a["branch"] == "dataproduct/demo-x" and a["site"] == "B"
+
+
+@pytest.mark.parametrize("pl,msg", [(None, "まだ動いていません"), (dict(status="running"), "実行中"), (dict(status="stale"), "古く"), (dict(status="error"), "失敗"),
+                                    (dict(status="done", ok=False, commit="a" * 40), "止める項目"), (dict(status="done", ok=True, commit="a" * 40, commit_matches=False), "違います")])
+def test_approval_needs_passing_pipeline_and_matching_commit(monkeypatch, pl, msg):
+    p = _proposal(monkeypatch, pipeline=pl if pl else False)
+    with pytest.raises(ValueError, match=msg): O.approval_gate(p, {"pii": "no"})
+
+
+def test_pii_yes_blocks_pass_through_approval(monkeypatch):
+    p = _proposal(monkeypatch)
+    with pytest.raises(ValueError, match="個人情報を含む"): O.approval_gate(p, {"pii": "yes"})
+
+
+def test_pii_yes_without_generated_files_is_recorded_not_deployable(monkeypatch):
+    p = _proposal(monkeypatch, supported=False)
+    p["review"]["pass_through"]["supported"] = False
+    a = O.approval_gate(p, {"pii": "yes"})
+    assert a["deployable"] is False
+
+
+def test_pii_like_fields_need_a_reason(monkeypatch):
+    p = _proposal(monkeypatch, pii_names=("email",))
+    with pytest.raises(ValueError, match="email"): O.approval_gate(p, {"pii": "no"})
+    with pytest.raises(ValueError, match="理由"): O.approval_gate(p, {"pii": "no", "pii_reason": "ok"})
+    assert O.approval_gate(p, {"pii": "no", "pii_reason": "メールではなく、部品の識別子"})["pii_reason"].startswith("メール")
+
+
+def test_approved_list_per_site_and_release_report(monkeypatch):
+    p = _proposal(monkeypatch)
+    assert O.approved_for_site("B") == []                       # 未承認は、出さない
+    W.set_status(p["id"], "approved", decision=dict(by="someone"))
+    O.record_approval(p["id"], O.approval_gate(W.get(p["id"]), {"pii": "no"}))
+    lst = O.approved_for_site("B")
+    assert [x["name"] for x in lst] == ["demo-x"] and lst[0]["commit"] == "a" * 40
+    assert "by" not in json.dumps(lst) and O.approved_for_site("A") == []        # 他のサイトには出さない・承認者の名前は出さない
+    with pytest.raises(ValueError): O.record_release(p["id"], "weird")
+    O.record_release(p["id"], "synced", "ok")
+    assert O.approved_for_site("B") == []                       # 報告のあった依頼は、一覧から外れる
+    assert W.get(p["id"])["release"]["status"] == "synced"
+
+
+def test_release_report_rejected_for_unapproved(monkeypatch):
+    p = _proposal(monkeypatch)
+    with pytest.raises(ValueError): O.record_release(p["id"], "synced")

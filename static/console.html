@@ -354,7 +354,13 @@ function onboardView(p){const e=p.event,rv=p.review||{},c=rv.auto_checks||{},[rl
   return `<div style="margin:6px 0"><div class="mut">依頼の内容 · リスク <b style="color:${rc}">${rl}</b></div>
     <table style="margin:4px 0"><tbody><tr><td class="mut">元の Topic</td><td><code>${esc(e.source_topic)}</code> (${esc(e.site)} サイト)</td></tr><tr><td class="mut">出力 Topic</td><td><code>${esc(e.output_topic)}</code> · 互換性 ${esc(e.compatibility_mode)}</td></tr><tr><td class="mut">ドメイン / オーナー</td><td>${esc(e.domain)} / ${esc(e.owner)} · 公開範囲 ${esc(e.visibility)}</td></tr><tr><td class="mut">目的</td><td>${esc(e.purpose)}</td></tr><tr><td class="mut">PII</td><td>${esc(e.contains_pii)}${c.pii_decided?"":' <span style="color:var(--warn)">(未判定: 人が決める)</span>'}</td></tr><tr><td class="mut">既存の利用者</td><td>${e.existing_consumers.length?e.existing_consumers.map(x=>esc(x.name)+(x.usage?" ("+esc(x.usage)+")":"")).join(" / ")+' <span style="color:var(--warn)">(追認と新規公開を分ける)</span>':"なし"}</td></tr></tbody></table>
     <div class="mut">機械で確かめた項目</div><ul style="margin:2px 0 2px 18px">${OB_CK.map(([k,t])=>`<li>${t}: ${ck(c[k])}</li>`).join("")}</ul>
-    ${rv.affected_consumers&&rv.affected_consumers.length?`<div class="mut">この Topic を読んでいる既存のデータプロダクト・アプリ (自動検出)</div><div style="margin:2px 0;color:var(--warn)">${rv.affected_consumers.map(esc).join(" / ")}</div>`:""}</div>${schemaView(rv.schema)}${passView(rv.pass_through)}${pipelineView(p)}`}
+    ${rv.affected_consumers&&rv.affected_consumers.length?`<div class="mut">この Topic を読んでいる既存のデータプロダクト・アプリ (自動検出)</div><div style="margin:2px 0;color:var(--warn)">${rv.affected_consumers.map(esc).join(" / ")}</div>`:""}</div>${schemaView(rv.schema)}${passView(rv.pass_through)}${pipelineView(p)}${piiView(p)}`}
+function piiView(p){const sus=((p.review||{}).schema||{}).fields||[];const names=sus.filter(f=>f.pii_suspect).map(f=>f.name);
+  return `<div style="margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px"><b>承認する人が決める: 個人情報 (PII)</b>
+    <div class="mut">依頼者の申告 (${esc(((p.event||{}).contains_pii)||"未判定")}) とは別に、承認する人が決めます。「含む」の全項目コピーは承認できません。承認すると、検査したコミットが Sync の対象になります。</div>
+    ${names.length?`<div style="color:var(--warn)">PII らしい項目名: ${names.map(esc).join(", ")}</div>`:""}
+    <select class="pii"><option value="">選んでください</option><option value="no">含まない</option><option value="yes">含む</option></select>
+    <input class="piir" placeholder="「含まない」と判断した理由 (PII らしい項目名があるとき必須)" style="width:100%;margin-top:4px"></div>`}
 function passView(t){if(!t)return"";const h='<div class="mut">全項目コピーの配備物 (承認して Sync すると動くもの。変換・マスキングなし)</div>';
   if(!t.supported)return `<div style="margin:6px 0">${h}<div style="color:var(--warn)">生成していません (定義と雛形だけ。Sync しても動くものはありません): ${esc(t.reason)}</div></div>`;
   return `<div style="margin:6px 0">${h}<div>生成しました (${t.columns} 列・キーは引き継ぎません)。PII の有無が「含まない」と決まるまで、Sync してはいけません</div><ul style="margin:2px 0 2px 18px">${t.files.map(f=>`<li><code>${esc(f)}</code></li>`).join("")}</ul></div>`}
@@ -442,6 +448,7 @@ async function decide(id,act){const card=document.querySelector('[data-p="'+id+'
   const consumes=card?[...card.querySelectorAll(".cons:checked")].map(x=>x.value):undefined;
   const body=consumes?{consumes}:{};const PROPS=window.PROPS||{};
   const dm=card?card.querySelector(".dom"):null;if(dm&&act=="approve")body.domain=dm.value;   // 所属ドメイン (承認時に選ぶ)
+  const pii=card?card.querySelector(".pii"):null;if(pii&&act=="approve"){body.pii=pii.value;const pr=card.querySelector(".piir");body.pii_reason=pr?pr.value:""}   // Topic オンボーディング: PII の判定
   const rv=card?[...card.querySelectorAll(".rv")]:[];
   if(rv.length)body.checks=Object.fromEntries(rv.map(x=>[x.dataset.k,x.checked]));          // 承認記録 (サーバー側でも全項目を検証する)
   const fin=collectLlm(card);if(fin&&act=="approve"){const l=(PROPS[id]||{}).llm||{};body.final=Object.assign({risk_notes:l.risk_notes||"",note:l.note||""},fin)}

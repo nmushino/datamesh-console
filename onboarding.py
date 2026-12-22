@@ -249,3 +249,76 @@ def ingest(b, domains, product_ids, outputs, registry_url="", affected=()):
             st["updated"] = watch._now()
             watch._save(st)
         return p
+
+
+# ---------------- 承認の条件と記録 (承認 = 「検査したコミットを、Sync してよい」) ----------------
+def pii_suspects(p):
+    """スキーマの項目名から、PII の疑いのあるもの (画面に出している pii_suspect と同じ)"""
+    return [f["name"] for f in ((p.get("review") or {}).get("schema") or {}).get("fields", []) if f.get("pii_suspect")]
+
+
+def approval_gate(p, body):
+    """承認してよいか確かめて、承認の記録を返す。満たさなければ ValueError (理由は、そのまま画面に出す)。
+    - PII の有無を、承認する人が決める (依頼者の申告とは別。未選択は、承認できない)
+    - 検査 (パイプライン) が通っていて、検査したコミットが、Developer Hub が伝えたコミットと同じこと
+    - 「含む」は、全項目コピーを Sync できない (個人情報が、そのまま出力 Topic に流れるため)
+    - 「含まない」でも、PII らしい項目名があれば、判断の理由を書く"""
+    body = body if isinstance(body, dict) else {}
+    pii = body.get("pii")
+    if pii not in ("no", "yes"):
+        raise ValueError("PII の有無 (含む / 含まない) を、選んでください")
+    pl = p.get("pipeline") or {}
+    st = pl.get("status")
+    if st != "done":
+        raise ValueError("検査 (パイプライン) の結果が出ていません (%s)。コミットして検査を動かしてください" % {"running": "実行中", "stale": "依頼の内容が変わって、古くなりました", "error": "検査が失敗しました", None: "まだ動いていません"}.get(st, st))
+    if not pl.get("ok"):
+        raise ValueError("検査で、止める項目があります。内容を直して、出し直してください")
+    if pl.get("commit_matches") is False:
+        raise ValueError("検査したコミットが、Developer Hub が伝えたコミットと違います。ブランチが書き換わった可能性があります。確認して、出し直してください")
+    pt = (p.get("review") or {}).get("pass_through") or {}
+    deployable = bool(pt.get("supported"))
+    reason = " ".join(str(body.get("pii_reason") or "").split())[:200]
+    sus = pii_suspects(p)
+    if pii == "yes" and deployable:
+        raise ValueError("個人情報を含む Topic の全項目コピーは、承認できません。マスキングを入れたマッピングを、人が書いてください (この依頼は、却下してください)")
+    if pii == "no" and sus and len(reason) < 5:
+        raise ValueError("PII らしい項目名 (%s) があります。「含まない」と判断した理由を、書いてください" % ", ".join(sus[:5]))
+    r = p["event"]
+    return dict(name=r["name"], site=r["site"], branch="dataproduct/%s" % r["name"], commit=pl["commit"], pii=pii, pii_reason=reason,
+                deployable=deployable and pii == "no", approved_at=watch._now())
+
+
+def record_approval(pid, approval):
+    with watch._LOCK:
+        st = watch._load()
+        p = next((x for x in st["proposals"] if x["id"] == pid), None)
+        if not p: return None
+        p["approval"] = approval
+        st["updated"] = watch._now()
+        watch._save(st)
+        return p
+
+
+def approved_for_site(site):
+    """サイト側のリリースが取りに来る一覧: 承認済みで、Sync してよく (deployable)、まだ報告 (release) の無いもの。
+    承認した人の名前は、出さない。"""
+    with watch._LOCK:
+        ps = watch._load()["proposals"]
+    return [dict(id=p["id"], name=a["name"], site=a["site"], branch=a["branch"], commit=a["commit"], pii=a["pii"], approved_at=a["approved_at"])
+            for p in ps if p["kind"] == "topic_onboarding" and p["status"] == "approved"
+            for a in [p.get("approval") or {}] if a.get("deployable") and a.get("site") == site and not p.get("release")]
+
+
+def record_release(pid, status, message=""):
+    """サイト側のリリースの報告。自動のやり直しはしないので、報告があった依頼は、一覧から外れる"""
+    if status not in ("synced", "failed", "blocked"):
+        raise ValueError("status は synced / failed / blocked のどれかです")
+    with watch._LOCK:
+        st = watch._load()
+        p = next((x for x in st["proposals"] if x["id"] == pid and x["kind"] == "topic_onboarding"), None)
+        if not p or p["status"] != "approved" or not (p.get("approval") or {}).get("deployable"):
+            raise ValueError("対象の依頼が、承認済み (Sync 可) ではありません")
+        p["release"] = dict(status=status, message=str(message or "")[:240], at=watch._now())
+        st["updated"] = watch._now()
+        watch._save(st)
+        return p["release"]
