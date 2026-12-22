@@ -185,7 +185,7 @@ def draft(facts, url):
     n = re.sub(r"[^a-z0-9-]+", "-", (facts["name"] or "app").lower()).strip("-")
     return dict(id=n, name=" ".join(w.capitalize() for w in n.split("-")), type="consumer" if facts["kind"] != "producer" else "producer",
                 domain="", consumes=sorted({re.sub(r"^shop-\w+\.", "", x["topic"]) for x in facts["kafka"]["consumes"] if re.sub(r"^shop-\w+\.", "", x["topic"]).startswith("dataproduct-")}),
-                produces=[], feeds=[], url="", source=url)
+                produces=[], feeds=[], url="", source=url, purpose="")
 
 
 def catalog_info(app, facts, url):

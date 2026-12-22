@@ -389,6 +389,7 @@
       "id": "web",
       "name": "Web Shop",
       "type": "application",
+      "purpose": "operational",
       "domain": "sales",
       "team": "sales",
       "produces": [],
@@ -401,6 +402,7 @@
       "id": "counter",
       "name": "Counter Service",
       "type": "application",
+      "purpose": "operational",
       "domain": "sales",
       "team": "sales",
       "produces": [
@@ -413,6 +415,7 @@
       "id": "qdca10",
       "name": "QDCA10 (組立)",
       "type": "application",
+      "purpose": "operational",
       "domain": "fulfillment",
       "team": "fulfillment",
       "produces": [
@@ -429,6 +432,7 @@
       "id": "qdca10pro",
       "name": "QDCA10pro (組立)",
       "type": "application",
+      "purpose": "operational",
       "domain": "fulfillment",
       "team": "fulfillment",
       "produces": [
@@ -445,6 +449,7 @@
       "id": "inventory",
       "name": "Inventory Service",
       "type": "application",
+      "purpose": "operational",
       "domain": "inventory",
       "team": "inventory",
       "produces": [
@@ -459,6 +464,7 @@
       "id": "homeoffice-backend",
       "name": "Home Office Backend",
       "type": "consumer",
+      "purpose": "analytics",
       "domain": "homeoffice",
       "team": "homeoffice",
       "produces": [],
@@ -478,6 +484,7 @@
       "id": "homeoffice-ui",
       "name": "Home Office UI",
       "type": "consumer",
+      "purpose": "analytics",
       "domain": "homeoffice",
       "team": "homeoffice",
       "produces": [],

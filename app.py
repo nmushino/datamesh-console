@@ -1613,7 +1613,10 @@ class H(BaseHTTPRequestHandler):
                 url = str(b.get("url", "")).strip()
                 facts = analyzer.analyze(analyzer.fetch(url, os.environ.get("GITHUB_TOKEN", "")))
                 app = analyzer.draft(facts, url)
-                conn = connection_check.check(facts, watch.site_topics())   # 規則で決まる検査 (何も変えない)
+                purpose = str(b.get("purpose", "")).strip()
+                purpose = purpose if purpose in ("analytics", "operational") else ""     # 書かれていなければ、規則 C は出さない
+                app["purpose"] = purpose
+                conn = connection_check.check(facts, watch.site_topics(), purpose=purpose, products=DEF["products"])   # 規則で決まる検査 (何も変えない)
                 p = watch.add_analysis(url, app, facts, analyzer.catalog_info(app, facts, url), conn)
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"])).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
