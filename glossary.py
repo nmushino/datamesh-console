@@ -65,3 +65,21 @@ def candidates(products, terms):
                          from_topic=o, to_topic=i, upstream_product=owner[i])
                 (exists if ("calculatedFrom", b["fullyQualifiedName"]) in _existing(a) else new).append(c)
     return dict(terms=len(terms), mapped_topics=len(tm), candidates=new, exists=exists, unmapped=sorted(unmapped))
+
+
+ALLOWED_RELATIONS = ("calculatedFrom",)     # この機能が書く関係。他の種類は書かない
+
+
+def by_fqn(terms, fqn):
+    return next((t for t in terms if t.get("fullyQualifiedName") == fqn), None)
+
+
+def relation_request(terms, from_fqn, to_fqn, relation):
+    """承認時の書き込みを組み立てる。(path, body) を返す。用語が無い・同じ関係が既にある・許可外の関係は ValueError。
+    提案に保存した値は信用せず、最新の用語を引き直して確かめる。"""
+    if relation not in ALLOWED_RELATIONS: raise ValueError("書き込める関係は %s だけです" % ", ".join(ALLOWED_RELATIONS))
+    a, b = by_fqn(terms, from_fqn), by_fqn(terms, to_fqn)
+    if not a or not b: raise ValueError("用語が見つかりません: %s" % (from_fqn if not a else to_fqn))
+    if a["id"] == b["id"]: raise ValueError("同じ用語どうしは結べません")
+    if (relation, to_fqn) in _existing(a): raise ValueError("すでに同じ関係があります")
+    return "/api/v1/glossaryTerms/%s/relations" % a["id"], {"term": {"id": b["id"], "type": "glossaryTerm"}, "relationType": relation}
