@@ -55,3 +55,29 @@ def test_channel_annotation_for_incoming_only_is_not_a_producer():
 def test_no_topic_snapshot_means_no_findings():
     f = facts("mp.messaging.incoming.a.topic=nothing\n", '@Incoming("a") void x(){}')
     assert cc.check(f, {}) == []
+
+
+PRODUCTS = [{"id": "sales-trends", "inputs": ["dataproduct-order-events"], "outputs": ["dataproduct-sales-trends-5m"]},
+            {"id": "order-events", "inputs": ["orders-in", "orders-up"], "outputs": ["dataproduct-order-events"]}]
+
+
+def test_rule_c_only_for_analytics_apps():
+    f = facts("mp.messaging.incoming.a.topic=orders-in\n", '@Incoming("a") void x(){}')
+    r = cc.check(f, BY, purpose="analytics", products=PRODUCTS)
+    assert [x["kind"] for x in r] == ["use_dataproduct"] and r[0]["suggest"] == ["dataproduct-order-events"]
+    assert "8 分" in r[0]["text"]
+    for p in ("operational", ""):          # 業務用と、書かれていないものには、出さない
+        assert cc.check(f, BY, purpose=p, products=PRODUCTS) == []
+
+
+def test_rule_c_skips_when_already_reading_a_dataproduct_or_no_dataproduct():
+    f = facts("mp.messaging.incoming.a.topic=dataproduct-order-events\nmp.messaging.incoming.b.topic=inventory-events\n", '@Incoming("a") void x(){} @Incoming("b") void y(){}')
+    assert cc.check(f, BY, purpose="analytics", products=PRODUCTS) == []
+
+
+def test_products_json_declares_purpose_for_every_app():
+    import json
+    apps = json.load(open("products.json"))["apps"]
+    assert all(a.get("purpose") in ("analytics", "operational") for a in apps)
+    # 業務の処理に使うアプリに、規則 C を出さない
+    assert {a["id"] for a in apps if a["purpose"] == "analytics"} == {"homeoffice-backend", "homeoffice-ui"}
