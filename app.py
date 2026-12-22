@@ -705,6 +705,24 @@ def match_local(dp):
                 if sc > score: best, score = p["id"], sc
     return best
 
+def om_send(path, body, st, method="POST", timeout=15):
+    req = urllib.request.Request(st["om_url"].rstrip("/") + path, json.dumps(body).encode(), {"Content-Type": "application/json", "Accept": "application/json"}, method=method)
+    if st.get("om_token"): req.add_header("Authorization", "Bearer " + st["om_token"])
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r: return json.loads(r.read() or b"null")
+    except urllib.error.HTTPError as e:
+        raise ValueError("OpenMetadata への書き込みに失敗しました (HTTP %s): %s" % (e.code, e.read()[:200].decode("utf-8", "replace")))
+
+def glossary_write_relation(pr):
+    """承認された用語の関係を OpenMetadata に書く。書く前に最新の用語を引き直して確かめる (失敗したら承認しない)。"""
+    import glossary
+    act = pr["action"]; st = load_settings()
+    globals()["_GLOSS"] = (0, None)
+    path, body = glossary.relation_request(glossary_terms(), act["from_term"], act["to_term"], act["relation"])
+    res = om_send(path, body, st)
+    globals()["_GLOSS"] = (0, None)
+    return dict(path=path, relation=act["relation"], from_term=act["from_term"], to_term=act["to_term"], ok=bool(res))
+
 _GLOSS = (0, None)
 def glossary_terms():
     """OpenMetadata の用語集 (GLOSSARY_NAME。既定 QuarkusDroneShopGlossary) の用語を、relatedTerms 付きで返す。60 秒キャッシュ。"""
@@ -1559,6 +1577,14 @@ class H(BaseHTTPRequestHandler):
                 p = watch.suggest(str(b.get("id")), cons, str(b.get("note") or ""))
                 return self.send(200 if p else 404, json.dumps(dict(ok=bool(p), consumes=cons)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/glossary/relations/propose":     # 用語の関係の候補を、承認待ちの提案にする (提案を作るだけ。書き込みは承認後)
+            if not self._apps_auth(): return
+            try:
+                import glossary, watch
+                r = glossary.candidates(DEF["products"], glossary_terms())
+                made = watch.ingest_glossary_relations(r["candidates"])
+                return self.send(200, json.dumps(dict(ok=True, proposals=len(made), exists=len(r["exists"]), unmapped=r["unmapped"])).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         m = re.match(r"^/api/proposals/([0-9a-f]{12})/(approve|reject)$", self.path)
         if m:                                           # 人が画面で承認/却下する
             import watch
@@ -1585,6 +1611,8 @@ class H(BaseHTTPRequestHandler):
                     if b.get("domain"): app_in["domain"] = str(b["domain"]); app_in["team"] = app_in["domain"]       # 所属ドメインも承認時に選べる (team はドメインと同じ。未知のドメインは validate_app が弾く)
                     a = validate_app(app_in)
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != a["id"]] + [a])
+                elif act["type"] == "om_relation":
+                    reg = glossary_write_relation(pr)      # 先に書く (失敗したら承認しない)
                 elif act["type"] == "remove_app":
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != act["id"]])
                 globals()["_cache"] = (0, None)

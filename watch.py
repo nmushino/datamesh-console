@@ -567,6 +567,26 @@ def ingest_app_candidate(ev):
         return p
 
 
+def ingest_glossary_relations(cands):
+    """glossary.candidates() の候補を、承認待ちの提案にする (用語間の関係。承認で OpenMetadata へ書く)。同じ候補は 1 件にまとまる。"""
+    made = []
+    with _LOCK:
+        st = _load()
+        for c in cands:
+            if c.get("relation") != "calculatedFrom": continue
+            a, b = c["from_term"].split(".")[-1], c["to_term"].split(".")[-1]
+            p = _add(st, "glossary_relation", "-", "%s>%s" % (c["from_term"], c["to_term"]),
+                     "用語の関係: %s は %s から計算される" % (a, b),
+                     "データプロダクト %s は、入力トピック %s (プロダクト %s) から %s を作っています。OpenMetadata の用語集に、%s → %s の calculatedFrom を追加しますか?" % (
+                         c["product"], c["to_topic"], c["upstream_product"], c["from_topic"], a, b),
+                     action=dict(type="om_relation", relation="calculatedFrom", from_term=c["from_term"], to_term=c["to_term"]),
+                     prompt="")
+            made.append(p)
+        st["updated"] = _now()
+        _save(st)
+    return made
+
+
 def enrich_api_change(pid, analysis):
     """LLM が作った再解析 (要約・意味の変更候補) を、承認前の提案に書き込む。人はこれを見て直してから承認する。"""
     with _LOCK:

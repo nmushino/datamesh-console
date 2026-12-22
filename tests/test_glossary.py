@@ -45,3 +45,32 @@ def test_existing_relation_is_separated_and_odd_shapes_ignored():
     r = G.candidates(PRODUCTS, terms(**rel))
     assert [(c["from_term"], c["to_term"]) for c in r["exists"]] == [("G.SalesTrends5m", "G.OrderEvents")]
     assert len(r["candidates"]) == 8
+
+
+def _with_ids(names=NAMES, **extra):
+    return [dict(t, id="id-" + t["name"]) for t in terms(names, **extra)]
+
+
+def test_relation_request_shape_and_checks():
+    ts = _with_ids()
+    path, body = G.relation_request(ts, "G.SalesTrends5m", "G.OrderEvents", "calculatedFrom")
+    assert path == "/api/v1/glossaryTerms/id-SalesTrends5m/relations"
+    assert body == {"term": {"id": "id-OrderEvents", "type": "glossaryTerm"}, "relationType": "calculatedFrom"}
+    import pytest
+    with pytest.raises(ValueError): G.relation_request(ts, "G.SalesTrends5m", "G.Nope", "calculatedFrom")        # 用語が無い
+    with pytest.raises(ValueError): G.relation_request(ts, "G.SalesTrends5m", "G.OrderEvents", "broader")        # 許可外の関係
+    with pytest.raises(ValueError): G.relation_request(ts, "G.OrderEvents", "G.OrderEvents", "calculatedFrom")   # 自分自身
+    dup = _with_ids(**{"SalesTrends5m": dict(relatedTerms=[{"relationType": "calculatedFrom", "term": {"fullyQualifiedName": "G.OrderEvents"}}])})
+    with pytest.raises(ValueError): G.relation_request(dup, "G.SalesTrends5m", "G.OrderEvents", "calculatedFrom")  # 既にある
+
+
+def test_proposals_are_created_once_per_candidate(tmp_path, monkeypatch):
+    import watch as W
+    monkeypatch.setattr(W, "WATCH_FILE", str(tmp_path / "w.json"))
+    cands = G.candidates(PRODUCTS, terms())["candidates"]
+    first = W.ingest_glossary_relations(cands)
+    again = W.ingest_glossary_relations(cands)
+    assert len(first) == 9 and {p["id"] for p in first} == {p["id"] for p in again}
+    p = first[0]
+    assert p["kind"] == "glossary_relation" and p["action"]["type"] == "om_relation" and p["action"]["relation"] == "calculatedFrom"
+    assert len([x for x in W.list_proposals() if x["kind"] == "glossary_relation"]) == 9
