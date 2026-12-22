@@ -1807,22 +1807,12 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8088"))
     print(f"Datamesh Console http://localhost:{port}/console  OpsManager http://localhost:{port}/opsmanager  (mode: {'mock' if snapshot()['mock'] else 'live'})")
-    def _watch_loop():          # Kafka トピック / Apicurio スキーマの変化を定期的に検知 (提案を作るだけで、反映は人の承認後)
-        import watch, samples
-        time.sleep(30)
-        while True:
-            try:
-                watch.collect_own(["A", "B", "C"], lambda x: samples.site_info(x)["registry"] if os.environ.get("SITE_%s_REGISTRY" % x) else "",
-                                  lambda x: os.environ.get("SITE_%s_BOOTSTRAP" % x, ""))
-            except Exception as e: print("watch error:", e)
-            time.sleep(int(os.environ.get("WATCH_INTERVAL", "300")))
     def _pipeline_loop():       # 実行中の検査 (Tekton) の結果を、提案に取り込む。実行中のものが無ければ、API を呼ばない
         import pipeline_run
         while True:
             try: pipeline_run.refresh()
             except Exception as e: print("pipeline refresh error:", e)
             time.sleep(15)
-    threading.Thread(target=_watch_loop, daemon=True).start()
     threading.Thread(target=_pipeline_loop, daemon=True).start()
     threading.Thread(target=_snap_refresh, daemon=True).start()     # 起動時に状態を取っておき、最初の画面を待たせない
     threading.Thread(target=_fl_sampler, daemon=True).start()
