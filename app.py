@@ -1447,10 +1447,15 @@ class H(BaseHTTPRequestHandler):
         if self.path in ("/api/watch/topic-onboarding", "/api/topic-onboarding"):   # 既存 Topic のデータプロダクト化の依頼。提案を作るだけ (反映は承認後)。前者は Developer Hub / CI (トークン必須)、後者は画面のフォーム (/api/analyze と同じ扱い)
             if self.path.startswith("/api/watch/") and not self._apps_auth(): return
             try:
-                import onboarding
+                import onboarding, samples
                 cat = catalog()
-                p = onboarding.ingest(self._json_body(), {d["id"] for d in cat["domains"]}, {x["id"] for x in cat["products"]},
-                                      {t for x in cat["products"] for t in x.get("outputs", [])})
+                b = self._json_body()
+                src = str((b or {}).get("source_topic") or "") if isinstance(b, dict) else ""
+                site = str((b or {}).get("site") or "").upper() if isinstance(b, dict) else ""
+                reg = samples.site_info(site)["registry"] if site in ("A", "B", "C") and os.environ.get("SITE_%s_REGISTRY" % site) else ""
+                affected = [x["title"] for x in cat["products"] if src in x.get("inputs", [])] + [x.get("name") or x["id"] for x in cat["apps"] if src in (x.get("consumes") or [])]
+                p = onboarding.ingest(b, {d["id"] for d in cat["domains"]}, {x["id"] for x in cat["products"]},
+                                      {t for x in cat["products"] for t in x.get("outputs", [])}, reg, affected)
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"], risk=(p.get("review") or {}).get("risk"))).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/app-candidate":  # スキャフォールドが送る新しいアプリ。承認待ちの提案を作るだけ (マップへの追加は承認後)

@@ -7,6 +7,7 @@
 """
 import json, re
 
+import schema_compat
 import watch
 
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -71,13 +72,27 @@ def clean_request(b, domains):
                 masked_sample_ref=_s(b.get("masked_sample_ref"), 300))
 
 
-def auto_checks(req, st, product_ids, outputs):
+def schema_info(req, registry_url):
+    """元の Topic のスキーマを Registry から取り、要約 (項目・適用中の互換性ルール・直近の互換性) を返す。取れなければ None。"""
+    if not registry_url:
+        return None
+    for aid in (req["source_topic"] + "-value", req["source_topic"]):
+        info = schema_compat.fetch(registry_url, aid)
+        if not info["error"]:
+            return schema_compat.summarize(info, req["compatibility_mode"])
+    return dict(artifact=req["source_topic"] + "-value", versions=0, rule=None, rule_scope="", error=info["error"], fields=[], check=None)
+
+
+def auto_checks(req, st, product_ids, outputs, schema=None, affected=()):
     """機械で確かめる項目。取得できなかったものは None (未確認)。st は watch の状態 (snapshot の Kafka / スキーマ一覧)。"""
     kafka = (st.get("snapshot", {}).get("kafka") or {}).get(req["site"])
     reg = (st.get("snapshot", {}).get("registry") or {}).get(req["site"])
     return dict(
         topic_found=(req["source_topic"] in kafka) if kafka is not None else None,
-        schema_found=any(a.startswith(req["source_topic"]) for a in reg) if reg is not None else None,    # Apicurio の artifactId は <topic>-value などの形
+        schema_found=(not schema["error"]) if schema is not None else (any(a.startswith(req["source_topic"]) for a in reg) if reg is not None else None),    # Apicurio の artifactId は <topic>-value などの形
+        compat_rule_matches=(schema["rule"] == req["compatibility_mode"]) if schema and schema.get("rule") else None,    # Registry に適用中のルールが、依頼の互換性と同じか
+        source_recent_change_compatible=schema["check"]["compatible"] if schema and schema.get("check") else None,       # 元のスキーマの直近の変更が、互換だったか
+        has_detected_consumers=bool(affected),
         name_free=req["name"] not in product_ids,
         output_topic_free=req["output_topic"] not in outputs,
         has_existing_consumers=bool(req["existing_consumers"]),
@@ -86,7 +101,7 @@ def auto_checks(req, st, product_ids, outputs):
 
 def risk(req, checks):
     """high: 既存の利用者がいる / PII 不明・あり / 公開名が衝突 / Topic が見つからない。medium: 機械で確認できない項目がある。"""
-    if checks["has_existing_consumers"] or req["contains_pii"] != "no" or not checks["name_free"] or not checks["output_topic_free"] or checks["topic_found"] is False:
+    if checks["has_existing_consumers"] or checks.get("has_detected_consumers") or checks.get("source_recent_change_compatible") is False or checks.get("compat_rule_matches") is False or req["contains_pii"] != "no" or not checks["name_free"] or not checks["output_topic_free"] or checks["topic_found"] is False:
         return "high"
     if checks["topic_found"] is None or checks["schema_found"] is not True:
         return "medium"
@@ -129,7 +144,7 @@ mapping:
 """ % dict(src=r["source_topic"], site=r["site"], out=r["output_topic"], sq=_q(r["source_topic"]), oq=_q(r["output_topic"]))
 
 
-def _doc(r, checks, rk):
+def _doc(r, checks, rk, affected=()):
     def mark(v):
         return "未確認" if v is None else ("OK" if v else "NG")
     return """# データプロダクト: %(name)s
@@ -141,7 +156,10 @@ def _doc(r, checks, rk):
 - スキーマ (Apicurio) がある: %(s)s
 - データプロダクト名が未使用: %(n)s
 - 出力 Topic 名が未使用: %(o)s
-- 既存の利用者: %(c)s
+- 既存の利用者 (入力): %(c)s
+- 元の Topic を読んでいる既存のデータプロダクト・アプリ (自動検出): %(a)s
+- Registry の互換性ルールが依頼と同じ: %(cr)s
+- 元のスキーマの直近の変更が互換: %(sc)s
 - リスク: **%(rk)s**
 
 ## 人が決める点 (仮定で埋めていない)
@@ -152,25 +170,27 @@ def _doc(r, checks, rk):
 - [ ] 1 Topic = 1 データプロダクトでよいか (複数 Topic の束ねや、ストリーム加工が要るか)
 """ % dict(name=r["name"], src=r["source_topic"], site=r["site"], t=mark(checks["topic_found"]), s=mark(checks["schema_found"]),
            n=mark(checks["name_free"]), o=mark(checks["output_topic_free"]), c="あり (%d 件)" % len(r["existing_consumers"]) if r["existing_consumers"] else "なし",
-           rk=rk, pii=r["contains_pii"])
+           rk=rk, pii=r["contains_pii"], a=", ".join(affected) or "なし", cr=mark(checks.get("compat_rule_matches")), sc=mark(checks.get("source_recent_change_compatible")))
 
 
-def build_draft(r, checks, rk):
+def build_draft(r, checks, rk, affected=()):
     base = "dataproducts/%s" % r["name"]
     return dict(target="dataproduct", repo_hint="データプロダクトの定義を置くリポジトリ", branch="dataproduct/%s" % r["name"], draft=True,
                 title="dataproduct: %s を追加する (下書き)" % r["name"],
                 body="## 概要\n既存の Kafka Topic `%s` (%s サイト) を、データプロダクト `%s` として公開する下書き PR。\n\n## レビューしてほしい点\n- 項目の対応・PII・SLA は、雛形のまま (人が決める)。決まるまでマージしない。\n- リスク: **%s**。詳細は `%s/README.md`。\n" % (r["source_topic"], r["site"], r["name"], rk, base),
                 files=[dict(path="%s/data-product.yaml" % base, content=_yaml_product(r)),
                        dict(path="%s/mappings/%s-to-%s.yaml" % (base, re.sub(r"[^A-Za-z0-9._-]", "_", r["source_topic"])[:80], r["output_topic"]), content=_yaml_mapping(r)),
-                       dict(path="%s/README.md" % base, content=_doc(r, checks, rk))])
+                       dict(path="%s/README.md" % base, content=_doc(r, checks, rk, affected))])
 
 
-def ingest(b, domains, product_ids, outputs):
+def ingest(b, domains, product_ids, outputs, registry_url="", affected=()):
     """依頼を検証して、承認待ちの提案にする。同じデータプロダクト名の未処理の依頼は、1 件にまとめる。"""
     r = clean_request(b, domains)
+    schema = schema_info(r, registry_url)          # ネットワークを使うので、ロックの外で取る
+    affected = sorted(set(str(x)[:100] for x in affected))[:30]
     with watch._LOCK:
         st = watch._load()
-        checks = auto_checks(r, st, product_ids, outputs)
+        checks = auto_checks(r, st, product_ids, outputs, schema, affected)
         rk = risk(r, checks)
         prompt = "承認済みのデータプロダクト化の依頼 %s (元の Topic: %s) について、提案の pr_draft のとおりに、下書き (Draft) の PR を作成してください。ブランチ: dataproduct/%s。項目の対応・PII・SLA は雛形のままにし、マージはしないでください。" % (r["name"], r["source_topic"], r["name"])
         watch._rearm(st, "topic_onboarding", "-", r["name"])      # 却下・承認済みの同名の依頼は、直して出し直せる
@@ -179,8 +199,8 @@ def ingest(b, domains, product_ids, outputs):
                        targets=("developerhub", "openmetadata"), prompt=prompt)
         if p["status"] == "open":                                  # 未処理の同名の依頼は、最新の内容に更新する
             p["event"] = r
-            p["review"] = dict(risk=rk, auto_checks=checks)
-            p["pr_draft"] = build_draft(r, checks, rk)
+            p["review"] = dict(risk=rk, auto_checks=checks, schema=schema, affected_consumers=affected)
+            p["pr_draft"] = build_draft(r, checks, rk, affected)
             st["updated"] = watch._now()
             watch._save(st)
         return p

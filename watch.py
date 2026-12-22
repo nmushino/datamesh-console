@@ -226,6 +226,26 @@ def collect_own(sites, registry_of, bootstrap_of):
             diff_registry(st, s, a)
         st["updated"] = _now()
         _save(st)
+    enrich_schema_changes(registry_of)
+
+
+def enrich_schema_changes(registry_of):
+    """スキーマが更新された提案に、直近 2 バージョンの互換性チェックを付ける (承認する人の材料。判定できないときは、そう書く)。"""
+    import schema_compat
+    with _LOCK:
+        todo = [(p["id"], p["site"], p["key"].split("@")[0]) for p in _load()["proposals"]
+                if p.get("kind") == "schema_changed" and p["status"] == "open" and "review" not in p]
+    for pid, site, artifact in todo[:10]:
+        reg = registry_of(site)
+        if not reg:
+            continue
+        res = schema_compat.summarize(schema_compat.fetch(reg, artifact))     # 取得中はロックを持たない
+        with _LOCK:
+            st = _load()
+            p = next((x for x in st["proposals"] if x["id"] == pid), None)
+            if p and "review" not in p:
+                p["review"] = dict(schema=res)
+                _save(st)
 
 
 def list_proposals(status=None, needs_llm=False):

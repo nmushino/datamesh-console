@@ -67,3 +67,50 @@ def test_resubmit_updates_open_and_reopens_rejected():
     W.set_status(p1["id"], "rejected", note="x")
     p3 = O.ingest(req(purpose="直して出し直し"), DOMAINS, set(), set())
     assert p3["id"] == p1["id"] and p3["status"] == "open" and p3["event"]["purpose"] == "直して出し直し"
+
+
+def _fake_fetch(rule="BACKWARD", incompatible=False):
+    import json, schema_compat
+    v1 = json.dumps(dict(type="record", name="O", fields=[dict(name="id", type="string")]))
+    v2 = json.dumps(dict(type="record", name="O", fields=[dict(name="id", type="string"), dict(name="email", type="string")] if incompatible else [dict(name="id", type="string")]))
+    return lambda registry, aid, get=None: dict(artifact=aid, group="default", versions=2, rule=rule, rule_scope="global", latest=v2, previous=v1, error="")
+
+
+def test_schema_and_consumers_in_review(monkeypatch):
+    import schema_compat
+    _seed(["orders-in"], {"orders-in-value": "1"})
+    monkeypatch.setattr(schema_compat, "fetch", _fake_fetch())
+    p = O.ingest(req(), DOMAINS, set(), set(), "http://reg", [])
+    assert p["review"]["schema"]["check"]["compatible"] is True and p["review"]["auto_checks"]["compat_rule_matches"] is True and p["review"]["risk"] == "low"
+    # 検出した既存の利用者がいると high。Registry のルールが依頼と違っても high
+    p = O.ingest(req(name="b-1"), DOMAINS, set(), set(), "http://reg", ["Sales Trends", "counter"])
+    assert p["review"]["risk"] == "high" and p["review"]["affected_consumers"] == ["Sales Trends", "counter"]
+    assert "Sales Trends" in next(f["content"] for f in p["pr_draft"]["files"] if f["path"].endswith("README.md"))
+    monkeypatch.setattr(schema_compat, "fetch", _fake_fetch(rule="FULL"))
+    assert O.ingest(req(name="b-2"), DOMAINS, set(), set(), "http://reg", [])["review"]["auto_checks"]["compat_rule_matches"] is False
+    monkeypatch.setattr(schema_compat, "fetch", _fake_fetch(incompatible=True))
+    p = O.ingest(req(name="b-3"), DOMAINS, set(), set(), "http://reg", [])
+    assert p["review"]["schema"]["check"]["compatible"] is False and p["review"]["risk"] == "high"
+    assert [f["name"] for f in p["review"]["schema"]["fields"]] == ["id", "email"] and p["review"]["schema"]["fields"][1]["pii_suspect"]
+
+
+def test_registry_unreachable_is_unconfirmed_not_failure(monkeypatch):
+    import schema_compat
+    _seed(["orders-in"], None)
+    monkeypatch.setattr(schema_compat, "fetch", lambda r, a, get=None: dict(artifact=a, group="", versions=0, rule=None, rule_scope="", latest=None, previous=None, error="Registry を読めませんでした: down"))
+    p = O.ingest(req(), DOMAINS, set(), set(), "http://reg", [])
+    assert p["review"]["auto_checks"]["schema_found"] is False and "読めませんでした" in p["review"]["schema"]["error"]
+
+
+def test_schema_changed_proposal_gets_compat_review(monkeypatch):
+    import schema_compat
+    st = W._load()
+    W._add(st, "schema_changed", "A", "orders-in-value@2", "スキーマが更新されました", "d")
+    W._add(st, "schema_changed", "B", "x@1", "他サイト", "d")
+    W._save(st)
+    monkeypatch.setattr(schema_compat, "fetch", _fake_fetch(incompatible=True))
+    W.enrich_schema_changes(lambda s: "http://reg" if s == "A" else "")
+    ps = {p["site"]: p for p in W.list_proposals()}
+    assert ps["A"]["review"]["schema"]["check"]["compatible"] is False and "review" not in ps["B"]
+    monkeypatch.setattr(schema_compat, "fetch", lambda *a, **k: (_ for _ in ()).throw(AssertionError("再取得しない")))
+    W.enrich_schema_changes(lambda s: "http://reg" if s == "A" else "")      # 付いた A は再取得しない (B は Registry が無いので、何もしない)
