@@ -181,7 +181,7 @@ def _doc(r, checks, rk, affected=()):
 
 
 def build_draft(r, checks, rk, affected=()):
-    base = "dataproducts/%s" % r["name"]
+    base = "onboarding/%s" % r["name"]
     return dict(target="dataproduct", repo_hint="データプロダクトの定義を置くリポジトリ", branch="dataproduct/%s" % r["name"], draft=True,
                 title="dataproduct: %s を追加する (下書き)" % r["name"],
                 body="## 概要\n既存の Kafka Topic `%s` (%s サイト) を、データプロダクト `%s` として公開する下書き PR。\n\n## レビューしてほしい点\n- 項目の対応・PII・SLA は、雛形のまま (人が決める)。決まるまでマージしない。\n- リスク: **%s**。詳細は `%s/README.md`。\n" % (r["source_topic"], r["site"], r["name"], rk, base),
@@ -232,6 +232,8 @@ def ingest(b, domains, product_ids, outputs, registry_url="", affected=()):
                        "既存の Topic %s (%sサイト) を、データプロダクト %s として公開する依頼です。承認すると、下書き (Draft) の PR を作ってよい、という意味になります。項目の対応・PII・SLA は、PR のレビューで人が決めます。" % (r["source_topic"], r["site"], r["name"]),
                        targets=("developerhub", "openmetadata"), prompt=prompt)
         if p["status"] == "open":                                  # 未処理の同名の依頼は、最新の内容に更新する
+            if p.get("event") and p["event"] != r and p.get("pipeline"):      # 内容が変わったら、前の検査の結果は、古い (回数は引き継ぐ)
+                p["pipeline"] = dict(status="stale", runs=(p["pipeline"] or {}).get("runs", 0))
             p["event"] = r
             p["review"] = dict(risk=rk, auto_checks=checks, schema=schema, affected_consumers=affected)
             p["pr_draft"] = build_draft(r, checks, rk, affected)

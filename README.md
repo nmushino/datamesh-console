@@ -73,7 +73,7 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 - 確定値は、検証して受け取る。AI に決めさせない: `name` `domain` (既存のドメインのみ) `owner` `visibility` (`internal` / `internal-restricted` / `confidential`) `purpose` `site` (A/B/C) `source_topic` `output_topic` (既定 `dataproduct-<name>`) `compatibility_mode` (`BACKWARD` / `FORWARD` / `FULL`)。任意: `contains_pii` (`no` / `yes` / `unknown`) `existing_consumers` `sla` `masked_sample_ref`。
 - 機械で確かめる項目 (`review.auto_checks`): 元の Topic が存在するか・スキーマ (Apicurio) があるか・名前と出力 Topic が未使用か (取得できなかったものは「未確認」)。
 - リスク: 既存の利用者がいる / PII が不明か「あり」 / 名前の衝突 / 元の Topic が無い → `high`。確認できない項目がある → `medium`。
-- PR の下書き (`pr_draft`): `dataproducts/<name>/` に `data-product.yaml`・`mappings/*.yaml`・`README.md`。項目の対応・PII・SLA・既存の利用者の扱いは、雛形のまま「人が決める点」として残す (仮定で埋めない)。
+- PR の下書き (`pr_draft`): `onboarding/<name>/` に `data-product.yaml`・`mappings/*.yaml`・`README.md`。項目の対応・PII・SLA・既存の利用者の扱いは、雛形のまま「人が決める点」として残す (仮定で埋めない)。
 - 同じ名前の未処理の依頼は、最新の内容に更新する。却下・承認済みでも、直して出し直せる。
 
 ### Rego の雛形の検証
@@ -112,3 +112,15 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 ## 検証用のデータの扱い
 
 `dataProduct` が `-e2e-test` で終わる FeedbackEvent は、記録はしますが、ガードレール昇格の件数には数えません。実機の検証で起きた失敗が、昇格の候補になるのを防ぐためです。
+
+
+## コミットと検査 (パイプライン) — 段階 1
+
+Developer Hub のテンプレートは、依頼を Console に出したあと、PR ではなく、ブランチ `dataproduct/<名前>` にコミットします (`main` には書きません)。
+コミットしたら、Console の `POST /api/topic-onboarding/<id>/committed` (`{"sha": "<40 桁>"}`) を呼びます。Console は、検査用の Tekton Pipeline `test-dataproduct-onboarding` を起動します。
+
+- 検査 (`datamesh-dataproducts/tests/check_onboarding.py`): 変更が `onboarding/<名前>/` だけに収まる・`data-product.yaml` が依頼と一致し形式に合う・認証情報や個人情報らしい値がない・Registry にスキーマがあり互換性ルールが依頼と同じ・既存のデータプロダクトの検査 (A〜L) が通る。PII 未確認と SLA 未設定は、止めずに警告にする (人が決める点)。検査のコードは、ブランチではなく `main` から取る。
+- 結果は、15 秒ごとに取り込み、承認の画面の「パイプラインの検査」に出る。検査したコミットと、Developer Hub が伝えたコミットが違えば、そう表示する。取り込んだ PipelineRun は消す (PVC を残さない)。
+- 起動できるのは、未処理の依頼だけ。1 件につき、同時に 1 回・合計 5 回まで。依頼の内容を変えて出し直すと、前の結果は「古い」になる。
+- 承認は、今までどおり (反映は、承認後)。承認で Sync する段階 2 は、まだ。
+- 権限: `deploy/cicd/pipeline-access.yaml` (PipelineRun の作成・取得・一覧・削除だけ)。DH の `quarkusdroneshop-cicd` に、別に適用する。

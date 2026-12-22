@@ -354,7 +354,16 @@ function onboardView(p){const e=p.event,rv=p.review||{},c=rv.auto_checks||{},[rl
   return `<div style="margin:6px 0"><div class="mut">依頼の内容 · リスク <b style="color:${rc}">${rl}</b></div>
     <table style="margin:4px 0"><tbody><tr><td class="mut">元の Topic</td><td><code>${esc(e.source_topic)}</code> (${esc(e.site)} サイト)</td></tr><tr><td class="mut">出力 Topic</td><td><code>${esc(e.output_topic)}</code> · 互換性 ${esc(e.compatibility_mode)}</td></tr><tr><td class="mut">ドメイン / オーナー</td><td>${esc(e.domain)} / ${esc(e.owner)} · 公開範囲 ${esc(e.visibility)}</td></tr><tr><td class="mut">目的</td><td>${esc(e.purpose)}</td></tr><tr><td class="mut">PII</td><td>${esc(e.contains_pii)}${c.pii_decided?"":' <span style="color:var(--warn)">(未判定: 人が決める)</span>'}</td></tr><tr><td class="mut">既存の利用者</td><td>${e.existing_consumers.length?e.existing_consumers.map(x=>esc(x.name)+(x.usage?" ("+esc(x.usage)+")":"")).join(" / ")+' <span style="color:var(--warn)">(追認と新規公開を分ける)</span>':"なし"}</td></tr></tbody></table>
     <div class="mut">機械で確かめた項目</div><ul style="margin:2px 0 2px 18px">${OB_CK.map(([k,t])=>`<li>${t}: ${ck(c[k])}</li>`).join("")}</ul>
-    ${rv.affected_consumers&&rv.affected_consumers.length?`<div class="mut">この Topic を読んでいる既存のデータプロダクト・アプリ (自動検出)</div><div style="margin:2px 0;color:var(--warn)">${rv.affected_consumers.map(esc).join(" / ")}</div>`:""}</div>${schemaView(rv.schema)}`}
+    ${rv.affected_consumers&&rv.affected_consumers.length?`<div class="mut">この Topic を読んでいる既存のデータプロダクト・アプリ (自動検出)</div><div style="margin:2px 0;color:var(--warn)">${rv.affected_consumers.map(esc).join(" / ")}</div>`:""}</div>${schemaView(rv.schema)}${pipelineView(p)}`}
+const PL_LV={ok:["OK","var(--ok)"],warn:["警告","var(--warn)"],ng:["NG","var(--down)"]};
+function pipelineView(p){const pl=p.pipeline,h='<div class="mut">パイプラインの検査 (Tekton・コミットした内容。承認の判断材料)</div>',w=t=>`<div style="margin:6px 0">${h}${t}</div>`;
+  if(!pl)return w('<div class="mut">まだ動いていません。Developer Hub から依頼をコミットすると、動きます</div>');
+  if(pl.status=="running")return w('<div>実行中です。1〜2 分で、結果が出ます</div>');
+  if(pl.status=="stale")return w('<div style="color:var(--warn)">依頼の内容が変わりました。前の検査の結果は、使えません。コミットし直して、検査を動かしてください</div>');
+  if(pl.status=="error")return w(`<div style="color:var(--down)">${esc(pl.message||"検査が終わりませんでした")}</div>`);
+  const r=pl.report||{checks:[]},sha=(pl.commit||"").slice(0,7);
+  return w(`<div><b style="color:${pl.ok?"var(--ok)":"var(--down)"}">${pl.ok?"検査を通りました":"検査で、止める項目があります"}</b> · ${esc(r.summary||"")} · コミット <code>${esc(sha)}</code>${pl.commit_matches===false?' <span style="color:var(--warn)">(Developer Hub が伝えたコミットと違います。承認の前に確認してください)</span>':""}</div>
+    <ul style="margin:2px 0 2px 18px">${r.checks.map(c=>{const[l,col]=PL_LV[c.level]||["-","var(--mut)"];return `<li><b style="color:${col}">${l}</b> ${esc(c.label)}${c.detail?` <span class="mut">${esc(c.detail)}</span>`:""}</li>`}).join("")}</ul>`)}
 function obForm(){return `<details class="card" style="margin-bottom:10px"><summary><b>既存の Kafka Topic をデータプロダクトにする</b> <span class="mut">依頼を出すと、承認待ちの提案になります (反映は承認後)</span></summary>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px">
   <label class="mut">データプロダクト名<input id="ob_name" placeholder="orders-fulfillment-events" style="width:100%"></label>

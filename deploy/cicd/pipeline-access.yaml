@@ -1,0 +1,25 @@
+# Console が、Topic オンボーディングの検査 (Tekton) を起動し、結果を読んで、片付けるための権限。
+# 置き場所が quarkusdroneshop-cicd なので、deploy/kustomization.yaml (namespace: datamesh-console) には入れない。DH の cicd に、別に適用する:
+#   oc apply -f deploy/cicd/pipeline-access.yaml
+# 与える権限は、PipelineRun の作成・取得・一覧・削除だけ (Pipeline の定義・Secret・他のリソースには、触れない)。
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: datamesh-console-onboarding-runs
+  namespace: quarkusdroneshop-cicd
+rules:
+  - apiGroups: [tekton.dev]
+    resources: [pipelineruns]
+    verbs: [get, list, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: datamesh-console-onboarding-runs
+  namespace: quarkusdroneshop-cicd
+subjects:
+  - {kind: ServiceAccount, name: default, namespace: datamesh-console}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: datamesh-console-onboarding-runs

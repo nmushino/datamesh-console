@@ -1467,7 +1467,24 @@ class H(BaseHTTPRequestHandler):
                 affected = [x["title"] for x in cat["products"] if src in x.get("inputs", [])] + [x.get("name") or x["id"] for x in cat["apps"] if src in (x.get("consumes") or [])]
                 p = onboarding.ingest(b, {d["id"] for d in cat["domains"]}, {x["id"] for x in cat["products"]},
                                       {t for x in cat["products"] for t in x.get("outputs", [])}, reg, affected)
-                return self.send(200, json.dumps(dict(ok=True, id=p["id"], risk=(p.get("review") or {}).get("risk"))).encode(), "application/json")
+                import base64
+                d = p.get("pr_draft") or {}
+                files = [dict(path=f["path"], content_b64=base64.b64encode(f["content"].encode()).decode()) for f in d.get("files", [])]      # Developer Hub が、このブランチにコミットする (main には書かない)
+                return self.send(200, json.dumps(dict(ok=True, id=p["id"], risk=(p.get("review") or {}).get("risk"), branch=d.get("branch"), files=files)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        m = re.match(r"^/api/topic-onboarding/([0-9a-f]{6,16})/committed$", self.path)
+        if m:             # Developer Hub がコミットした後に、そのコミットの検査 (Tekton) を起動する。起動するのは、読み取りだけの検査
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n > 2000: return self.send(413, json.dumps(dict(ok=False, error="大きすぎます")).encode(), "application/json")
+            who = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip() or self.client_address[0]
+            if not _ONB_LIMIT.allow(who):
+                return self.send(429, json.dumps(dict(ok=False, error="依頼が多すぎます。しばらく待ってから出し直してください")).encode(), "application/json")
+            try:
+                import pipeline_run, samples
+                b = self._json_body()
+                pl = pipeline_run.start(m.group(1), (b or {}).get("sha") if isinstance(b, dict) else "",
+                                        lambda site: samples.site_info(site)["registry"] if os.environ.get("SITE_%s_REGISTRY" % site) else "")
+                return self.send(200, json.dumps(dict(ok=True, pipeline=dict(status=pl["status"], run=pl["run"]))).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/app-candidate":  # スキャフォールドが送る新しいアプリ。承認待ちの提案を作るだけ (マップへの追加は承認後)
             if not self._apps_auth(): return
@@ -1695,7 +1712,14 @@ if __name__ == "__main__":
                                   lambda x: os.environ.get("SITE_%s_BOOTSTRAP" % x, ""))
             except Exception as e: print("watch error:", e)
             time.sleep(int(os.environ.get("WATCH_INTERVAL", "300")))
+    def _pipeline_loop():       # 実行中の検査 (Tekton) の結果を、提案に取り込む。実行中のものが無ければ、API を呼ばない
+        import pipeline_run
+        while True:
+            try: pipeline_run.refresh()
+            except Exception as e: print("pipeline refresh error:", e)
+            time.sleep(15)
     threading.Thread(target=_watch_loop, daemon=True).start()
+    threading.Thread(target=_pipeline_loop, daemon=True).start()
     threading.Thread(target=_snap_refresh, daemon=True).start()     # 起動時に状態を取っておき、最初の画面を待たせない
     threading.Thread(target=_fl_sampler, daemon=True).start()
     threading.Thread(target=_tr_sampler, daemon=True).start()

@@ -52,7 +52,7 @@ def test_draft_files_and_no_invented_values():
     d = p["pr_draft"]
     paths = [f["path"] for f in d["files"]]
     assert d["draft"] and d["branch"] == "dataproduct/orders-fulfillment"
-    assert "dataproducts/orders-fulfillment/data-product.yaml" in paths and "dataproducts/orders-fulfillment/README.md" in paths and any("/mappings/" in x for x in paths)
+    assert "onboarding/orders-fulfillment/data-product.yaml" in paths and "onboarding/orders-fulfillment/README.md" in paths and any("/mappings/" in x for x in paths)
     y = next(f["content"] for f in d["files"] if f["path"].endswith("data-product.yaml"))
     assert "freshness_seconds: null" in y and "contains_pii: no" in y and '"counter"' in y      # SLA は決めていない
     m = next(f["content"] for f in d["files"] if "/mappings/" in f["path"])
