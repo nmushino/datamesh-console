@@ -1765,7 +1765,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.split("?")[0] == "/api/connections":    # 接続台帳と、宣言とのずれ (読み取り専用。提案にはしない)
             import ledger
             lg = ledger.load()
-            return self.send(200, json.dumps(dict(ledger=lg, drift=ledger.drift(DEF["apps"], lg)), ensure_ascii=False).encode(), "application/json")
+            return self.send(200, json.dumps(dict(ledger=lg, drift=ledger.drift(DEF["apps"], lg), ignored=ledger.ignored(DEF["apps"], lg)), ensure_ascii=False).encode(), "application/json")
         if self.path.split("?")[0] == "/api/impact":         # 影響分析: 起点 (Topic・プロダクト・アプリ・用語) の下流/上流をたどる (読み取り専用)
             import impact
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)

@@ -400,7 +400,12 @@
       "consumes": [],
       "feeds": [
         "counter"
-      ]
+      ],
+      "ledger_ignore": {
+        "consumes": {
+          "web-updates": "counter からの、画面の更新用の内部の通知。マップには描かない"
+        }
+      }
     },
     {
       "id": "counter",
@@ -416,7 +421,13 @@
       "consumes": [
         "orders-in"
       ],
-      "feeds": []
+      "feeds": [],
+      "ledger_ignore": {
+        "produces": {
+          "web-updates": "画面 (web) の更新用の内部の通知。マップには描かない",
+          "orders-in": "orders-in のオーナーの印。データの書き手は web で、ソースには書く設定がない (設定に「本サービスがオーナ」とある)"
+        }
+      }
     },
     {
       "id": "qdca10",
@@ -469,7 +480,12 @@
         "inventory-in",
         "dataproduct-component-stock-quantity"
       ],
-      "feeds": []
+      "feeds": [],
+      "ledger_ignore": {
+        "produces": {
+          "inventory-out": "Debezium Outbox (RestockRequested/Completed) で書く。ソースのチャネル設定には出ない"
+        }
+      }
     },
     {
       "id": "homeoffice-backend",
@@ -490,7 +506,16 @@
       ],
       "feeds": [
         "homeoffice-ui"
-      ]
+      ],
+      "ledger_ignore": {
+        "consumes": {
+          "homeoffice-orders-retry": "再試行の内部の経路。マップには描かない",
+          "loyalty-updates": "ポイント更新の通知。マップには描かない"
+        },
+        "produces": {
+          "homeoffice-orders-retry": "再試行の内部の経路。マップには描かない"
+        }
+      }
     },
     {
       "id": "homeoffice-ui",

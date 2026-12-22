@@ -37,10 +37,12 @@ def build(apps, fetch, analyze, now=time.time):
     return dict(generated=int(now()), apps=res)
 
 
-def drift(apps, ledger):
-    """台帳 (ソース) と、宣言 (consumes / produces) の差。
-    undeclared = ソースにあるが、宣言にない / unconfirmed = 宣言にあるが、ソースにない。台帳が取れなかったアプリは、出さない。"""
-    out = []
+def _ignore(a, key):
+    """宣言 (products.json) の ledger_ignore: {"consumes": {トピック: 理由}, "produces": {…}}。ずれの一覧から外す (理由を書く)。"""
+    return (a.get("ledger_ignore") or {}).get(key) or {}
+
+
+def _diff(apps, ledger):
     for a in apps:
         L = (ledger.get("apps") or {}).get(a["id"])
         if not L or L.get("error"):
@@ -49,10 +51,20 @@ def drift(apps, ledger):
             src = {base(e["topic"]) for e in L["entries"] if e["direction"] == d}
             dec = set(a.get(key, []))
             for t in sorted(src - dec):
-                out.append(dict(app=a["id"], direction=d, topic=t, kind="undeclared"))
+                yield dict(app=a["id"], direction=d, topic=t, kind="undeclared"), _ignore(a, key).get(t)
             for t in sorted(dec - src):
-                out.append(dict(app=a["id"], direction=d, topic=t, kind="unconfirmed"))
-    return out
+                yield dict(app=a["id"], direction=d, topic=t, kind="unconfirmed"), _ignore(a, key).get(t)
+
+
+def drift(apps, ledger):
+    """台帳 (ソース) と、宣言 (consumes / produces) の差。ledger_ignore に理由つきで書いたものは、含めない。
+    undeclared = ソースにあるが、宣言にない / unconfirmed = 宣言にあるが、ソースにない。台帳が取れなかったアプリは、出さない。"""
+    return [x for x, why in _diff(apps, ledger) if why is None]
+
+
+def ignored(apps, ledger):
+    """ずれの一覧から外したもの (理由つき)。外した理由が、見えるように返す。"""
+    return [dict(x, reason=why) for x, why in _diff(apps, ledger) if why is not None]
 
 
 def load():

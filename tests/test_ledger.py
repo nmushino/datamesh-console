@@ -42,3 +42,17 @@ def test_save_and_load(tmp_path, monkeypatch):
     assert ledger.load()["generated"] == 1
     monkeypatch.setattr(ledger, "LEDGER_FILE", str(tmp_path / "none.json"))
     assert ledger.load() == dict(generated=0, apps={})
+
+
+def test_ignore_removes_from_drift_but_stays_visible_with_reason():
+    lg = dict(apps={"ok": dict(entries=ledger.entries(F))})
+    apps = [dict(id="ok", consumes=["dataproduct-old"], produces=[], ledger_ignore=dict(consumes={"dataproduct-old": "別経路で読む"}, produces={"orders-in": "オーナーの印"}))]
+    assert {(x["direction"], x["topic"]) for x in ledger.drift(apps, lg)} == {("読む", "dataproduct-x")}
+    ig = {(x["topic"], x["reason"]) for x in ledger.ignored(apps, lg)}
+    assert ig == {("dataproduct-old", "別経路で読む"), ("orders-in", "オーナーの印")}
+
+
+def test_every_ignore_in_products_json_has_a_reason():
+    for a in json.load(open("products.json"))["apps"]:
+        for key, m in (a.get("ledger_ignore") or {}).items():
+            assert key in ("consumes", "produces") and all(isinstance(r, str) and r for r in m.values()), a["id"]
