@@ -163,7 +163,7 @@ def diff_registry(st, site, arts):
 
 
 def ingest_topics(site, topics):
-    """watcher (sense) が読んだ Kafka のトピック名の一覧を受け、差分から提案を作る (diff_topics は Console 自身の巡回と共通)。
+    """watcher (sense) が読んだ Kafka のトピック名の一覧を受け、差分から提案を作る 。
     空の一覧は受けない (全部のトピックが消えたと誤検知するため)。"""
     if site not in ("A", "B", "C"): raise ValueError("site は A / B / C です")
     if not isinstance(topics, list) or not topics or len(topics) > 5000: raise ValueError("topics は 1〜5000 件の配列です")
@@ -178,7 +178,7 @@ def ingest_topics(site, topics):
 
 def ingest_registry(site, arts, registry_of):
     """watcher (sense) が読んだ Apicurio のスキーマ一覧 ({artifactId: modifiedOn}) を受け、差分から提案を作る。
-    Console 自身の巡回 (collect_own) と同じ diff_registry を使うので、両方が動いていても、同じ変更の提案は 1 件にまとまる。"""
+    巡回は watcher (sense) だけが行う。同じ変更を何度送られても、提案は 1 件にまとまる (diff_registry が差分だけを見る)。"""
     if site not in ("A", "B", "C"): raise ValueError("site は A / B / C です")
     if not isinstance(arts, dict) or len(arts) > 5000: raise ValueError("artifacts は 5000 件までのオブジェクトです")
     clean = {_s(k, 200): _s(v, 80) for k, v in arts.items() if isinstance(k, str) and isinstance(v, (str, int, float, type(None)))}
@@ -223,39 +223,6 @@ def lakekeeper():
 def connectors():
     """ingest_k8s が最後に受け取った KafkaConnector の状態 (サイト別)。"""
     return _load().get("connectors", {})
-
-
-def collect_own(sites, registry_of, bootstrap_of):
-    """Console 自身が取れる情報 (Kafka トピック / Apicurio スキーマ) を集めて差分を取る。"""
-    topics, arts = {}, {}
-    for s in sites:
-        b = bootstrap_of(s)
-        if b and os.environ.get("CONSOLE_SCAN_TOPICS", "1") == "1":      # 0 にすると、トピックの巡回は watcher (sense) だけが行う
-            try:
-                from confluent_kafka import Consumer
-                c = Consumer({"bootstrap.servers": b, "group.id": "datamesh-console-watch", "enable.auto.commit": False, "socket.timeout.ms": 5000})
-                try:
-                    topics[s] = list(c.list_topics(timeout=8).topics.keys())
-                finally:
-                    c.close()
-            except Exception:
-                pass
-        r = registry_of(s)
-        if r and os.environ.get("CONSOLE_SCAN_REGISTRY", "1") == "1":      # 0 にすると、スキーマの巡回は watcher (sense) だけが行う
-            try:
-                with urllib.request.urlopen(r + "/apis/registry/v2/search/artifacts?limit=500&orderby=name", timeout=8) as f:
-                    arts[s] = {a["id"]: a.get("modifiedOn") or a.get("modifiedBy") or "" for a in json.loads(f.read()).get("artifacts", [])}
-            except Exception:
-                pass
-    with _LOCK:
-        st = _load()
-        for s, t in topics.items():
-            diff_topics(st, s, t)
-        for s, a in arts.items():
-            diff_registry(st, s, a)
-        st["updated"] = _now()
-        _save(st)
-    enrich_schema_changes(registry_of)
 
 
 def enrich_schema_changes(registry_of):
