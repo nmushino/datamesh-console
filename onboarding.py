@@ -284,7 +284,7 @@ def approval_gate(p, body):
     if pii == "no" and sus and len(reason) < 5:
         raise ValueError("PII らしい項目名 (%s) があります。「含まない」と判断した理由を、書いてください" % ", ".join(sus[:5]))
     r = p["event"]
-    return dict(name=r["name"], site=r["site"], branch="dataproduct/%s" % r["name"], commit=pl["commit"], pii=pii, pii_reason=reason,
+    return dict(name=r["name"], site=r["site"], branch="dataproduct/%s" % r["name"], commit=pl["commit"], source_topic=r["source_topic"], compat=r["compatibility_mode"], pii=pii, pii_reason=reason,
                 deployable=deployable and pii == "no", approved_at=watch._now())
 
 
@@ -304,7 +304,7 @@ def approved_for_site(site):
     承認した人の名前は、出さない。"""
     with watch._LOCK:
         ps = watch._load()["proposals"]
-    return [dict(id=p["id"], name=a["name"], site=a["site"], branch=a["branch"], commit=a["commit"], pii=a["pii"], approved_at=a["approved_at"])
+    return [dict(id=p["id"], name=a["name"], site=a["site"], branch=a["branch"], commit=a["commit"], source_topic=a.get("source_topic", ""), compat=a.get("compat", ""), pii=a["pii"], approved_at=a["approved_at"])
             for p in ps if p["kind"] == "topic_onboarding" and p["status"] == "approved"
             for a in [p.get("approval") or {}] if a.get("deployable") and a.get("site") == site and not p.get("release")]
 
