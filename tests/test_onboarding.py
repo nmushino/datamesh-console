@@ -130,3 +130,24 @@ def test_open_cap(monkeypatch):
     monkeypatch.setattr(W, "_load", lambda: st)
     with pytest.raises(ValueError):
         O.ingest(dict(name="new-one", domain="sales", owner="group:t", purpose="p", visibility="internal", site="A", source_topic="orders-in"), {"sales"}, set(), set())
+
+
+def test_schema_lookup_treats_underscore_and_hyphen_alike(monkeypatch):
+    import schema_compat
+    ok = _fake_fetch()
+    tried = []
+    def f(registry, aid, get=None):
+        tried.append(aid)
+        return ok(registry, aid) if aid == "component-stock-current-value" else dict(artifact=aid, error="Registry に %s がありません" % aid, unreachable=False)
+    monkeypatch.setattr(schema_compat, "fetch", f)
+    info = O.schema_info(O.clean_request(req(source_topic="component_stock_current"), DOMAINS), "http://r")
+    assert info["artifact"] == "component-stock-current-value" and not info["error"]
+
+
+def test_unreachable_registry_is_unknown_not_missing(monkeypatch):
+    import schema_compat
+    monkeypatch.setattr(schema_compat, "fetch", lambda registry, aid, get=None: dict(artifact=aid, error="Registry を読めませんでした: x", unreachable=True))
+    r = O.clean_request(req(), DOMAINS)
+    info = O.schema_info(r, "http://r")
+    assert info["unreachable"] is True
+    assert O.auto_checks(r, dict(snapshot={}), set(), set(), info)["schema_found"] is None

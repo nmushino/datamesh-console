@@ -142,7 +142,7 @@ def _json(url):
 
 def fetch(registry, artifact_id, get=_get):
     """成果物の、最新と 1 つ前のバージョン・適用中の互換性ルールを取る。取れなかったときは error を入れる (例外にしない)。"""
-    out = dict(artifact=artifact_id, group="", versions=0, rule=None, rule_scope="", latest=None, previous=None, error="")
+    out = dict(artifact=artifact_id, group="", versions=0, rule=None, rule_scope="", latest=None, previous=None, error="", unreachable=False)
     try:
         registry = registry.rstrip("/")
         found = json.loads(get(registry + "/apis/registry/v2/search/artifacts?limit=500&orderby=name")).get("artifacts", [])
@@ -167,12 +167,13 @@ def fetch(registry, artifact_id, get=_get):
                 continue
     except Exception as e:
         out["error"] = "Registry を読めませんでした: %s" % str(e)[:120]
+        out["unreachable"] = True            # 「ない」のではなく、「確かめられなかった」
     return out
 
 
 def summarize(info, mode="BACKWARD"):
     """画面に出す要約。最新と 1 つ前があれば、互換性もチェックする。"""
-    r = dict(artifact=info["artifact"], versions=info["versions"], rule=info["rule"], rule_scope=info["rule_scope"], error=info["error"],
+    r = dict(artifact=info["artifact"], versions=info["versions"], rule=info["rule"], rule_scope=info["rule_scope"], error=info["error"], unreachable=info.get("unreachable", False),
              fields=fields_of(info["latest"]) if info["latest"] else [], check=None)
     if info["latest"] and info["previous"]:
         r["check"] = check(info["previous"], info["latest"], info["rule"] if info["rule"] in MODES else mode)

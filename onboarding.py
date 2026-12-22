@@ -77,11 +77,17 @@ def schema_info(req, registry_url):
     """元の Topic のスキーマを Registry から取り、要約 (項目・適用中の互換性ルール・直近の互換性) を返す。取れなければ None。"""
     if not registry_url:
         return None
-    for aid in (req["source_topic"] + "-value", req["source_topic"]):
+    t = req["source_topic"]
+    names = []
+    for n in (t, t.replace("_", "-")):          # Topic は component_stock_current、Artifact は component-stock-current-value のように、_ と - が違うことがある
+        for aid in (n + "-value", n):
+            if aid not in names: names.append(aid)
+    for aid in names:
         info = schema_compat.fetch(registry_url, aid)
         if not info["error"]:
             return schema_compat.summarize(info, req["compatibility_mode"])
-    return dict(artifact=req["source_topic"] + "-value", versions=0, rule=None, rule_scope="", error=info["error"], fields=[], check=None)
+        if info.get("unreachable"): break       # 読めないなら、他の名前を試しても同じ
+    return dict(artifact=t + "-value", versions=0, rule=None, rule_scope="", error=info["error"], unreachable=bool(info.get("unreachable")), fields=[], check=None)
 
 
 def auto_checks(req, st, product_ids, outputs, schema=None, affected=()):
@@ -90,7 +96,7 @@ def auto_checks(req, st, product_ids, outputs, schema=None, affected=()):
     reg = (st.get("snapshot", {}).get("registry") or {}).get(req["site"])
     return dict(
         topic_found=(req["source_topic"] in kafka) if kafka is not None else None,
-        schema_found=(not schema["error"]) if schema is not None else (any(a.startswith(req["source_topic"]) for a in reg) if reg is not None else None),    # Apicurio の artifactId は <topic>-value などの形
+        schema_found=(None if schema.get("unreachable") else not schema["error"]) if schema is not None else (any(a.startswith(req["source_topic"]) for a in reg) if reg is not None else None),    # Apicurio の artifactId は <topic>-value などの形
         compat_rule_matches=(schema["rule"] == req["compatibility_mode"]) if schema and schema.get("rule") else None,    # Registry に適用中のルールが、依頼の互換性と同じか
         source_recent_change_compatible=schema["check"]["compatible"] if schema and schema.get("check") else None,       # 元のスキーマの直近の変更が、互換だったか
         has_detected_consumers=bool(affected),
