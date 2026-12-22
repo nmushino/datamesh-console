@@ -1629,10 +1629,13 @@ class H(BaseHTTPRequestHandler):
                 p = watch.suggest(str(b.get("id")), cons, str(b.get("note") or ""))
                 return self.send(200 if p else 404, json.dumps(dict(ok=bool(p), consumes=cons)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
-        if self.path == "/api/glossary/relations/propose":     # 用語の関係の候補を、承認待ちの提案にする (提案を作るだけ。書き込みは承認後)
+        if self.path.split("?")[0] == "/api/glossary/relations/propose":     # 用語の関係の候補を、承認待ちの提案にする (提案を作るだけ。書き込みは承認後)
             if not self._apps_auth(): return
             try:
                 import glossary, watch
+                if "mentions" in urllib.parse.urlparse(self.path).query:      # 説明の文から推測した候補 (partOf / relatedTo)。根拠の文つき
+                    made = watch.ingest_glossary_relations(glossary.mention_candidates(glossary_terms()))
+                    return self.send(200, json.dumps(dict(ok=True, proposals=len(made), source="mentions")).encode(), "application/json")
                 r = glossary.candidates(DEF["products"], glossary_terms(), glossary_lineage())
                 made = watch.ingest_glossary_relations(r["candidates"])
                 return self.send(200, json.dumps(dict(ok=True, proposals=len(made), exists=len(r["exists"]), unmapped=r["unmapped"])).encode(), "application/json")
@@ -1719,7 +1722,9 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",")[0] or "chat-ui"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
         if self.path.split("?")[0] == "/api/glossary/relations":    # OpenMetadata の用語集と突き合わせた、calculatedFrom の候補 (読み取り専用。OpenMetadata へは書かない)
             import glossary
-            try: return self.send(200, json.dumps(glossary.candidates(DEF["products"], glossary_terms(), glossary_lineage()), ensure_ascii=False).encode(), "application/json")
+            try:
+                if "mentions" in urllib.parse.urlparse(self.path).query: return self.send(200, json.dumps(dict(source="mentions", candidates=glossary.mention_candidates(glossary_terms())), ensure_ascii=False).encode(), "application/json")
+                return self.send(200, json.dumps(glossary.candidates(DEF["products"], glossary_terms(), glossary_lineage()), ensure_ascii=False).encode(), "application/json")
             except Exception as e: return self.send(502, json.dumps(dict(ok=False, error="OpenMetadata から用語を取得できません: " + type(e).__name__)).encode(), "application/json")
         if self.path.split("?")[0] == "/api/impact":         # 影響分析: 起点 (Topic・プロダクト・アプリ・用語) の下流/上流をたどる (読み取り専用)
             import impact

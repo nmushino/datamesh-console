@@ -9,6 +9,8 @@
 - 用語が見つからないトピックは、候補にせず `unmapped` に出す (推測で埋めない)。
 - 既に同じ関係がある候補は `exists` に分ける。relatedTerms の形は、現状 0 件のため未確認。dict 以外・想定外の形は無視する。
 """
+import collections
+import html
 import re
 
 PREFIX = "dataproduct-"
@@ -77,7 +79,43 @@ def candidates(products, terms, lineage=None):
                 source="flink-sql" if lineage else "products.json")
 
 
-ALLOWED_RELATIONS = ("calculatedFrom",)     # この機能が書く関係。他の種類は書かない
+ALLOWED_RELATIONS = ("calculatedFrom", "partOf", "relatedTo")     # この機能が書く関係。他の種類 (broader・narrower など、向きを取り違えやすいもの) は書かない
+
+
+HUB_MAX = 5
+NEGATIONS = ("別物", "とは別", "と区別")
+
+
+def _sentences(text):
+    """説明の最初の段落を、文に分ける (。 と改行の区切り)。"""
+    first = html.unescape((text or "").strip().split("\n")[0]).replace("`", "")
+    return [s.strip() for s in re.split(r"(?<=[。！？])", first) if s.strip()]
+
+
+def mention_candidates(terms):
+    """説明の最初の段落に、他の用語の名前が出てくる組を、関係の候補にする (根拠の文つき)。
+    関係の種類は 2 つだけ: 小文字始まりの用語 (フィールド) が、大文字始まりの用語 (エンティティ) を挙げ、かつ根拠の文に「のフィールド」があれば partOf、それ以外は relatedTo。
+    これは推測なので、人が根拠を読んで承認する。既に何か関係がある組と、同じ組の逆向きは出さない。"""
+    by = {t["name"]: t for t in terms if t.get("name") and t.get("fullyQualifiedName")}
+    linked = set()
+    for t in terms:
+        for _, fqn in relations(t): linked.add(frozenset((t.get("fullyQualifiedName"), fqn)))
+    isolated = {t.get("fullyQualifiedName") for t in terms if not relations(t) and not any(t.get("fullyQualifiedName") == f for r in terms for _, f in relations(r))}
+    out, seen = [], set()
+    for t in sorted(terms, key=lambda x: x.get("name") or ""):
+        a = t.get("name")
+        if a not in by: continue
+        for sent in _sentences(t.get("description")):
+            for m in sorted(by):
+                if m == a or not re.search(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(m), sent): continue
+                pair = frozenset((by[a]["fullyQualifiedName"], by[m]["fullyQualifiedName"]))
+                if pair in linked or pair in seen or not (pair & isolated): continue      # 孤立した用語に関わらない組は出さない
+                seen.add(pair)
+                if any(w in sent for w in NEGATIONS): continue                      # 「別物」と書いてある文は、関係の根拠にならない
+                rel = "partOf" if a[0].islower() and m[0].isupper() and "のフィールド" in sent else "relatedTo"
+                out.append(dict(relation=rel, from_term=by[a]["fullyQualifiedName"], to_term=by[m]["fullyQualifiedName"], evidence=sent[:300], basis="description"))
+    hub = collections.Counter(c["to_term"] for c in out)       # 多くの用語から挙げられる総称 (QDCA10 など) は、関係が意味を持たないので外す
+    return [c for c in out if hub[c["to_term"]] <= HUB_MAX]
 
 
 def by_fqn(terms, fqn):
