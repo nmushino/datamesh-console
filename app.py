@@ -723,6 +723,18 @@ def glossary_write_relation(pr):
     globals()["_GLOSS"] = (0, None)
     return dict(path=path, relation=act["relation"], from_term=act["from_term"], to_term=act["to_term"], ok=bool(res))
 
+def glossary_auto_approve(new, source):
+    """規則で決まる calculatedFrom だけを、自動で承認する (autoapprove.py。既定はオフ)。新しく作られた提案だけが対象。"""
+    import autoapprove, watch
+    def approve(p, reason):
+        d = watch.make_decision(p, "approved", None, reason, autoapprove.WHO); d["auto"] = True
+        watch.set_status(p["id"], "approved", decision=d)
+    done = lambda: watch.count_decided_by(autoapprove.WHO, int(time.time() * 1000) - 24 * 3600 * 1000)
+    r = autoapprove.run(new, source, glossary_write_relation, approve, done)
+    if r["approved"]: globals()["_cache"] = (0, None)
+    return r
+
+
 def glossary_lineage():
     """Flink SQL から読み取ったトピック間の辺 (lineage.json。tools/sql_lineage.py で作る)。無い・壊れているときは None (総当たりに戻る)。"""
     try: return json.load(open(os.path.join(HERE, "lineage.json")))
@@ -1638,8 +1650,10 @@ class H(BaseHTTPRequestHandler):
                     made = watch.ingest_glossary_relations(glossary.mention_candidates(glossary_terms(), scope))
                     return self.send(200, json.dumps(dict(ok=True, proposals=len(made), source="mentions")).encode(), "application/json")
                 r = glossary.candidates(DEF["products"], glossary_terms(), glossary_lineage())
+                before = watch.proposal_ids()
                 made = watch.ingest_glossary_relations(r["candidates"])
-                return self.send(200, json.dumps(dict(ok=True, proposals=len(made), exists=len(r["exists"]), unmapped=r["unmapped"])).encode(), "application/json")
+                auto = glossary_auto_approve([p for p in made if p["id"] not in before], r["source"])     # 既定はオフ (AUTO_APPROVE)
+                return self.send(200, json.dumps(dict(ok=True, proposals=len(made), exists=len(r["exists"]), unmapped=r["unmapped"], auto=auto), ensure_ascii=False).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         m = re.match(r"^/api/proposals/([0-9a-f]{12})/(approve|reject)$", self.path)
         if m:                                           # 人が画面で承認/却下する

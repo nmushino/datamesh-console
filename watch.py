@@ -636,6 +636,19 @@ def ingest_glossary_relations(cands):
     return made
 
 
+def proposal_ids():
+    """今ある提案の id (新しく作られたかの判定用)。"""
+    with _LOCK:
+        return {p["id"] for p in _load()["proposals"]}
+
+
+def count_decided_by(who, since_ms):
+    """since_ms 以降に、who が承認した提案の数 (自動承認の 24 時間の上限の判定用)。"""
+    with _LOCK:
+        return sum(1 for p in _load()["proposals"]
+                   if p.get("status") == "approved" and (p.get("decision") or {}).get("by") == who and (p.get("decided") or 0) >= since_ms)
+
+
 def enrich_api_change(pid, analysis):
     """LLM が作った再解析 (要約・意味の変更候補) を、承認前の提案に書き込む。人はこれを見て直してから承認する。"""
     with _LOCK:

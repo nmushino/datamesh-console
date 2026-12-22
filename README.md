@@ -32,6 +32,16 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 `api_change` の承認は、チェックリスト 5 項目 (`technical` / `semantic` / `safety` / `impact` / `evidence`) がすべて `true` でないと 400 になる (検知失敗は対象外)。
 承認・却下のたびに、提案の `decision` に次を残す: 結果、チェック結果、チェックリストの版 (`watch.CHECKLIST_VERSION`)、却下理由、承認者 (oauth-proxy の `X-Forwarded-Email` / `X-Forwarded-User`)、承認までの秒数、リスク。
 `GET /api/proposals/metrics` で、種類ごとの承認率と承認までの時間 (中央値) を取れる。自動承認へ広げる根拠として使う。
+
+### 用語の関係 (calculatedFrom) の自動承認 (既定はオフ)
+`POST /api/glossary/relations/propose` で作った提案のうち、**Flink SQL の読み取り (`lineage.json`) から決まる `calculatedFrom` だけ**を、自動で承認できる (`autoapprove.py`)。
+説明文からの推測 (`partOf` / `relatedTo`) は対象外で、人が文を読んで承認する。承認率は「用語の関係」全体で数えられるため、規則で決まるものと推測を混ぜた数字になる。
+- 有効にする: 環境変数 `AUTO_APPROVE=glossary_calculated_from` (既定は空 = 動かない)。
+- 上限: `AUTO_APPROVE_MAX_RUN` (1 回、既定 10)、`AUTO_APPROVE_MAX_DAY` (24 時間、既定 30)。超えた分は、人の承認待ちのまま。
+- 対象は、その呼び出しで**新しく作られた提案**だけ。却下済み・承認済み・以前から開いているものは触らない。
+- 先に OpenMetadata へ書き、成功したら承認にする。書き込みが失敗したら止めて、残りは、人の承認待ちのまま。
+- 承認者は `auto` (記録の `decision.by`、`decision.auto=true`)。承認の記録から、人の承認と、区別できる。
+
 チェック項目を変えるときは、`watch.CHECKLIST_IDS` と `console.html` の `REVIEW_ITEMS` / `REVIEW_IDS` を同じ順序で直し、版を上げる。
 
 ### AI の再解析と一致率
