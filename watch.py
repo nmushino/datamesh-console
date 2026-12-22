@@ -227,6 +227,70 @@ def check_sense(now=None, stale_sec=None):
             _save(st)
 
 
+# ---- OpenMetadata の取り込み・テストのパイプラインが動いていないことの検知 ----
+# 設定の誤りなどで Job が起動直後に落ちると、OpenMetadata に実行の記録が残らず、画面に失敗として出ない
+# (2026-12-11 に作られた TestSuite 3 本が 11 日間、一度も動かなかった)。記録が無いこと自体を検知する。
+_PIPE_CHECKED = [0]
+
+
+def _latest_status(p):
+    ps = p.get("pipelineStatuses") or {}
+    if isinstance(ps, list):
+        ps = max(ps, key=lambda x: x.get("startDate") or x.get("timestamp") or 0, default={})
+    return ps or {}
+
+
+def pipeline_problems(pipelines, now=None, grace_sec=None):
+    """{fqn: (種類, タイトル, 詳細)}。有効かつデプロイ済みで、(a) 実行の記録が一度も無く、更新から grace_sec (既定 6 時間) 経ったもの、
+    (b) 直近の実行が失敗しているもの。無効なもの、デプロイされていないもの、作ったばかりのものは見ない。"""
+    now = now or _now()
+    grace = int(grace_sec if grace_sec is not None else os.environ.get("PIPELINE_GRACE_SEC", 6 * 3600)) * 1000
+    out = {}
+    for p in pipelines or []:
+        if not p.get("enabled", True) or not p.get("deployed"): continue
+        fqn = _s(p.get("fullyQualifiedName") or p.get("name"), 200)
+        if not fqn: continue
+        ps = _latest_status(p)
+        state = ps.get("pipelineState")
+        typ = _s(p.get("pipelineType"), 30)
+        if not state:
+            if now - (p.get("updatedAt") or now) < grace: continue
+            out[fqn] = ("never_ran", "取り込み・テストが一度も動いていません: %s" % fqn,
+                        "OpenMetadata のパイプライン %s (%s) は、有効でデプロイ済みですが、実行の記録がありません。起動の時点で失敗している可能性があります "
+                        "(設定の誤り、接続情報、イメージの取得など)。画面には失敗として出ないので、Kubernetes の Job と Pod のログ (namespace openmetadata) を確認してください。" % (fqn, typ))
+        elif state == "failed":
+            out[fqn] = ("failed", "取り込み・テストが失敗しています: %s" % fqn,
+                        "OpenMetadata のパイプライン %s (%s) の直近の実行が失敗しています。OpenMetadata の画面で、そのパイプラインのログを確認してください。" % (fqn, typ))
+    return out
+
+
+def check_pipelines(fetch, now=None, min_interval=None):
+    """fetch() が返す OpenMetadata のパイプライン一覧から、問題のあるものを「取り込みの異常」の提案にし、直ったら解消する。
+    読めなかったとき、一覧が空のときは、何も変えない (全部が直ったと誤って判断しないため)。5 分に 1 回までしか読まない。"""
+    now = now or _now()
+    gap = int(min_interval if min_interval is not None else os.environ.get("PIPELINE_CHECK_SEC", "300")) * 1000
+    with _LOCK:
+        if now - _PIPE_CHECKED[0] < gap: return False
+        _PIPE_CHECKED[0] = now
+    pipes = fetch()
+    if not pipes: return False
+    problems = pipeline_problems(pipes, now)
+    with _LOCK:
+        st = _load()
+        changed = False
+        for fqn, (kind, title, detail) in problems.items():
+            pid = _pid("pipeline_stuck", "OM", fqn)
+            before = next((q["status"] for q in st["proposals"] if q["id"] == pid), None)
+            p = _add(st, "pipeline_stuck", "OM", fqn, title, detail, targets=("openmetadata",))
+            changed = changed or before != p["status"]          # 新しく作った / 解消済みが再発して開き直した
+            if p["status"] == "open" and p["detail"] != detail: p["detail"] = detail; p["title"] = title; changed = True
+        for p in st["proposals"]:
+            if p["kind"] == "pipeline_stuck" and p["status"] == "open" and p["key"] not in problems:
+                _resolve(st, "pipeline_stuck", p["site"], p["key"]); changed = True
+        if changed: _save(st)
+    return True
+
+
 def ingest_topics(site, topics):
     """watcher (sense) が読んだ Kafka のトピック名の一覧を受け、差分から提案を作る 。
     空の一覧は受けない (全部のトピックが消えたと誤検知するため)。"""

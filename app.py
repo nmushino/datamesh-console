@@ -706,6 +706,21 @@ def om_get(path, st, timeout=8):
     if st.get("om_token"): req.add_header("Authorization", "Bearer " + st["om_token"])
     with urllib.request.urlopen(req, timeout=timeout) as r: return json.loads(r.read() or b"null")
 
+def _om_pipelines():
+    """OpenMetadata のパイプライン一覧 (実行状況つき)。読めなければ空 (呼び出し側は、何も変えない)。"""
+    st = load_settings()
+    if not st.get("om_url"): return []
+    out, after = [], None
+    for _ in range(20):
+        q = "/api/v1/services/ingestionPipelines?limit=100&fields=pipelineStatuses" + ("&after=" + urllib.parse.quote(after) if after else "")
+        try: page = om_get(q, st, timeout=20)
+        except Exception as e:
+            print("WARN: om_pipelines:", type(e).__name__, e); return []
+        out += page.get("data", [])
+        after = (page.get("paging") or {}).get("after")
+        if not after: break
+    return out
+
 def norm(x): return "".join(c for c in (x or "").lower() if c.isalnum())
 def match_local(dp):
     """OpenMetadata の dataProduct に最も近いローカル定義を返す (完全一致 > 最長一致。QDCA10 が QDCA10pro に誤一致しないように)。"""
@@ -1822,6 +1837,8 @@ class H(BaseHTTPRequestHandler):
             q =urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try: watch.check_sense()      # watcher (sense) の巡回が止まっていないか (止まっていれば提案にする)
             except Exception as e: print("WARN: check_sense:", type(e).__name__, e)
+            try: watch.check_pipelines(lambda: _om_pipelines())      # OpenMetadata のパイプラインが、動いていない / 失敗していないか (5 分に 1 回)
+            except Exception as e: print("WARN: check_pipelines:", type(e).__name__, e)
             ps = watch.list_proposals((q.get("status") or [None])[0], bool(q.get("needs_llm")))
             if not (q.get("status") or q.get("needs_llm")):          # 全件を返すときだけ、承認待ちに、似た過去の判断を付ける
                 import knowledge
