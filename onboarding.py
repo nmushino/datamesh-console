@@ -233,7 +233,7 @@ def ingest(b, domains, product_ids, outputs, registry_url="", affected=()):
                        targets=("developerhub", "openmetadata"), prompt=prompt)
         if p["status"] == "open":                                  # 未処理の同名の依頼は、最新の内容に更新する
             if p.get("event") and p["event"] != r and p.get("pipeline"):      # 内容が変わったら、前の検査の結果は、古い (回数は引き継ぐ)
-                p["pipeline"] = dict(status="stale", runs=(p["pipeline"] or {}).get("runs", 0))
+                p["pipeline"] = dict(status="stale", runs=(p["pipeline"] or {}).get("runs", 0), run=(p["pipeline"] or {}).get("run"))
             p["event"] = r
             p["review"] = dict(risk=rk, auto_checks=checks, schema=schema, affected_consumers=affected)
             p["pr_draft"] = build_draft(r, checks, rk, affected)
