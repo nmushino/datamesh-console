@@ -61,7 +61,7 @@ def test_promotion_has_pr_draft_per_target():
     paths = [f["path"] for f in d["files"]]
     assert "policy/gate_2_pii_check.rego" in paths and "policy/gate_2_pii_check_test.rego" in paths and "docs/guardrails/gate-2-pii-check.md" in paths
     rego = next(f["content"] for f in d["files"] if f["path"].endswith("check.rego"))
-    assert "package datamesh.guardrails.gate_2_pii_check" in rego and "\tfalse\n" in rego      # 雛形は何も拒否しない
+    assert "package datamesh.guardrails.g_gate_2_pii_check" in rego and "\tfalse\n" in rego      # 雛形は何も拒否しない
     assert "pr_draft" in p["suggest_prompt"] or "PR" in p["suggest_prompt"]
 
 
@@ -90,3 +90,37 @@ def test_kpi_llm_and_decision_metrics():
     st = W._load(); st["proposals"].append(pr); W._save(st)
     w = F.kpi(2)["weeks"][-1]
     assert w["llm_match_rate"] == 1.0 and w["detect_ci_success_rate"] == 1.0 and w["median_decision_seconds"] == 120 and w["llm_avg_edits"] == 0
+
+
+# ---- Rego の雛形 (pr_draft): 壊れた Rego を作らない ----
+_NASTY = ["GATE-API-DETECT-FAILED", "日本語 rule!", "a\"b'c\\d", "x" * 80, "123", "null", "true", "default", "line1\nline2 \"q\"", "{{x}} %(rule)s ${y}"]
+
+
+def _rego_files(rule):
+    import pr_draft
+    c = dict(rule=rule, count=3, target="ci_policy", domains=[], products=[], examples=[], window_days=30, summaries=[], first=0, last=0)
+    return {f["path"]: f["content"] for f in pr_draft.build(c)["files"] if f["path"].endswith(".rego")}
+
+
+def test_rego_stub_escapes_and_package_is_valid_identifier():
+    import re
+    for r in _NASTY:
+        fs = _rego_files(r)
+        main = next(v for k, v in fs.items() if not k.endswith("_test.rego"))
+        assert re.search(r"^package datamesh\.guardrails\.g_[a-z0-9_]+$", main, re.M), r
+        msg = next(l for l in main.splitlines() if "msg :=" in l)
+        assert "\n" not in msg and msg.count('"') - msg.count('\\"') == 2, (r, msg)       # 文字列の引用符が、前後の 2 つだけ
+        assert len(main.splitlines()[0].splitlines()) == 1                                # 1 行目のコメントに、改行が入り込まない
+
+
+def test_rego_stub_passes_opa_when_available(tmp_path):
+    import os, shutil, subprocess
+    opa = os.environ.get("OPA_BIN") or shutil.which("opa")
+    if not opa:
+        import pytest; pytest.skip("opa が無い (OPA_BIN か PATH で指定すると、構文とテストを確かめる)")
+    for i, r in enumerate(_NASTY):
+        d = tmp_path / str(i); d.mkdir()
+        for k, v in _rego_files(r).items(): (d / os.path.basename(k)).write_text(v, encoding="utf-8")
+        for cmd in ([opa, "check", "--v1-compatible", str(d)], [opa, "test", "--v1-compatible", str(d)]):
+            p = subprocess.run(cmd, capture_output=True, text=True)
+            assert p.returncode == 0, (r, p.stdout + p.stderr)

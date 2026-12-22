@@ -76,6 +76,12 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 - PR の下書き (`pr_draft`): `dataproducts/<name>/` に `data-product.yaml`・`mappings/*.yaml`・`README.md`。項目の対応・PII・SLA・既存の利用者の扱いは、雛形のまま「人が決める点」として残す (仮定で埋めない)。
 - 同じ名前の未処理の依頼は、最新の内容に更新する。却下・承認済みでも、直して出し直せる。
 
+### Rego の雛形の検証
+
+`pr_draft.py` が作る Rego (`policy/<slug>.rego` と `_test.rego`) は、`opa check --v1-compatible` と `opa test --v1-compatible` が通ることを確認している (OPA 1.23.3)。
+パッケージ名は、数字始まりや予約語 (`null` / `true`) を避けるため、必ず `g_` を付ける。規則名は、Rego の文字列に入れる前に、引用符・バックスラッシュ・改行をエスケープする。
+`OPA_BIN=/path/to/opa python3 -m pytest tests` で、`opa` による検証も走る (`opa` が無いときは、その 1 件だけ飛ばす)。
+
 ## スキーマの互換性チェック (`schema_compat.py`)
 
 承認する人の材料として、Avro スキーマの互換性を、決定論で判定する (AI は使わない)。

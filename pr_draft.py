@@ -3,6 +3,7 @@
 作るのは下書きだけ: ファイル一式・ブランチ名・PR のタイトルと本文。PR の作成と push は、承認後に、承認制のチャットボットが行う。
 ルールの中身 (何を禁止するか) は、繰り返された指摘だけからは決められないので、雛形と「人が決める点」を明示する。仮定で埋めない。
 """
+import json
 import re
 
 REPO_HINT = {"ci_policy": "policy (OPA / Rego) を置くリポジトリ", "template": "Developer Hub のテンプレートのリポジトリ", "agent_spec": "datamesh-ai-agent-platform (エージェントの出力仕様)"}
@@ -22,8 +23,18 @@ def _evidence(c):
     return "\n".join(lines)
 
 
+def _pkg(sl):
+    """Rego のパッケージ名。数字で始まる名前・予約語 (null / true など) を避けるため、必ず g_ を付ける。"""
+    return "g_" + sl.replace("-", "_")
+
+
+def _q(v):
+    """Rego の文字列の中身に入れる。引用符・バックスラッシュ・改行を、JSON のエスケープにする (Rego の文字列と同じ規則)。"""
+    return json.dumps(str(v), ensure_ascii=False)[1:-1]
+
+
 def _rego(c, sl):
-    return """# 下書き: %(rule)s の再発 (%(n)d 回) を防ぐポリシーの雛形。条件は、人が決めて書く。
+    return """# 下書き: %(rulec)s の再発 (%(n)d 回) を防ぐポリシーの雛形。条件は、人が決めて書く。
 # input の構造は、まだ決まっていない (data-product.yaml を JSON にしたものを想定)。人が決める。
 package datamesh.guardrails.%(pkg)s
 
@@ -34,7 +45,7 @@ deny contains msg if {
 	false
 	msg := "%(rule)s: <違反の説明を書く>"
 }
-""" % dict(rule=c["rule"], n=c["count"], pkg=sl.replace("-", "_"))
+""" % dict(rule=_q(c["rule"]), rulec=" ".join(str(c["rule"]).split()), n=c["count"], pkg=_pkg(sl))
 
 
 def _rego_test(c, sl):
@@ -49,7 +60,7 @@ test_valid_input_is_not_denied if {
 }
 
 # TODO(人が決める): test_<違反の種類>_is_denied を、再発した実例から作る。
-""" % dict(pkg=sl.replace("-", "_"))
+""" % dict(pkg=_pkg(sl))
 
 
 def _doc(c, sl):
