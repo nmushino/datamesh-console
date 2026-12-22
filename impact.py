@@ -91,3 +91,36 @@ def analyze(start, products, apps, terms, direction="downstream"):
     return dict(start=start, resolved=starts, direction=direction, total=sum(len(v) for k, v in nodes.items() if k != "term"),
                 topics=nodes["topic"], products=nodes["product"], apps=nodes["app"], terms=nodes["term"],
                 terms_missing_in_om=[t["name"] for t in nodes["term"] if not t["in_om_graph"]])
+
+
+# ---- 承認画面に添える (提案の保存内容は変えない。読み出すときに付ける) ----
+def proposal_start(p):
+    """提案の種類ごとに、影響をたどる起点を決める。決められなければ None。"""
+    k, key = p.get("kind"), str(p.get("key") or "")
+    if k in ("topic_added", "topic_removed"): return key
+    if k in ("schema_changed", "schema_added"):
+        a = key.split("@", 1)[0]
+        for suf in ("-value", "-key"):
+            if a.endswith(suf): return a[: -len(suf)]
+        return a
+    if k == "api_change": return key.split("@", 1)[0]
+    if k == "app_gone": return key
+    if k == "topic_onboarding": return (p.get("event") or {}).get("source_topic") or None
+    return None
+
+
+def summary(r, limit=30):
+    cut = lambda xs: [x["id"] for x in xs][:limit]
+    return dict(start=r["start"], direction=r["direction"], total=r["total"], products=cut(r["products"]), apps=cut(r["apps"]),
+                terms=[t["name"] for t in r["terms"]][:limit], terms_missing_in_om=r["terms_missing_in_om"][:limit])
+
+
+def attach(proposals, products, apps, terms):
+    """承認待ちの提案に `impact` (下流の要約) を付ける。起点が決められない・見つからない提案には付けない。"""
+    for p in proposals:
+        if p.get("status") != "open": continue
+        s = proposal_start(p)
+        if not s: continue
+        try: p["impact"] = summary(analyze(s, products, apps, terms))
+        except ValueError: pass
+    return proposals

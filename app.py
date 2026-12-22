@@ -1720,6 +1720,12 @@ class H(BaseHTTPRequestHandler):
             if not (q.get("status") or q.get("needs_llm")):          # 全件を返すときだけ、承認待ちに、似た過去の判断を付ける
                 import knowledge
                 knowledge.attach(ps)
+            try:
+                import impact
+                try: terms = glossary_terms()
+                except Exception as e: terms = []; print("WARN: impact: 用語を取得できません:", type(e).__name__)
+                impact.attach(ps, DEF["products"], DEF["apps"] + load_extra_apps(), terms)      # 承認の材料: 影響を受ける下流 (保存はしない)
+            except Exception as e: print("WARN: impact attach:", type(e).__name__, e)
             return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]))).encode(), "application/json")
         if self.path.startswith("/api/samples/"):
             import samples
