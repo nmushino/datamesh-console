@@ -1614,6 +1614,9 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/status"): return self.send(200, json.dumps(snapshot()).encode(), "application/json")
         if self.path == "/api/auth-config":
             return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",")[0] or "chat-ui"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/jsonld":        # カタログを JSON-LD で返す (読み取り専用。ODS の Metadata Exchange 向けの形)
+            import jsonld
+            return self.send(200, json.dumps(jsonld.to_jsonld(catalog()), ensure_ascii=False).encode(), "application/ld+json; charset=utf-8")
         if self.path.startswith("/catalog/dataproducts.yaml"): return self.send(200, catalog_yaml(), "text/yaml; charset=utf-8")
         if self.path.split("?")[0] == "/api/kpi":           # 自己成長の KPI (週ごと)
             import feedback
