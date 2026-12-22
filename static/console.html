@@ -171,7 +171,7 @@ function pageAlerts(){const l=issues().filter(i=>i.lv=="warn"||i.lv=="unknown").
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › アラート</div><h1>アラート</h1><p class="sub">注意が必要な状態 (鮮度切れ・未取得) ${l.length} 件</p>${issueTable(l,"現在アラートはありません。")}`;bindGo()}
 
 function pageChanges(){
-  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 変更検知</div><h1>変更検知</h1><div id="proposals"></div>`;loadProposals()}
+  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 変更検知</div><h1>変更検知</h1><div class="card" style="margin-bottom:8px"><div class="mut">過去の判断を探す (承認・却下・解消の記録。題・詳細・理由・対象を、語 (空白区切り) で検索)</div><div style="display:flex;gap:6px;margin-top:4px"><input id="casesq" placeholder="例: orders-in スキーマ" style="flex:1" onkeydown="if(event.key=='Enter')searchCases()"><button class="btn" onclick="searchCases()">検索</button></div><div id="casesout"></div></div><div id="proposals"></div>`;loadProposals()}
 /* ---- 監査ログ (admin のみ。orchestrator の /api/v1/audit を、ログイン済みのトークンで読む) ---- */
 const AUD_EV={auth_denied:["認証拒否","sec"],guardrail_input:["入力ガードレール","grd"],guardrail_output:["出力ガードレール","grd"],chat_request:["チャット送信","chat"],chat_response:["チャット応答","chat"],
   approval:["承認","apr"],proposal_decision:["提案の判断","apr"],tool_call:["ツール実行","tool"],topic_register:["トピック登録","cfg"],topic_unregister:["トピック登録解除","cfg"],
@@ -343,6 +343,12 @@ function schemaView(s){if(!s)return"";if(s.error&&!s.fields.length)return `<div 
   return `<div style="margin:6px 0"><div class="mut">スキーマ (Apicurio) · <code>${esc(s.artifact)}</code> · ${s.versions} バージョン · 互換性ルール ${s.rule?esc(s.rule)+" ("+(s.rule_scope=="artifact"?"成果物":"全体")+")":'<span style="color:var(--warn)">なし</span>'}</div>
     ${c?`<div style="margin:2px 0">直近の変更 (1 つ前 → 最新, ${esc(c.mode)}): ${c.compatible===null?'<span style="color:var(--warn)">'+esc(c.note)+"</span>":ok?'<b style="color:var(--ok)">互換</b>':'<b style="color:var(--down)">非互換</b>'}</div>${ng?`<ul style="margin:2px 0 2px 18px">${c.problems.map(x=>`<li><code>${esc(x.path)}</code> ${esc(x.message)} <span class="mut">(${esc(x.direction)})</span></li>`).join("")}</ul>`:""}`:'<div class="mut">比較できるバージョンが 1 つしかありません</div>'}
     ${s.fields.length?`<details style="margin:2px 0"><summary class="mut">項目 ${s.fields.length} 件${s.fields.some(f=>f.pii_suspect)?' · <span style="color:var(--warn)">PII の疑い '+s.fields.filter(f=>f.pii_suspect).length+" 件 (項目名からの推定。人が確認)</span>":""}</summary><ul style="margin:2px 0 2px 18px">${s.fields.map(f=>`<li><code>${esc(f.name)}</code> <span class="mut">${esc(f.type)}</span>${f.pii_suspect?' <span style="color:var(--warn)">PII?</span>':""}</li>`).join("")}</ul></details>`:""}</div>`}
+const OUT_LBL={approved:["承認","var(--ok)"],rejected:["却下","var(--down)"],resolved:["解消","var(--mut)"]};
+function caseRow(c){const [l,col]=OUT_LBL[c.outcome]||[c.outcome,"var(--mut)"];return `<li><b style="color:${col}">${esc(l)}</b> ${esc(c.title)} <span class="mut">· ${c.at?new Date(c.at).toLocaleDateString("ja-JP"):""}${c.risk?" · リスク "+esc(c.risk):""}${c.why&&c.why.length?" · "+c.why.map(esc).join("・"):""}</span>${c.reason?`<div class="mut" style="margin-left:2px">理由: ${esc(c.reason)}</div>`:""}</li>`}
+const similarView=p=>{const s=p.similar;if(!s||!s.cases.length)return"";return `<div style="margin:6px 0"><div class="mut">似た過去の判断 (記録からの検索。参考情報)${s.mixed?' · <span style="color:var(--warn)">承認と却下が混在しています。理由を読んでください</span>':""}</div><ul style="margin:2px 0 2px 18px">${s.cases.map(caseRow).join("")}</ul></div>`};
+async function searchCases(){const q=document.getElementById("casesq").value.trim(),el=document.getElementById("casesout");if(!q){el.innerHTML="";return}
+  let r;try{r=await fetch("/api/cases?q="+encodeURIComponent(q)).then(r=>r.json())}catch(e){el.innerHTML='<span class="mut">検索できませんでした</span>';return}
+  el.innerHTML=r.cases.length?`<ul style="margin:4px 0 0 18px">${r.cases.map(caseRow).join("")}</ul>`:'<span class="mut">該当する過去の判断はありません</span>'}
 function onboardView(p){const e=p.event,rv=p.review||{},c=rv.auto_checks||{},[rl,rc]=OB_RISK[rv.risk]||["-","var(--mut)"];if(!e)return"";
   const ck=v=>v===null||v===undefined?'<span class="mut">未確認</span>':v?'<span style="color:var(--ok)">OK</span>':'<span style="color:var(--down)">NG</span>';
   return `<div style="margin:6px 0"><div class="mut">依頼の内容 · リスク <b style="color:${rc}">${rl}</b></div>
@@ -389,6 +395,7 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
       ${p.kind=="api_change"?apiChangeView(p):""}
       ${p.kind=="topic_onboarding"?onboardView(p):""}
       ${p.kind=="schema_changed"&&p.review&&p.review.schema?schemaView(p.review.schema):""}
+      ${similarView(p)}
       ${p.pr_draft?prDraftView(p.pr_draft):""}
       ${p.facts?`<details style="margin:6px 0"><summary class="mut">解析結果 (事実)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(JSON.stringify(p.facts,null,1))}</pre></details><details style="margin:6px 0"><summary class="mut">Developer Hub 用 catalog-info.yaml (下書き)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.catalog_info||"")}</pre></details>`:""}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">

@@ -1596,6 +1596,10 @@ class H(BaseHTTPRequestHandler):
         if self.path.split("?")[0] == "/api/feedback":      # FeedbackEvent の集計と昇格候補
             import feedback
             return self.send(200, json.dumps(feedback.summary()).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/cases":         # 過去事例の検索 (承認・却下・解消の記録)
+            import knowledge, watch
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            return self.send(200, json.dumps(dict(cases=knowledge.search((q.get("q") or [""])[0], watch.list_proposals(), (q.get("kind") or [""])[0]))).encode(), "application/json")
         if self.path.split("?")[0] == "/api/proposals/metrics":     # 承認率・承認までの時間 (kind ごと)
             import watch
             return self.send(200, json.dumps(watch.metrics()).encode(), "application/json")
@@ -1603,6 +1607,9 @@ class H(BaseHTTPRequestHandler):
             import watch
             q =urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             ps = watch.list_proposals((q.get("status") or [None])[0], bool(q.get("needs_llm")))
+            if not (q.get("status") or q.get("needs_llm")):          # 全件を返すときだけ、承認待ちに、似た過去の判断を付ける
+                import knowledge
+                knowledge.attach(ps)
             return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]))).encode(), "application/json")
         if self.path.startswith("/api/samples/"):
             import samples
