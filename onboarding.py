@@ -311,13 +311,22 @@ def approved_for_site(site):
 
 def record_release(pid, status, message=""):
     """サイト側のリリースの報告。自動のやり直しはしないので、報告があった依頼は、一覧から外れる"""
-    if status not in ("synced", "failed", "blocked"):
-        raise ValueError("status は synced / failed / blocked のどれかです")
+    if status not in ("synced", "failed", "blocked", "merged"):
+        raise ValueError("status は synced / failed / blocked / merged のどれかです")
     with watch._LOCK:
         st = watch._load()
         p = next((x for x in st["proposals"] if x["id"] == pid and x["kind"] == "topic_onboarding"), None)
         if not p or p["status"] != "approved" or not (p.get("approval") or {}).get("deployable"):
             raise ValueError("対象の依頼が、承認済み (Sync 可) ではありません")
+        if status == "merged":                       # Sync 済みの依頼が、main に取り込まれた (サイト側が、Application を main に付け替えた)
+            rel = p.get("release") or {}
+            if rel.get("status") not in ("synced", "merged"):
+                raise ValueError("Sync 済みの依頼だけ、main への取り込みを報告できます")
+            rel.update(status="merged", merged_at=watch._now(), message=str(message or "")[:240])
+            p["release"] = rel; st["updated"] = watch._now(); watch._save(st)
+            return rel
+        if p.get("release"):
+            raise ValueError("すでに報告があります (%s)" % p["release"].get("status"))
         p["release"] = dict(status=status, message=str(message or "")[:240], at=watch._now())
         st["updated"] = watch._now()
         watch._save(st)
