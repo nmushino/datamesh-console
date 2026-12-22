@@ -458,7 +458,10 @@
       "produces": [
         "inventory-out"
       ],
-      "consumes": [],
+      "consumes": [
+        "inventory-in",
+        "dataproduct-component-stock-quantity"
+      ],
       "feeds": []
     },
     {
