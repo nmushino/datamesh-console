@@ -1614,6 +1614,15 @@ class H(BaseHTTPRequestHandler):
                 p = watch.enrich_api_change(str(b.get("id")), b)
                 return self.send(200 if p else 404, json.dumps(dict(ok=bool(p))).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/connections/refresh":   # 台帳を作り直す (アプリのソースを読むだけ。何も書き換えない)
+            if not self._apps_auth(): return
+            try:
+                import analyzer, ledger
+                tok = os.environ.get("GITHUB_TOKEN", "")
+                lg = ledger.build(DEF["apps"], lambda u: analyzer.fetch(u, tok), analyzer.analyze)
+                ledger.save(lg)
+                return self.send(200, json.dumps(dict(ok=True, apps=len(lg["apps"]), errors=[k for k, v in lg["apps"].items() if v.get("error")])).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/analyze":          # 人が画面から GitHub の URL を渡す (提案を作るだけ。反映は承認後)
             try:
                 import analyzer, watch, connection_check
@@ -1753,6 +1762,10 @@ class H(BaseHTTPRequestHandler):
                 if "mentions" in urllib.parse.urlparse(self.path).query: return self.send(200, json.dumps(dict(source="mentions", candidates=glossary.mention_candidates(glossary_terms(), "rest" if "mentions=rest" in urllib.parse.urlparse(self.path).query else "first")), ensure_ascii=False).encode(), "application/json")
                 return self.send(200, json.dumps(glossary.candidates(DEF["products"], glossary_terms(), glossary_lineage()), ensure_ascii=False).encode(), "application/json")
             except Exception as e: return self.send(502, json.dumps(dict(ok=False, error="OpenMetadata から用語を取得できません: " + type(e).__name__)).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/connections":    # 接続台帳と、宣言とのずれ (読み取り専用。提案にはしない)
+            import ledger
+            lg = ledger.load()
+            return self.send(200, json.dumps(dict(ledger=lg, drift=ledger.drift(DEF["apps"], lg)), ensure_ascii=False).encode(), "application/json")
         if self.path.split("?")[0] == "/api/impact":         # 影響分析: 起点 (Topic・プロダクト・アプリ・用語) の下流/上流をたどる (読み取り専用)
             import impact
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)

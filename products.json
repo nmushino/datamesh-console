@@ -390,6 +390,7 @@
       "name": "Web Shop",
       "type": "application",
       "purpose": "operational",
+      "source": "https://github.com/quarkusdroneshop/quarkusdroneshop-web",
       "domain": "sales",
       "team": "sales",
       "produces": [],
@@ -403,6 +404,7 @@
       "name": "Counter Service",
       "type": "application",
       "purpose": "operational",
+      "source": "https://github.com/quarkusdroneshop/quarkusdroneshop-counter",
       "domain": "sales",
       "team": "sales",
       "produces": [
@@ -416,6 +418,7 @@
       "name": "QDCA10 (組立)",
       "type": "application",
       "purpose": "operational",
+      "source": "https://github.com/quarkusdroneshop/quarkusdroneshop-qdca10",
       "domain": "fulfillment",
       "team": "fulfillment",
       "produces": [
@@ -433,6 +436,7 @@
       "name": "QDCA10pro (組立)",
       "type": "application",
       "purpose": "operational",
+      "source": "https://github.com/quarkusdroneshop/quarkusdroneshop-qdca10pro",
       "domain": "fulfillment",
       "team": "fulfillment",
       "produces": [
@@ -450,6 +454,7 @@
       "name": "Inventory Service",
       "type": "application",
       "purpose": "operational",
+      "source": "https://github.com/quarkusdroneshop/quarkusdroneshop-inventory",
       "domain": "inventory",
       "team": "inventory",
       "produces": [
@@ -465,6 +470,7 @@
       "name": "Home Office Backend",
       "type": "consumer",
       "purpose": "analytics",
+      "source": "https://github.com/quarkusdroneshop/quarkusdroneshop-homeoffice",
       "domain": "homeoffice",
       "team": "homeoffice",
       "produces": [],
