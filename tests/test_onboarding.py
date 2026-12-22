@@ -1,0 +1,69 @@
+import os, sys, tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+d = tempfile.mkdtemp()
+os.environ["WATCH_FILE"] = d + "/w.json"
+import pytest
+import watch as W
+import onboarding as O
+W.WATCH_FILE = d + "/w.json"
+DOMAINS = {"sales", "inventory"}
+
+
+@pytest.fixture(autouse=True)
+def clean():
+    if os.path.exists(W.WATCH_FILE): os.remove(W.WATCH_FILE)
+
+
+def req(**k):
+    return dict(dict(name="orders-fulfillment", domain="sales", owner="group:order-team", visibility="internal-restricted", purpose="出荷確定イベントの公開",
+                     site="A", source_topic="orders-in", contains_pii="no"), **k)
+
+
+def test_validation_rejects_bad_input():
+    for bad in (req(name="Bad_Name"), req(domain="nope"), req(owner="a b"), req(visibility="public"), req(purpose=""), req(site="Z"),
+                req(source_topic="bad topic"), req(output_topic="orders-x"), req(compatibility_mode="NONE"), req(contains_pii="maybe"), "x"):
+        with pytest.raises(ValueError): O.clean_request(bad, DOMAINS)
+    r = O.clean_request(req(), DOMAINS)
+    assert r["output_topic"] == "dataproduct-orders-fulfillment" and r["compatibility_mode"] == "BACKWARD"
+
+
+def _seed(topics=None, schemas=None):
+    st = W._load(); st["snapshot"] = {"kafka": {"A": topics} if topics is not None else {}, "registry": {"A": schemas} if schemas is not None else {}}; W._save(st)
+
+
+def test_checks_and_risk():
+    _seed(["orders-in"], {"orders-in-value": "1"})
+    p = O.ingest(req(), DOMAINS, set(), set())
+    c = p["review"]["auto_checks"]
+    assert c["topic_found"] is True and c["schema_found"] is True and c["name_free"] and p["review"]["risk"] == "low"
+    # 既存の利用者がいる / PII 不明 / Topic が無い / 名前衝突 は high、スナップショット無しは medium
+    assert O.ingest(req(name="a-1", existing_consumers=[{"name": "counter"}]), DOMAINS, set(), set())["review"]["risk"] == "high"
+    assert O.ingest(req(name="a-2", contains_pii="unknown"), DOMAINS, set(), set())["review"]["risk"] == "high"
+    assert O.ingest(req(name="a-3", source_topic="missing"), DOMAINS, set(), set())["review"]["auto_checks"]["topic_found"] is False
+    assert O.ingest(req(name="a-4"), DOMAINS, {"a-4"}, set())["review"]["risk"] == "high"
+    _seed()
+    assert O.ingest(req(name="a-5"), DOMAINS, set(), set())["review"]["risk"] == "medium"
+
+
+def test_draft_files_and_no_invented_values():
+    _seed(["orders-in"], {})
+    p = O.ingest(req(existing_consumers=[{"name": "counter", "usage": "注文の表示"}]), DOMAINS, set(), set())
+    d = p["pr_draft"]
+    paths = [f["path"] for f in d["files"]]
+    assert d["draft"] and d["branch"] == "dataproduct/orders-fulfillment"
+    assert "dataproducts/orders-fulfillment/data-product.yaml" in paths and "dataproducts/orders-fulfillment/README.md" in paths and any("/mappings/" in x for x in paths)
+    y = next(f["content"] for f in d["files"] if f["path"].endswith("data-product.yaml"))
+    assert "freshness_seconds: null" in y and "contains_pii: no" in y and '"counter"' in y      # SLA は決めていない
+    m = next(f["content"] for f in d["files"] if "/mappings/" in f["path"])
+    assert "rules: []" in m
+
+
+def test_resubmit_updates_open_and_reopens_rejected():
+    _seed(["orders-in"], {})
+    p1 = O.ingest(req(), DOMAINS, set(), set())
+    p2 = O.ingest(req(purpose="更新した目的"), DOMAINS, set(), set())
+    assert p1["id"] == p2["id"] and p2["event"]["purpose"] == "更新した目的" and len(W.list_proposals()) == 1
+    W.set_status(p1["id"], "rejected", note="x")
+    p3 = O.ingest(req(purpose="直して出し直し"), DOMAINS, set(), set())
+    assert p3["id"] == p1["id"] and p3["status"] == "open" and p3["event"]["purpose"] == "直して出し直し"

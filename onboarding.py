@@ -1,0 +1,186 @@
+"""既存の Kafka Topic を、データプロダクトにする依頼 (topic_onboarding) の受け口。
+
+- 入力 (確定値) は、画面または Developer Hub から受け取り、ここで厳しく検証する。AI に決めさせない (domain / owner / visibility / output_topic)。
+- 依頼は承認待ちの提案にする。承認 = 「PR を作ってよい」。PR の作成・Topic・ACL・OpenMetadata への反映は、承認後に、承認制のチャットボットと CD が行う。
+- 提案には、機械で確かめた項目 (auto_checks)・リスク・PR の下書き (data-product.yaml・マッピング雛形・根拠の文書) を付ける。
+  マッピングの中身 (項目の対応・変換) と PII の判定は、人が決める点として明示する。仮定で埋めない。
+"""
+import json, re
+
+import watch
+
+_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+_TOPIC = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$")
+_OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
+VISIBILITY = ("internal", "internal-restricted", "confidential")
+COMPAT = ("BACKWARD", "FORWARD", "FULL")
+PII = ("no", "yes", "unknown")
+
+
+def _s(v, n):
+    return v.strip()[:n] if isinstance(v, str) else ""
+
+
+def _int(v, lo, hi):
+    return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else None
+
+
+def clean_request(b, domains):
+    """検証して、整えた依頼を返す。不正なら ValueError (画面・API に、そのまま返す)。"""
+    if not isinstance(b, dict):
+        raise ValueError("JSON オブジェクトで送ってください")
+    name = _s(b.get("name"), 80)
+    if not _ID.match(name):
+        raise ValueError("name は英小文字・数字・ハイフンのみ、63 文字以内にしてください")
+    domain = _s(b.get("domain"), 40)
+    if domain not in domains:
+        raise ValueError("未知のドメインです: %s" % (domain or "(空)"))
+    owner = _s(b.get("owner"), 80)
+    if not _OWNER.match(owner):
+        raise ValueError("owner が不正です (例: group:order-platform-team)")
+    vis = _s(b.get("visibility"), 30)
+    if vis not in VISIBILITY:
+        raise ValueError("visibility は %s のいずれかです" % " / ".join(VISIBILITY))
+    purpose = _s(b.get("purpose"), 300)
+    if not purpose:
+        raise ValueError("purpose (公開の目的) を書いてください")
+    site = _s(b.get("site"), 1).upper()
+    if site not in ("A", "B", "C"):
+        raise ValueError("site は A / B / C です")
+    src = _s(b.get("source_topic"), 201)
+    if not _TOPIC.match(src):
+        raise ValueError("source_topic が不正です")
+    out = _s(b.get("output_topic"), 100) or "dataproduct-" + name
+    if not re.match(r"^dataproduct-[a-z0-9-]{1,80}$", out):
+        raise ValueError("output_topic は dataproduct- で始まる英小文字・数字・ハイフンにしてください")
+    comp = _s(b.get("compatibility_mode"), 10) or "BACKWARD"
+    if comp not in COMPAT:
+        raise ValueError("compatibility_mode は %s のいずれかです" % " / ".join(COMPAT))
+    pii = _s(b.get("contains_pii"), 10) or "unknown"
+    if pii not in PII:
+        raise ValueError("contains_pii は %s のいずれかです" % " / ".join(PII))
+    cons = []
+    for c in (b.get("existing_consumers") if isinstance(b.get("existing_consumers"), list) else [])[:20]:
+        if isinstance(c, dict) and _s(c.get("name"), 100):
+            cons.append(dict(name=_s(c.get("name"), 100), usage=_s(c.get("usage"), 200)))
+    sla = dict(freshness_seconds=_int((b.get("sla") or {}).get("freshness_seconds") if isinstance(b.get("sla"), dict) else None, 1, 10 ** 7),
+               availability_percent=(b["sla"].get("availability_percent") if isinstance(b.get("sla"), dict) and isinstance(b["sla"].get("availability_percent"), (int, float))
+                                     and not isinstance(b["sla"].get("availability_percent"), bool) and 0 < b["sla"]["availability_percent"] <= 100 else None))
+    return dict(name=name, domain=domain, owner=owner, visibility=vis, purpose=purpose, site=site, source_topic=src, output_topic=out,
+                compatibility_mode=comp, contains_pii=pii, existing_consumers=cons, sla=sla,
+                masked_sample_ref=_s(b.get("masked_sample_ref"), 300))
+
+
+def auto_checks(req, st, product_ids, outputs):
+    """機械で確かめる項目。取得できなかったものは None (未確認)。st は watch の状態 (snapshot の Kafka / スキーマ一覧)。"""
+    kafka = (st.get("snapshot", {}).get("kafka") or {}).get(req["site"])
+    reg = (st.get("snapshot", {}).get("registry") or {}).get(req["site"])
+    return dict(
+        topic_found=(req["source_topic"] in kafka) if kafka is not None else None,
+        schema_found=any(a.startswith(req["source_topic"]) for a in reg) if reg is not None else None,    # Apicurio の artifactId は <topic>-value などの形
+        name_free=req["name"] not in product_ids,
+        output_topic_free=req["output_topic"] not in outputs,
+        has_existing_consumers=bool(req["existing_consumers"]),
+        pii_decided=req["contains_pii"] != "unknown")
+
+
+def risk(req, checks):
+    """high: 既存の利用者がいる / PII 不明・あり / 公開名が衝突 / Topic が見つからない。medium: 機械で確認できない項目がある。"""
+    if checks["has_existing_consumers"] or req["contains_pii"] != "no" or not checks["name_free"] or not checks["output_topic_free"] or checks["topic_found"] is False:
+        return "high"
+    if checks["topic_found"] is None or checks["schema_found"] is not True:
+        return "medium"
+    return "low"
+
+
+def _q(v):
+    return json.dumps(v, ensure_ascii=False)       # JSON の文字列は、YAML のスカラーとして、そのまま有効
+
+
+def _yaml_product(r):
+    sla = r["sla"]
+    lines = ["apiVersion: dataproduct.io/v1alpha1", "kind: DataProduct", "metadata:", "  name: %s" % r["name"], "  domain: %s" % r["domain"], "  owner: %s" % _q(r["owner"]),
+             "  tags: [kafka, topic-onboarding]", "spec:", "  purpose: %s" % _q(r["purpose"]), "  visibility: %s" % r["visibility"],
+             "  inputs:", "    - kind: kafka-topic", "      site: %s" % r["site"], "      topic: %s" % _q(r["source_topic"]),
+             "  outputs:", "    - kind: kafka-topic", "      topic: %s" % _q(r["output_topic"]), "      schema_compatibility: %s" % r["compatibility_mode"],
+             "  pii:", "    contains_pii: %s      # unknown のままではマージしない (人が決める)" % r["contains_pii"]]
+    if r["masked_sample_ref"]:
+        lines.append("    masked_sample_ref: %s" % _q(r["masked_sample_ref"]))
+    lines += ["  sla:", "    freshness_seconds: %s" % (sla["freshness_seconds"] if sla["freshness_seconds"] is not None else "null    # 人が決める"),
+              "    availability_percent: %s" % (sla["availability_percent"] if sla["availability_percent"] is not None else "null    # 人が決める")]
+    if r["existing_consumers"]:
+        lines.append("  existing_consumers:    # 既存の利用の追認 (契約化) と、新規公開は分けて扱う")
+        for c in r["existing_consumers"]:
+            lines.append("    - {name: %s, usage: %s}" % (_q(c["name"]), _q(c["usage"])))
+    else:
+        lines.append("  existing_consumers: []")
+    return "\n".join(lines) + "\n"
+
+
+def _yaml_mapping(r):
+    return """# 下書き: %(src)s (%(site)s サイト) → %(out)s の項目の対応。中身は、人が決めて書く (AI の下書きを入れる場合も、レビュー必須)。
+mapping:
+  sourceTopic: %(sq)s
+  targetTopic: %(oq)s
+  rules: []        # TODO(人が決める): [{source: <項目>, target: <項目>, transform: <変換>, pii: <true|false>}]
+  # 事前条件 (入力の前提) と事後条件 (出力が必ず満たすこと) も、ここに書く
+  preconditions: []
+  postconditions: []
+""" % dict(src=r["source_topic"], site=r["site"], out=r["output_topic"], sq=_q(r["source_topic"]), oq=_q(r["output_topic"]))
+
+
+def _doc(r, checks, rk):
+    def mark(v):
+        return "未確認" if v is None else ("OK" if v else "NG")
+    return """# データプロダクト: %(name)s
+
+既存の Kafka Topic `%(src)s` (%(site)s サイト) を、データプロダクトとして公開する依頼 (Datamesh Console の topic_onboarding)。
+
+## 機械で確かめた項目
+- 元の Topic が存在する: %(t)s
+- スキーマ (Apicurio) がある: %(s)s
+- データプロダクト名が未使用: %(n)s
+- 出力 Topic 名が未使用: %(o)s
+- 既存の利用者: %(c)s
+- リスク: **%(rk)s**
+
+## 人が決める点 (仮定で埋めていない)
+- [ ] 項目の対応と変換 (`mappings/` の rules)
+- [ ] PII の有無と、マスクする項目 (contains_pii=%(pii)s)
+- [ ] SLA (鮮度・可用性)
+- [ ] 既存の利用者がいる場合: 追認 (契約化) と、新規公開の分け方、移行の手順
+- [ ] 1 Topic = 1 データプロダクトでよいか (複数 Topic の束ねや、ストリーム加工が要るか)
+""" % dict(name=r["name"], src=r["source_topic"], site=r["site"], t=mark(checks["topic_found"]), s=mark(checks["schema_found"]),
+           n=mark(checks["name_free"]), o=mark(checks["output_topic_free"]), c="あり (%d 件)" % len(r["existing_consumers"]) if r["existing_consumers"] else "なし",
+           rk=rk, pii=r["contains_pii"])
+
+
+def build_draft(r, checks, rk):
+    base = "dataproducts/%s" % r["name"]
+    return dict(target="dataproduct", repo_hint="データプロダクトの定義を置くリポジトリ", branch="dataproduct/%s" % r["name"], draft=True,
+                title="dataproduct: %s を追加する (下書き)" % r["name"],
+                body="## 概要\n既存の Kafka Topic `%s` (%s サイト) を、データプロダクト `%s` として公開する下書き PR。\n\n## レビューしてほしい点\n- 項目の対応・PII・SLA は、雛形のまま (人が決める)。決まるまでマージしない。\n- リスク: **%s**。詳細は `%s/README.md`。\n" % (r["source_topic"], r["site"], r["name"], rk, base),
+                files=[dict(path="%s/data-product.yaml" % base, content=_yaml_product(r)),
+                       dict(path="%s/mappings/%s-to-%s.yaml" % (base, re.sub(r"[^A-Za-z0-9._-]", "_", r["source_topic"])[:80], r["output_topic"]), content=_yaml_mapping(r)),
+                       dict(path="%s/README.md" % base, content=_doc(r, checks, rk))])
+
+
+def ingest(b, domains, product_ids, outputs):
+    """依頼を検証して、承認待ちの提案にする。同じデータプロダクト名の未処理の依頼は、1 件にまとめる。"""
+    r = clean_request(b, domains)
+    with watch._LOCK:
+        st = watch._load()
+        checks = auto_checks(r, st, product_ids, outputs)
+        rk = risk(r, checks)
+        prompt = "承認済みのデータプロダクト化の依頼 %s (元の Topic: %s) について、提案の pr_draft のとおりに、下書き (Draft) の PR を作成してください。ブランチ: dataproduct/%s。項目の対応・PII・SLA は雛形のままにし、マージはしないでください。" % (r["name"], r["source_topic"], r["name"])
+        watch._rearm(st, "topic_onboarding", "-", r["name"])      # 却下・承認済みの同名の依頼は、直して出し直せる
+        p = watch._add(st, "topic_onboarding", "-", r["name"], "%s (元の Topic: %s)" % (r["name"], r["source_topic"]),
+                       "既存の Topic %s (%sサイト) を、データプロダクト %s として公開する依頼です。承認すると、下書き (Draft) の PR を作ってよい、という意味になります。項目の対応・PII・SLA は、PR のレビューで人が決めます。" % (r["source_topic"], r["site"], r["name"]),
+                       targets=("developerhub", "openmetadata"), prompt=prompt)
+        if p["status"] == "open":                                  # 未処理の同名の依頼は、最新の内容に更新する
+            p["event"] = r
+            p["review"] = dict(risk=rk, auto_checks=checks)
+            p["pr_draft"] = build_draft(r, checks, rk)
+            st["updated"] = watch._now()
+            watch._save(st)
+        return p

@@ -64,3 +64,14 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 | `median_decision_seconds` | 提案から承認・却下までの中央値 | **近似**。データプロダクト化のリードタイムではない |
 
 エージェントが PR を作るところ・Kafka Topic のオンボーディングは未稼働なので、それらの正式な指標は `not_measured` に書いて、出していない。
+
+## 既存 Kafka Topic のデータプロダクト化 (`onboarding.py`)
+
+既存の Topic を、データプロダクトとして公開する依頼を受け、承認待ちの提案 `topic_onboarding` にする。承認 = 「下書き (Draft) の PR を作ってよい」。Topic・ACL・OpenMetadata への反映は、PR のマージ後に、権限を分けた CD が行う。
+
+- 受け口: `POST /api/watch/topic-onboarding` (`X-Console-Token`。Developer Hub・CI 用)。画面の「既存の Kafka Topic をデータプロダクトにする」フォームは `POST /api/topic-onboarding` (提案を作るだけ。`/api/analyze` と同じ扱い)。
+- 確定値は、検証して受け取る。AI に決めさせない: `name` `domain` (既存のドメインのみ) `owner` `visibility` (`internal` / `internal-restricted` / `confidential`) `purpose` `site` (A/B/C) `source_topic` `output_topic` (既定 `dataproduct-<name>`) `compatibility_mode` (`BACKWARD` / `FORWARD` / `FULL`)。任意: `contains_pii` (`no` / `yes` / `unknown`) `existing_consumers` `sla` `masked_sample_ref`。
+- 機械で確かめる項目 (`review.auto_checks`): 元の Topic が存在するか・スキーマ (Apicurio) があるか・名前と出力 Topic が未使用か (取得できなかったものは「未確認」)。
+- リスク: 既存の利用者がいる / PII が不明か「あり」 / 名前の衝突 / 元の Topic が無い → `high`。確認できない項目がある → `medium`。
+- PR の下書き (`pr_draft`): `dataproducts/<name>/` に `data-product.yaml`・`mappings/*.yaml`・`README.md`。項目の対応・PII・SLA・既存の利用者の扱いは、雛形のまま「人が決める点」として残す (仮定で埋めない)。
+- 同じ名前の未処理の依頼は、最新の内容に更新する。却下・承認済みでも、直して出し直せる。
