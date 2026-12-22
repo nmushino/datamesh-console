@@ -7,6 +7,7 @@ import re, html
   KAFKA_BOOTSTRAP=host:9092 (kafka-python が入っている場合のみ。トピックの件数/鮮度)
 """
 import json, os, time, threading, urllib.request, urllib.parse, urllib.error, concurrent.futures as cf
+import onboarding as _onb
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1312,6 +1313,9 @@ def skupper_detail():
     _sk_cache = (time.time(), res)
     return res
 
+_ONB_LIMIT = _onb.RateLimiter()
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body, ct):
@@ -1446,8 +1450,15 @@ class H(BaseHTTPRequestHandler):
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path in ("/api/watch/topic-onboarding", "/api/topic-onboarding"):   # 既存 Topic のデータプロダクト化の依頼。提案を作るだけ (反映は承認後)。前者は Developer Hub / CI (トークン必須)、後者は画面のフォーム (/api/analyze と同じ扱い)
             if self.path.startswith("/api/watch/") and not self._apps_auth(): return
+            import onboarding
+            n = int(self.headers.get("Content-Length", 0) or 0)
+            if n > onboarding.MAX_BODY:
+                return self.send(413, json.dumps(dict(ok=False, error="依頼が大きすぎます (上限 %d バイト)" % onboarding.MAX_BODY)).encode(), "application/json")
+            who = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip() or self.client_address[0]
+            if not _ONB_LIMIT.allow(who):
+                return self.send(429, json.dumps(dict(ok=False, error="依頼が多すぎます。しばらく待ってから出し直してください")).encode(), "application/json")
             try:
-                import onboarding, samples
+                import samples
                 cat = catalog()
                 b = self._json_body()
                 src = str((b or {}).get("source_topic") or "") if isinstance(b, dict) else ""

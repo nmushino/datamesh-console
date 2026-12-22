@@ -114,3 +114,19 @@ def test_schema_changed_proposal_gets_compat_review(monkeypatch):
     assert ps["A"]["review"]["schema"]["check"]["compatible"] is False and "review" not in ps["B"]
     monkeypatch.setattr(schema_compat, "fetch", lambda *a, **k: (_ for _ in ()).throw(AssertionError("再取得しない")))
     W.enrich_schema_changes(lambda s: "http://reg" if s == "A" else "")      # 付いた A は再取得しない (B は Registry が無いので、何もしない)
+
+
+def test_rate_limiter():
+    rl = O.RateLimiter(per_key=2, total=3, window=60)
+    assert rl.allow("a", 0) and rl.allow("a", 1)
+    assert not rl.allow("a", 2)                 # 同じ相手は 2 回まで
+    assert rl.allow("b", 3)
+    assert not rl.allow("c", 4)                 # 全体は 3 回まで
+    assert rl.allow("a", 100)                   # 窓が過ぎれば戻る
+
+
+def test_open_cap(monkeypatch):
+    st = dict(proposals=[dict(kind="topic_onboarding", status="open", key="x%d" % i) for i in range(O.MAX_OPEN)])
+    monkeypatch.setattr(W, "_load", lambda: st)
+    with pytest.raises(ValueError):
+        O.ingest(dict(name="new-one", domain="sales", owner="group:t", purpose="p", visibility="internal", site="A", source_topic="orders-in"), {"sales"}, set(), set())

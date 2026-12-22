@@ -5,6 +5,7 @@
 - 提案には、機械で確かめた項目 (auto_checks)・リスク・PR の下書き (data-product.yaml・マッピング雛形・根拠の文書) を付ける。
   マッピングの中身 (項目の対応・変換) と PII の判定は、人が決める点として明示する。仮定で埋めない。
 """
+import threading, time
 import json, re
 
 import schema_compat
@@ -183,6 +184,30 @@ def build_draft(r, checks, rk, affected=()):
                        dict(path="%s/README.md" % base, content=_doc(r, checks, rk, affected))])
 
 
+MAX_BODY = 20000          # 依頼 1 件の本文の上限 (バイト)。正しい依頼は 2 KB 程度
+MAX_OPEN = 30             # 未処理の依頼の上限。超えたら、人が捌くまで受け付けない
+
+
+class RateLimiter:
+    """受け口 (認証なし) への連投を止める、単純な窓方式。key ごとと、全体の両方で数える。"""
+    def __init__(self, per_key=10, total=30, window=60):
+        self.per_key, self.total, self.window = per_key, total, window
+        self._hits = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key, now=None):
+        now = time.time() if now is None else now
+        with self._lock:
+            for k in list(self._hits):
+                self._hits[k] = [t for t in self._hits[k] if now - t < self.window]
+                if not self._hits[k]: del self._hits[k]
+            if sum(len(v) for v in self._hits.values()) >= self.total: return False
+            h = self._hits.setdefault(key, [])
+            if len(h) >= self.per_key: return False
+            h.append(now)
+            return True
+
+
 def ingest(b, domains, product_ids, outputs, registry_url="", affected=()):
     """依頼を検証して、承認待ちの提案にする。同じデータプロダクト名の未処理の依頼は、1 件にまとめる。"""
     r = clean_request(b, domains)
@@ -190,6 +215,9 @@ def ingest(b, domains, product_ids, outputs, registry_url="", affected=()):
     affected = sorted(set(str(x)[:100] for x in affected))[:30]
     with watch._LOCK:
         st = watch._load()
+        opened = [x for x in st["proposals"] if x["kind"] == "topic_onboarding" and x["status"] == "open"]
+        if len(opened) >= MAX_OPEN and not any(x["key"] == r["name"] for x in opened):
+            raise ValueError("未処理の依頼が %d 件を超えています。承認か却下で減らしてから、出し直してください" % MAX_OPEN)
         checks = auto_checks(r, st, product_ids, outputs, schema, affected)
         rk = risk(r, checks)
         prompt = "承認済みのデータプロダクト化の依頼 %s (元の Topic: %s) について、提案の pr_draft のとおりに、下書き (Draft) の PR を作成してください。ブランチ: dataproduct/%s。項目の対応・PII・SLA は雛形のままにし、マージはしないでください。" % (r["name"], r["source_topic"], r["name"])
