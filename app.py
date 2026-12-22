@@ -1608,12 +1608,13 @@ class H(BaseHTTPRequestHandler):
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/analyze":          # 人が画面から GitHub の URL を渡す (提案を作るだけ。反映は承認後)
             try:
-                import analyzer, watch
+                import analyzer, watch, connection_check
                 b = self._json_body()
                 url = str(b.get("url", "")).strip()
                 facts = analyzer.analyze(analyzer.fetch(url, os.environ.get("GITHUB_TOKEN", "")))
                 app = analyzer.draft(facts, url)
-                p = watch.add_analysis(url, app, facts, analyzer.catalog_info(app, facts, url))
+                conn = connection_check.check(facts, watch.site_topics())   # 規則で決まる検査 (何も変えない)
+                p = watch.add_analysis(url, app, facts, analyzer.catalog_info(app, facts, url), conn)
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"])).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/enrich":
