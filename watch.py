@@ -447,16 +447,24 @@ def suggest(pid, consumes, note):
         return p
 
 
-def add_analysis(url, app, facts, cinfo):
-    """Git の URL を解析した結果を、承認待ちの提案にする。"""
+def site_topics():
+    """watcher (sense) が集めた、サイトごとの Kafka トピック名 ({"A": [...], ...})。"""
+    with _LOCK:
+        return dict(_load()["snapshot"].get("kafka", {}))
+
+
+def add_analysis(url, app, facts, cinfo, conn=None):
+    """Git の URL を解析した結果を、承認待ちの提案にする。conn は接続の検査の結果 (connection_check.check)。"""
     with _LOCK:
         st = _load()
         p = _add(st, "app_analysis", "-", url, "Quarkus アプリを解析しました: %s" % app["name"],
-                 "%s を解析しました。内容を確認し、承認するとマップに追加します。OpenMetadata / Developer Hub への反映は、下の依頼文と catalog-info.yaml を使います。" % url,
+                 "%s を解析しました。内容を確認し、承認するとマップに追加します。OpenMetadata / Developer Hub への反映は、下の依頼文と catalog-info.yaml を使います。" % url
+                 + ("".join("\n【接続の検査】%s" % c["text"] for c in conn) if conn else ""),
                  action=dict(type="register_app", app=app), targets=("datamesh-console", "openmetadata", "developerhub"), needs_llm=True,
                  prompt="次の Quarkus アプリを OpenMetadata に登録してください。アプリ: %s / ソース: %s / 使うトピック: %s / 出すトピック: %s" % (
                      app["id"], url, ", ".join(x["topic"] for x in facts["kafka"]["consumes"]) or "なし", ", ".join(x["topic"] for x in facts["kafka"]["produces"]) or "なし"))
         p["facts"] = facts
+        p["connection"] = conn or []
         p["catalog_info"] = cinfo
         p["needs_llm"] = p.get("llm_note") is None
         p["status"] = "open"

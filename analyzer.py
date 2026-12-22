@@ -60,7 +60,7 @@ def _flat_yaml(txt):
         if not ln.strip() or ln.lstrip().startswith("#"):
             continue
         ind = len(ln) - len(ln.lstrip())
-        m = re.match(r"\s*([\w.\-\"'\[\]]+):\s*(.*)$", ln)
+        m = re.match(r"\s*([\w.\-\"'\[\]%]+):\s*(.*)$", ln)
         if not m:
             continue
         while stack and stack[-1][0] >= ind:
@@ -88,7 +88,29 @@ def _props(files):
         else:
             for k, v in _flat_yaml(txt).items():
                 p.setdefault(k, v)
-    return p
+    for k, v in list(p.items()):          # 本番の設定 (%prod.) を、同じキーの設定より優先する
+        if k.startswith("%prod."):
+            p[k[len("%prod."):]] = v
+    return {k: v for k, v in p.items() if not k.startswith("%")}
+
+
+def resolve(v):
+    """${名前:既定値} は既定値にする。既定値のない ${名前} は None (環境変数の実際の値を見ないと分からない)。"""
+    if v is None:
+        return None
+    m = re.fullmatch(r"\$\{[^}:]+:([^}]*)\}", v.strip())
+    if m:
+        return m.group(1)
+    return None if "${" in v else v
+
+
+def bootstrap_site(props, direction, channel):
+    """チャネルが使う Kafka のサイト (A/B/C)。bootstrap.servers の環境変数名 (ASITE_ / BSITE_ / CSITE_) で決める。分からなければ ""。"""
+    for k in ("mp.messaging.%s.%s.bootstrap.servers" % (direction, channel), "kafka.bootstrap.servers"):
+        m = re.search(r"\$\{([ABC])SITE_", props.get(k, ""))
+        if m:
+            return m.group(1)
+    return ""
 
 
 def _deps(files):
@@ -117,7 +139,10 @@ def analyze(files):
     for n, t in java.items():
         incoming |= set(re.findall(r'@Incoming\(\s*"([^"]+)"', t))
         outgoing |= set(re.findall(r'@Outgoing\(\s*"([^"]+)"', t))
-        outgoing |= set(re.findall(r'@Channel\(\s*"([^"]+)"', t))
+        for ch in re.findall(r'@Channel\(\s*"([^"]+)"', t):    # @Channel は、読む側 (Multi の注入) のこともある。設定が incoming だけなら書く側にしない
+            if any(k.startswith("mp.messaging.incoming.%s." % ch) for k in props) and not any(k.startswith("mp.messaging.outgoing.%s." % ch) for k in props):
+                continue
+            outgoing.add(ch)
         tables |= set(re.findall(r'@Table\(\s*name\s*=\s*"([^"]+)"', t))
         if "@Entity" in t and not re.search(r"@Table", t):
             m = re.search(r"class\s+(\w+)", t)
@@ -134,13 +159,15 @@ def analyze(files):
     topics = {"consumes": [], "produces": []}
     for d, chans, key in (("incoming", incoming, "consumes"), ("outgoing", outgoing, "produces")):
         for ch in sorted(chans):
-            topics[key].append(dict(channel=ch, topic=props.get("mp.messaging.%s.%s.topic" % (d, ch), ch)))
+            raw = props.get("mp.messaging.%s.%s.topic" % (d, ch), ch)
+            topics[key].append(dict(channel=ch, topic=resolve(raw) or raw, resolved=resolve(raw) is not None, site=bootstrap_site(props, d, ch)))
     for k, v in props.items():           # アノテーションに出てこない設定だけのチャネルも拾う
         m = re.match(r"mp\.messaging\.(incoming|outgoing)\.([^.]+)\.topic$", k)
         if m:
             key = "consumes" if m.group(1) == "incoming" else "produces"
-            if v not in [x["topic"] for x in topics[key]]:
-                topics[key].append(dict(channel=m.group(2), topic=v))
+            t = resolve(v) or v
+            if t not in [x["topic"] for x in topics[key]]:
+                topics[key].append(dict(channel=m.group(2), topic=t, resolved=resolve(v) is not None, site=bootstrap_site(props, m.group(1), m.group(2))))
     db = {k: v for k, v in props.items() if k.startswith("quarkus.datasource") and "password" not in k and "username" not in k}
     ext_urls = sorted({v for k, v in props.items() if (".url" in k or k.endswith("/mp-rest/url")) and v.startswith("http")})
     openapi = next((n for n in files if re.search(r"openapi\.(ya?ml|json)$", n) and "src/test" not in n), "")
