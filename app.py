@@ -1475,6 +1475,14 @@ class H(BaseHTTPRequestHandler):
                 p = watch.ingest_api_change(self._json_body())
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None, skipped=p is None)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/topics":      # watcher (sense) が読んだ Kafka のトピック名の一覧。差分から提案を作るだけ
+            if not self._apps_auth(): return
+            try:
+                import watch
+                b = self._json_body()
+                n = watch.ingest_topics(str(b.get("site", "")), b.get("topics"))
+                return self.send(200, json.dumps(dict(ok=True, topics=n)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/registry":      # watcher (sense) が読んだ Apicurio のスキーマ一覧。差分から提案を作るだけ (反映は承認後)
             if not self._apps_auth(): return
             try:
