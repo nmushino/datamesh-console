@@ -494,7 +494,7 @@ async function chatLive(){if(CHAT.live)return;CHAT.live=true;const c=await authC
   const tk=await ensureToken();if(!tk)return;       // ログインしていなければ通知は購読しない (ログイン後に画面が読み込まれたとき開始)
   const H={Authorization:"Bearer "+tk},get=u=>fetch(c.apiUrl+u,{headers:H}).then(r=>r.ok?r.json():{}).catch(()=>({}));
   CHAT.notes=(await get("/api/v1/notifications/recent")).notifications||[];taskMerge((await get("/api/v1/scheduled-tasks/recent")).tasks||[]);drawTasks();
-  chatSse("/api/v1/notifications/stream",n=>{CHAT.notes=[n,...CHAT.notes].slice(0,50);CHAT.unread++;drawBell()});
+  chatSse("/api/v1/notifications/stream",n=>{/* ストリームは、接続のたびに、過去の通知を再送する。隠した通知と、一覧に既にある同じ通知は、未読に数えない */const k=noteKey(n),hid=new Set(LSG("dm.hiddenNotes",[])).has(k),dup=CHAT.notes.some(x=>noteKey(x)===k);if(!dup)CHAT.notes=[n,...CHAT.notes].slice(0,50);if(!dup&&!hid)CHAT.unread++;drawBell()});
   chatSse("/api/v1/scheduled-tasks/stream",t=>{taskMerge([t]);drawTasks()})}
 // ---- 管理者向けの設定 (ヘッダーの設定の「ツール権限」「利用制限」タブに表示。admin のログインが必要) ----
 const POLR=[["all","全員"],["admin","admin のみ"],["roles","ロール指定"],["deny","禁止"]],POLM=[["enforce","拒否する"],["monitor","記録だけ (拒否しない)"],["off","無効"]];
