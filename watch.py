@@ -162,6 +162,21 @@ def diff_registry(st, site, arts):
                  targets=("openmetadata",), prompt="%sサイトのスキーマ %s が更新されました。OpenMetadata の定義を更新してください。" % (site, a))
 
 
+def ingest_registry(site, arts, registry_of):
+    """watcher (sense) が読んだ Apicurio のスキーマ一覧 ({artifactId: modifiedOn}) を受け、差分から提案を作る。
+    Console 自身の巡回 (collect_own) と同じ diff_registry を使うので、両方が動いていても、同じ変更の提案は 1 件にまとまる。"""
+    if site not in ("A", "B", "C"): raise ValueError("site は A / B / C です")
+    if not isinstance(arts, dict) or len(arts) > 5000: raise ValueError("artifacts は 5000 件までのオブジェクトです")
+    clean = {_s(k, 200): _s(v, 80) for k, v in arts.items() if isinstance(k, str) and isinstance(v, (str, int, float, type(None)))}
+    with _LOCK:
+        st = _load()
+        diff_registry(st, site, clean)
+        st["updated"] = _now()
+        _save(st)
+    enrich_schema_changes(registry_of)
+    return len(clean)
+
+
 # ---------------- 公開 API ----------------
 def ingest_k8s(site, data, apps):
     with _LOCK:
@@ -212,7 +227,7 @@ def collect_own(sites, registry_of, bootstrap_of):
             except Exception:
                 pass
         r = registry_of(s)
-        if r:
+        if r and os.environ.get("CONSOLE_SCAN_REGISTRY", "1") == "1":      # 0 にすると、スキーマの巡回は watcher (sense) だけが行う
             try:
                 with urllib.request.urlopen(r + "/apis/registry/v2/search/artifacts?limit=500&orderby=name", timeout=8) as f:
                     arts[s] = {a["id"]: a.get("modifiedOn") or a.get("modifiedBy") or "" for a in json.loads(f.read()).get("artifacts", [])}
