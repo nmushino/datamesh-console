@@ -177,3 +177,59 @@ def summary():
                 recurring_issue_rate=round(recurring / len(win), 3) if win else None,       # 窓内で 2 回以上起きたルールの件数 / 全件数 (下がれば効いている)
                 by_rule=dict(sorted(by.items(), key=lambda kv: -kv[1])[:20]), candidates=candidates(ev),
                 recent=sorted(ev, key=lambda e: -e["ts"])[:50])
+
+
+# ---------------- 自己成長の KPI (直近 N 週。7 日ごとの窓) ----------------
+_OK_STATUS = ("Succeeded", "Completed", "")
+
+
+def _med(a):
+    a = sorted(a)
+    return a[len(a) // 2] if a else None
+
+
+def kpi(weeks=8, now=None):
+    """週ごとの指標。分母が 0 の指標は None (画面は「データ不足」)。
+    近似の指標を含む (正式な定義はコメント参照)。エージェントの PR は、まだ無いため、PR 単位の指標は出せない。"""
+    now = (now or _now()) + 1        # 直近の窓に、今この瞬間のイベントも含める (窓は [開始, 終了) のため)
+    W = 7 * 86400 * 1000
+    wk = max(1, min(int(weeks), 26))
+    starts = [now - (wk - i) * W for i in range(wk)]
+    with _LOCK:
+        events = _load()["events"]
+    with watch._LOCK:
+        props = watch._load()["proposals"]
+
+    def win(i, t):
+        return starts[i] <= t < starts[i] + W
+
+    out = []
+    for i, s in enumerate(starts):
+        ev = [e for e in events if win(i, e["ts"])]
+        by = {}
+        for e in ev:
+            by[e["ruleOrGateId"]] = by.get(e["ruleOrGateId"], 0) + 1
+        recur = sum(n for n in by.values() if n >= 2)
+        api = [p for p in props if p.get("kind") == "api_change" and win(i, p.get("created", 0))]
+        ok = [p for p in api if (p.get("event") or {}).get("changeType") != "detect-failed" and (p.get("event") or {}).get("pipelineStatus", "") in _OK_STATUS]
+        dec = [p["decision"] for p in props if p.get("decision") and win(i, p["decision"].get("at", 0))]
+        llm = [d["llm"] for d in dec if d.get("llm")]
+        unch = [x for x in llm if x.get("outcome") == "unchanged"]
+        out.append(dict(
+            start=s, events=len(ev),
+            recurring_issue_rate=round(recur / len(ev), 3) if ev else None,                     # 同じルールの指摘が、窓内で 2 回以上だった割合
+            detect_ci_success_rate=round(len(ok) / len(api), 3) if api else None,               # 近似: API 変更の検知 CI が成功した割合 (エージェントの PR の「初回 CI 通過率」ではない)
+            llm_match_rate=round(len(unch) / len(llm), 3) if llm else None,                     # AI の提案が修正なしで承認された割合
+            llm_avg_edits=round(sum(x.get("edits", 0) for x in llm) / len(llm), 2) if llm else None,   # 近似: 人が直した件数の平均 (「人間の修正量」)
+            median_decision_seconds=_med([d["seconds"] for d in dec if d.get("seconds") is not None]),   # 近似: 提案から承認・却下までの時間 (「オンボーディングのリードタイム」ではない)
+            decided=len(dec), llm_decided=len(llm)))
+    promo = [p for p in props if p.get("kind") == "rule_promotion"]
+    top = {}
+    for e in events:
+        if e["ts"] >= starts[0]:
+            top[e["ruleOrGateId"]] = top.get(e["ruleOrGateId"], 0) + 1
+    return dict(weeks=out, window_days=7,
+                promotions=dict(open=sum(p["status"] == "open" for p in promo), approved=sum(p["status"] == "approved" for p in promo),
+                                rejected=sum(p["status"] == "rejected" for p in promo)),
+                top_rules=sorted(top.items(), key=lambda kv: -kv[1])[:10],
+                not_measured=["エージェントが作った PR の初回 CI 通過率 (PR を作るエージェントが未稼働)", "データプロダクト化のリードタイム (オンボーディング機能が未実装)"])

@@ -1573,6 +1573,12 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/auth-config":
             return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",")[0] or "chat-ui"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
         if self.path.startswith("/catalog/dataproducts.yaml"): return self.send(200, catalog_yaml(), "text/yaml; charset=utf-8")
+        if self.path.split("?")[0] == "/api/kpi":           # 自己成長の KPI (週ごと)
+            import feedback
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try: w = int((q.get("weeks") or ["8"])[0])
+            except ValueError: w = 8
+            return self.send(200, json.dumps(feedback.kpi(w)).encode(), "application/json")
         if self.path.split("?")[0] == "/api/feedback":      # FeedbackEvent の集計と昇格候補
             import feedback
             return self.send(200, json.dumps(feedback.summary()).encode(), "application/json")

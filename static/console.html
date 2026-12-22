@@ -182,6 +182,38 @@ const audCat=e=>(AUD_EV[e]||["","cfg"])[1];
 function audSum(r){const a=[];if(r.findings)a.push("検知: "+Object.entries(r.findings).map(([k,v])=>k+"×"+v).join(", "));if(r.reason)a.push(r.reason);if(r.tool)a.push(r.tool);
   if(r.method||r.path)a.push((r.method||"")+" "+(r.path||""));if(r.intent)a.push("意図: "+r.intent);if(r.error)a.push("エラー: "+r.error);if(r.message&&r.message.preview)a.push("「"+r.message.preview+"」");
   if(r.ms!=null)a.push(r.ms+" ms");if(r.ip)a.push(r.ip);return a.join(" · ")}
+/* ---- 自己成長の KPI (/api/kpi。7 日ごとの窓。分母が 0 の指標は「データ不足」) ---- */
+async function pageKpi(){
+  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 自己成長 KPI</div><h1>自己成長 KPI</h1><p class="sub">同じミスが減っているか、AI の提案がそのまま使えるようになっているかを、週ごとに見ます。</p><div id="kpibox"><div class="mut">読み込み中…</div></div>`;
+  let k;try{k=await fetch("/api/kpi?weeks=8").then(r=>r.json())}catch(e){document.getElementById("kpibox").innerHTML='<div class="card" style="color:var(--down)">取得に失敗しました。</div>';return}
+  const W=k.weeks,cur=W[W.length-1],prev=W[W.length-2]||{},pct=v=>v==null?null:Math.round(v*100);
+  const fmtS=s=>s==null?null:s<90?s+" 秒":s<5400?Math.round(s/60)+" 分":(s/3600).toFixed(1)+" 時間";
+  // good: 上がると良い (true) / 下がると良い (false)
+  const tile=(t,v,sub,pv,good,fmt)=>{const none=v==null,d=(none||pv==null)?null:v-pv,col=d==null||d===0?"var(--mut)":((d>0)===good?"var(--ok)":"var(--down)");
+    return `<div class="card"><div class="mut">${t}</div><div style="font-size:calc(30px*var(--fs,1.15));font-weight:700;line-height:1.25">${none?'<span class="mut" style="font-size:.55em">データ不足</span>':fmt(v)}</div><div style="font-size:calc(12px*var(--fs,1.15));color:${col}">${d==null?"前の週と比較できません":"前の週より "+(d>0?"+":d<0?"−":"")+fmt(Math.abs(d))}</div><div class="mut" style="font-size:calc(12px*var(--fs,1.15));margin-top:2px">${sub}</div></div>`};
+  const P=v=>v+"%",N=v=>String(Math.round(v*100)/100);
+  const tiles=[
+    tile("再発指摘率 (今週)",pct(cur.recurring_issue_rate),"同じルールの指摘が 2 回以上起きた割合。下がるほど良い",pct(prev.recurring_issue_rate),false,P),
+    tile("AI の提案の一致率 (今週)",pct(cur.llm_match_rate),`修正なしで承認された割合 (${cur.llm_decided} 件中)。上がるほど良い`,pct(prev.llm_match_rate),true,P),
+    tile("人間の修正量 (今週・近似)",cur.llm_avg_edits,"AI の提案 1 件あたり、人が直した件数の平均。下がるほど良い",prev.llm_avg_edits,false,N),
+    tile("検知 CI の成功率 (今週・近似)",pct(cur.detect_ci_success_rate),"API 変更の検知 CI が成功した割合。上がるほど良い",pct(prev.detect_ci_success_rate),true,P),
+    tile("承認までの時間 (今週・近似)",cur.median_decision_seconds,"提案から承認・却下までの中央値。短いほど良い",prev.median_decision_seconds,false,fmtS)].join("");
+  const pr=k.promotions,top=k.top_rules;
+  document.getElementById("kpibox").innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:12px">${tiles}</div>
+    <div class="card" style="margin-bottom:12px"><b>週ごとの推移 (%)</b><div style="position:relative;height:240px;margin-top:6px"><canvas id="kpicv1"></canvas></div></div>
+    <div class="card" style="margin-bottom:12px"><b>FeedbackEvent の件数 (週ごと)</b><div style="position:relative;height:180px;margin-top:6px"><canvas id="kpicv2"></canvas></div></div>
+    <div class="card" style="margin-bottom:12px"><b>ガードレールへの昇格</b><div style="margin-top:4px">承認待ち <b>${pr.open}</b> 件 · 承認済み <b>${pr.approved}</b> 件 · 却下 <b>${pr.rejected}</b> 件 <a href="#/changes" style="margin-left:8px">変更検知で見る</a></div></div>
+    <div class="card" style="margin-bottom:12px"><b>よく起きているルール (直近 ${W.length} 週)</b>${top.length?`<table style="margin-top:6px"><thead><tr><th>ルール ID</th><th>件数</th></tr></thead><tbody>${top.map(([r,n])=>`<tr><td><code>${esc(r)}</code></td><td>${n}</td></tr>`).join("")}</tbody></table>`:'<div class="mut" style="margin-top:4px">記録がまだありません。</div>'}</div>
+    <div class="card mut" style="font-size:.9em"><b>「近似」の指標について</b><ul style="margin:4px 0 0 18px"><li>検知 CI の成功率は、エージェントが作った PR の「初回 CI 通過率」ではありません。</li><li>承認までの時間は、データプロダクト化の「リードタイム」ではありません。</li></ul><b style="display:block;margin-top:6px">まだ測れていないもの</b><ul style="margin:4px 0 0 18px">${k.not_measured.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  if(typeof Chart=="undefined"){document.querySelectorAll("#kpibox canvas").forEach(c=>c.parentNode.innerHTML='<div class="mut">グラフ用ライブラリを読み込めませんでした</div>');return}
+  const cs=getComputedStyle(document.documentElement),mut=cs.getPropertyValue("--mut").trim()||"#888",line=cs.getPropertyValue("--line").trim()||"#ddd",
+    lab=W.map(w=>{const d=new Date(w.start+7*864e5-1);return (d.getMonth()+1)+"/"+d.getDate()+" まで"});
+  window.KPC1&&window.KPC1.destroy();window.KPC2&&window.KPC2.destroy();
+  const ds=(l,key,c)=>({label:l,data:W.map(w=>pct(w[key])),borderColor:c,backgroundColor:c,tension:.25,spanGaps:false,pointRadius:3});
+  window.KPC1=new Chart(document.getElementById("kpicv1"),{type:"line",data:{labels:lab,datasets:[ds("再発指摘率","recurring_issue_rate","#ec4647"),ds("AI の提案の一致率","llm_match_rate","#4f46e5"),ds("検知 CI の成功率 (近似)","detect_ci_success_rate","#00b894")]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{color:mut,boxWidth:12}}},scales:{x:{ticks:{color:mut,font:{size:11}},grid:{display:false}},y:{min:0,max:100,ticks:{color:mut,callback:v=>v+"%"},grid:{color:line}}}}});
+  window.KPC2=new Chart(document.getElementById("kpicv2"),{type:"bar",data:{labels:lab,datasets:[{label:"FeedbackEvent",data:W.map(w=>w.events),backgroundColor:"#6c5ce7",borderRadius:3,maxBarThickness:28}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:mut,font:{size:11}},grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0,color:mut},grid:{color:line}}}}})}
 async function pageAudit(){
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › 監査ログ</div><h1>監査ログ</h1><p class="sub">AI エージェントの操作と、ガードレールの検知の記録 (管理者のみ)</p><div id="audbox"><div class="mut">読み込み中…</div></div>`;
   const box=document.getElementById("audbox"),c=await authCfg();
@@ -501,7 +533,7 @@ function pageInsights(){const E=entities(),R=edges(E),P=CAT.products,sc=P.map(p=
   insBar("ins3",doms.map(d=>d.name),[{label:"公開数",data:doms.map(d=>P.filter(p=>p.domain==d.id).length),backgroundColor:doms.map(d=>d.color||"var(--acc)")}],doms.map(d=>"products?domain="+encodeURIComponent(d.id)),{max:Math.max(n,1)});
   insBar("ins4",["正常","鮮度切れ","異常","未取得"],[{label:"件数",data:[stat.ok,stat.warn,stat.down,stat.unknown],backgroundColor:["var(--ok)","var(--warn)","var(--down)","var(--unk)"]}],["ok","warn","down","unknown"].map(h=>"products?health="+h),{max:Math.max(n,1)});
   insBar("ins5",teams.map(t=>team(t)),[{label:"平均スコア",data:teams.map(t=>avg(sc.filter(x=>x.p.team==t).map(x=>x.sc.v))),backgroundColor:"var(--acc)"}],teams.map(t=>"products?team="+encodeURIComponent(t)),{max:100})}
-function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["changes","diff","変更検知"],["incidents","alert","インシデント"],["audit","lock","監査ログ"],["chat","bell","AI チャット"]]
+function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["changes","diff","変更検知"],["incidents","alert","インシデント"],["kpi","gauge","自己成長 KPI"],["audit","lock","監査ログ"],["chat","bell","AI チャット"]]
   .map(([k,i,t])=>`<a href="#/${k}" class="${r==k||(r=="apps"&&k=="map")?"on":""}">${I(i,20)}${t}${k=="changes"&&window.OPENP>0?`<span class="nbadge" title="承認待ち">${window.OPENP>9?"9+":window.OPENP}</span>`:""}</a>`).join("")+`<hr><a href="/opsmanager">${I("pulse",20)}OpsManager</a>${(ST&&ST.links&&ST.links.developerhub)?`<a href="${esc(ST.links.developerhub)}" target="_blank" rel="noopener">${I("app",20)}Datamesh Hub ↗</a>`:`<a href="#" onclick="document.getElementById('st').click();return false" title="設定の「接続・リンク」で URL を登録">${I("app",20)}Datamesh Hub (未設定)</a>`}`}
 function filters(f,all){const opt=(k,items,lab)=>`<select data-f="${k}"><option value="">${lab}: すべて</option>${items.map(([v,t])=>`<option value="${esc(v)}" ${f[k]==v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
   return opt("domain",CAT.domains.filter(d=>all||CAT.products.some(p=>p.domain==d.id)).map(d=>[d.id,d.name]),"ドメイン")+opt("team",[...new Set(CAT.products.map(p=>p.team))].map(t=>[t,team(t)]),"オーナー")+
@@ -645,7 +677,7 @@ function pageDomains0(){const E=entities();$("#main").innerHTML=`<div class="cru
 
 function parse(){const h=location.hash.replace(/^#\/?/,""),[path,qs]=h.split("?"),seg=path.split("/");const q={domain:"",team:"",type:"",health:""};
   new URLSearchParams(qs||"").forEach((v,k)=>q[k]=v);route={p:seg[0]||"products",id:seg[1],q:route.p==(seg[0]||"products")&&!qs?route.q||q:q}}
-function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,incidents:pageIncidents,audit:pageAudit,chat:pageChat}[route.p]||pageProducts)()}
+function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,incidents:pageIncidents,audit:pageAudit,kpi:pageKpi,chat:pageChat}[route.p]||pageProducts)()}
 {const sq=new URLSearchParams(location.search).get("q");if(sq){$("#q").value=sq;history.replaceState(null,"","/console"+(location.hash||""));if(!/^#\/products/.test(location.hash))location.hash="#/products"}}  // OpsManager の検索から
 $("#bell").onclick=toggleNotes;
 $("#q").oninput=()=>{if(route.p=="map")pageMap();else{if(route.p!="products"||route.id)location.hash="#/products";else pageProducts()}};

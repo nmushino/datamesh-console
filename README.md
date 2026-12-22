@@ -50,3 +50,17 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 - 昇格候補: 同じ `ruleOrGateId` が `PROMO_WINDOW_DAYS` (既定 30) 日以内に `PROMO_THRESHOLD` (既定 3) 回以上起きると、承認待ちの提案 `rule_promotion` を 1 件作る。承認 = 「ルール変更の PR を作ってよい」で、ポリシーは自動では書き換えない。承認するとそのルールの過去イベントは `promotedToRule: true` になる。
 - 参照: `GET /api/feedback` (件数、ルール別、再発率 `recurring_issue_rate`、昇格候補、直近のイベント)。保存先は `FEEDBACK_FILE` (既定 `/data/feedback.json`)。
 - 実データ・PII の生値は受け取らない。要約は 300 文字まで、ID は英数字と `. _ : -` のみ。
+
+## 自己成長の KPI (`GET /api/kpi?weeks=8`、画面は「自己成長 KPI」)
+
+7 日ごとの窓 (直近 N 週、既定 8・最大 26) で、FeedbackEvent と提案の承認記録から集計する。分母が 0 の指標は `null` (画面は「データ不足」)。
+
+| 指標 | 定義 | 備考 |
+|---|---|---|
+| `recurring_issue_rate` | 窓内で 2 回以上起きたルールの件数 / 全 FeedbackEvent | 下がるほど良い |
+| `llm_match_rate` | AI の提案が修正なしで承認された割合 | 上がるほど良い |
+| `llm_avg_edits` | AI の提案 1 件あたり、人が直した件数の平均 | **近似** (人間の修正量) |
+| `detect_ci_success_rate` | API 変更の検知 CI が成功した割合 | **近似**。エージェントの PR の初回 CI 通過率ではない |
+| `median_decision_seconds` | 提案から承認・却下までの中央値 | **近似**。データプロダクト化のリードタイムではない |
+
+エージェントが PR を作るところ・Kafka Topic のオンボーディングは未稼働なので、それらの正式な指標は `not_measured` に書いて、出していない。

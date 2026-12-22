@@ -69,3 +69,24 @@ def test_pr_draft_other_targets_have_only_doc():
     import pr_draft
     d = pr_draft.build(dict(rule="TEMPLATE-MISSING-OWNER", target="template", count=3, window_days=30, products=["a"], domains=[], examples=["x"]))
     assert [f["path"] for f in d["files"]] == ["docs/guardrails/template-missing-owner.md"] and d["branch"] == "guardrail/template-missing-owner"
+
+
+def test_kpi_weeks_and_none_when_no_data():
+    k = F.kpi(4)
+    assert len(k["weeks"]) == 4 and all(w["recurring_issue_rate"] is None and w["llm_match_rate"] is None for w in k["weeks"])
+    for _ in range(3): F.record(ev())
+    F.record(ev(ruleOrGateId="OTHER-1"))
+    last = F.kpi(4)["weeks"][-1]
+    assert last["events"] == 4 and last["recurring_issue_rate"] == 0.75
+    assert F.kpi(4)["top_rules"][0] == ["GATE-2-PII-CHECK", 3] or F.kpi(4)["top_rules"][0] == ("GATE-2-PII-CHECK", 3)
+    assert F.kpi(999)["weeks"].__len__() == 26
+
+
+def test_kpi_llm_and_decision_metrics():
+    pr = dict(id="aaaaaaaaaaaa", kind="api_change", site="-", key="k", title="t", detail="", status="approved", created=F._now() - 1000,
+              action=dict(type="ack"), targets=[], suggest_prompt="", needs_llm=False,
+              event=dict(changeType="compatible", pipelineStatus="Succeeded"),
+              decision=dict(outcome="approved", at=F._now(), seconds=120, llm=dict(outcome="unchanged", edits=0)))
+    st = W._load(); st["proposals"].append(pr); W._save(st)
+    w = F.kpi(2)["weeks"][-1]
+    assert w["llm_match_rate"] == 1.0 and w["detect_ci_success_rate"] == 1.0 and w["median_decision_seconds"] == 120 and w["llm_avg_edits"] == 0
