@@ -146,3 +146,7 @@ Topic オンボーディングの依頼を承認する (`POST /api/proposals/<id
 サイト側のリリース用 (どちらも `X-Console-Token` 必須):
 - `GET /api/onboarding/approved?site=A|B|C` — 承認済みで、Sync してよく、まだ報告の無い依頼 (`name`・`branch`・`commit`・`pii`・`approved_at`)。承認者の名前は出さない。
 - `POST /api/onboarding/<id>/released` — `{"status": "synced|failed|blocked", "message": "..."}`。報告のあった依頼は、一覧から外れる (自動のやり直しは、しない)。
+
+## main への取り込み (段階 2-5)
+
+Sync 済みの依頼 (`release.status=synced`) は、変更検知の画面の「main へのマージ待ち」に出ます (Sync からの日数つき。7 日以上は警告)。人が、GitHub で、ブランチを `main` に**マージコミット**で取り込みます (squash は、承認したコミットが main から辿れなくなるため、使いません)。サイト側の CronJob が、取り込みを検出して、Application を `main` に付け替え、`POST /api/onboarding/<id>/released` に `merged` を報告します (`release.status=merged`)。

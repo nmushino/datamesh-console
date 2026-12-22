@@ -171,3 +171,15 @@ def test_approved_list_per_site_and_release_report(monkeypatch):
 def test_release_report_rejected_for_unapproved(monkeypatch):
     p = _proposal(monkeypatch)
     with pytest.raises(ValueError): O.record_release(p["id"], "synced")
+
+
+def test_merged_report_requires_synced_release(monkeypatch):
+    p = _proposal(monkeypatch)
+    W.set_status(p["id"], "approved", decision=dict(by="x"))
+    O.record_approval(p["id"], O.approval_gate(W.get(p["id"]), {"pii": "no"}))
+    with pytest.raises(ValueError, match="Sync 済み"): O.record_release(p["id"], "merged")        # Sync 前は、不可
+    O.record_release(p["id"], "synced", "ok")
+    with pytest.raises(ValueError, match="すでに報告"): O.record_release(p["id"], "failed")        # 報告の上書きは、不可
+    r = O.record_release(p["id"], "merged", "main に取り込まれました")
+    assert r["status"] == "merged" and r["merged_at"] and r["at"]
+    assert O.record_release(p["id"], "merged")["status"] == "merged"                              # 重複の報告は、そのまま
