@@ -162,6 +162,20 @@ def diff_registry(st, site, arts):
                  targets=("openmetadata",), prompt="%sサイトのスキーマ %s が更新されました。OpenMetadata の定義を更新してください。" % (site, a))
 
 
+def ingest_topics(site, topics):
+    """watcher (sense) が読んだ Kafka のトピック名の一覧を受け、差分から提案を作る (diff_topics は Console 自身の巡回と共通)。
+    空の一覧は受けない (全部のトピックが消えたと誤検知するため)。"""
+    if site not in ("A", "B", "C"): raise ValueError("site は A / B / C です")
+    if not isinstance(topics, list) or not topics or len(topics) > 5000: raise ValueError("topics は 1〜5000 件の配列です")
+    clean = sorted({_s(t, 200) for t in topics if isinstance(t, str) and t})
+    with _LOCK:
+        st = _load()
+        diff_topics(st, site, clean)
+        st["updated"] = _now()
+        _save(st)
+    return len(clean)
+
+
 def ingest_registry(site, arts, registry_of):
     """watcher (sense) が読んだ Apicurio のスキーマ一覧 ({artifactId: modifiedOn}) を受け、差分から提案を作る。
     Console 自身の巡回 (collect_own) と同じ diff_registry を使うので、両方が動いていても、同じ変更の提案は 1 件にまとまる。"""
@@ -216,7 +230,7 @@ def collect_own(sites, registry_of, bootstrap_of):
     topics, arts = {}, {}
     for s in sites:
         b = bootstrap_of(s)
-        if b:
+        if b and os.environ.get("CONSOLE_SCAN_TOPICS", "1") == "1":      # 0 にすると、トピックの巡回は watcher (sense) だけが行う
             try:
                 from confluent_kafka import Consumer
                 c = Consumer({"bootstrap.servers": b, "group.id": "datamesh-console-watch", "enable.auto.commit": False, "socket.timeout.ms": 5000})
