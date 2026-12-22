@@ -3,7 +3,8 @@
 - 出力トピック `dataproduct-<name>` ごとに、名前が一致する用語を 1 つ決める (説明文の検索はしない。誤一致が多いため)。
   一致規則: トピック名から `dataproduct-` を除き、英数字だけにして小文字にしたものと、用語名 (name) を同じ形にしたものが等しい。
   例: dataproduct-sales-trends-5m ↔ SalesTrends5m。
-- プロダクト P の入力に別プロダクトの `dataproduct-*` があるとき、P の出力の用語 → 入力の用語 の `calculatedFrom` を候補にする。
+- 出力トピック O が、入力トピック I を読むとき (両方 `dataproduct-*`)、O の用語 → I の用語 の `calculatedFrom` を候補にする。
+  読み取りは、lineage.json (Flink SQL から tools/sql_lineage.py で作る) があればそれを使う。無いときだけ、products.json の入力と出力の総当たり (多めになる)。
   (OpenMetadata の関係の種類 calculatedFrom。逆は usedToCalculate)
 - 用語が見つからないトピックは、候補にせず `unmapped` に出す (推測で埋めない)。
 - 既に同じ関係がある候補は `exists` に分ける。relatedTerms の形は、現状 0 件のため未確認。dict 以外・想定外の形は無視する。
@@ -46,25 +47,34 @@ def relations(term):
     return s
 
 
-def candidates(products, terms):
-    tm = map_topics(products, terms)
+def _edges(products, lineage):
+    """(出力トピック, 入力トピック, プロダクト) の辺。lineage (Flink SQL の読み取り。tools/sql_lineage.py) があれば、SQL に書かれた読み取りだけ。
+    無ければ、プロダクトの入力と出力の総当たり (SQL で裏が取れないので、多めになる)。"""
     owner = {o: p["id"] for p in products for o in p.get("outputs", []) if o.startswith(PREFIX)}
-    new, exists, unmapped = [], [], set()
+    if lineage:
+        return [(e["to"], e["from"], owner[e["to"]]) for e in lineage.get("edges", [])
+                if e.get("to") in owner and e.get("from") in owner], owner
+    es = []
     for p in products:
         ins = [i for i in p.get("inputs", []) if i.startswith(PREFIX) and i in owner]
-        outs = [o for o in p.get("outputs", []) if o.startswith(PREFIX)]
-        for o in outs:
-            if o not in tm: unmapped.add(o)
-        for i in ins:
-            if i not in tm: unmapped.add(i)
-        for o in outs:
-            for i in ins:
-                if o not in tm or i not in tm: continue
-                a, b = tm[o], tm[i]
-                c = dict(relation="calculatedFrom", product=p["id"], from_term=a["fullyQualifiedName"], to_term=b["fullyQualifiedName"],
-                         from_topic=o, to_topic=i, upstream_product=owner[i])
-                (exists if ("calculatedFrom", b["fullyQualifiedName"]) in relations(a) else new).append(c)
-    return dict(terms=len(terms), mapped_topics=len(tm), candidates=new, exists=exists, unmapped=sorted(unmapped))
+        es += [(o, i, p["id"]) for o in p.get("outputs", []) if o.startswith(PREFIX) for i in ins]
+    return es, owner
+
+
+def candidates(products, terms, lineage=None):
+    tm = map_topics(products, terms)
+    es, owner = _edges(products, lineage)
+    new, exists, unmapped = [], [], set()
+    for o, i, pid in es:
+        for t in (o, i):
+            if t not in tm: unmapped.add(t)
+        if o not in tm or i not in tm: continue
+        a, b = tm[o], tm[i]
+        c = dict(relation="calculatedFrom", product=pid, from_term=a["fullyQualifiedName"], to_term=b["fullyQualifiedName"],
+                 from_topic=o, to_topic=i, upstream_product=owner[i])
+        (exists if ("calculatedFrom", b["fullyQualifiedName"]) in relations(a) else new).append(c)
+    return dict(terms=len(terms), mapped_topics=len(tm), candidates=new, exists=exists, unmapped=sorted(unmapped),
+                source="flink-sql" if lineage else "products.json")
 
 
 ALLOWED_RELATIONS = ("calculatedFrom",)     # この機能が書く関係。他の種類は書かない
