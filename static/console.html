@@ -307,8 +307,10 @@ const fmtSec=n=>n==null?"-":n<90?n+" 秒":n<5400?Math.round(n/60)+" 分":n<17280
 const AUTO_MIN=20,AUTO_RATE=0.9;   // 自動承認を検討する目安: 処理済み 20 件以上かつ承認率 90% 以上
 const metricsView=mt=>{const ks=Object.keys(mt||{});if(!ks.length)return"";
   const row=k=>{const m=mt[k],dec=m.approved+m.rejected,rate=m.approve_rate==null?"-":Math.round(m.approve_rate*100)+"%";
-    const hint=dec<AUTO_MIN?`データ不足 (${dec}/${AUTO_MIN})`:m.approve_rate>=AUTO_RATE?"自動承認を検討できる":"まだ手動で確認";
-    return `<tr><td>${esc(KIND_LBL[k]||k)}</td><td>${m.total}</td><td>${m.open}</td><td>${m.approved}</td><td>${m.rejected}</td><td>${rate}</td><td>${m.llm_decided?`${m.llm_unchanged}/${m.llm_decided} (${Math.round(m.match_rate*100)}%)`:"-"}</td><td>${fmtSec(m.median_decision_seconds)}</td><td class="mut">${esc(hint)}</td></tr>`};
+    const rel=k.startsWith("glossary_relation:")?k.split(":")[1]:"",guess=rel=="partOf"||rel=="relatedTo";     // 用語の関係は、関係の種類ごと。推測 (説明文から) は、人が文を読んで承認する
+    const hint=guess?"推測のため、人が確認 (自動承認の対象外)":rel=="calculatedFrom"?(m.auto?`規則で決まる (自動承認 ${m.auto} 件)`:"規則で決まる (自動承認の対象。AUTO_APPROVE で有効)"):dec<AUTO_MIN?`データ不足 (${dec}/${AUTO_MIN})`:m.approve_rate>=AUTO_RATE?"自動承認を検討できる":"まだ手動で確認";
+    const label=rel?`${KIND_LBL.glossary_relation} (${rel})`:(KIND_LBL[k]||k);
+    return `<tr><td>${esc(label)}</td><td>${m.total}</td><td>${m.open}</td><td>${m.approved}${m.auto?` <span class="mut">(自動 ${m.auto})</span>`:""}</td><td>${m.rejected}</td><td>${rate}</td><td>${m.llm_decided?`${m.llm_unchanged}/${m.llm_decided} (${Math.round(m.match_rate*100)}%)`:"-"}</td><td>${fmtSec(m.median_decision_seconds)}</td><td class="mut">${esc(hint)}</td></tr>`};
   return `<div style="margin:0 0 10px"><b>承認の状況</b><div class="mut" style="margin:2px 0 6px">自動承認の目安: 処理済み ${AUTO_MIN} 件以上で承認率 ${AUTO_RATE*100}% 以上。承認率は「承認 ÷ (承認 + 却下)」です。</div>
     <table><thead><tr><th>種類</th><th>件数</th><th>承認待ち</th><th>承認</th><th>却下</th><th>承認率</th><th title="AI の提案が修正なしで承認された割合">AI 一致率</th><th>承認までの中央値</th><th>自動承認の目安</th></tr></thead><tbody>${ks.map(row).join("")}</tbody></table></div>`};
 const CHG_LBL={added:"追加",removed:"削除","type-changed":"型変更",renamed:"名称変更",other:"その他"};
