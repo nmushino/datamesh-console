@@ -732,12 +732,17 @@ function pageDetail(id){const p=prod(id);setTimeout(()=>fetch("/api/asyncapi/"+e
   mountGraph($("#gbox"),g)}
 
 
+// 台帳 (ソース) で確認できない接続のうち、理由つきで外したもの (ledger_ignore) を、表の「提供元」の列に注記する (読み取りだけ。失敗しても表は変わらない)
+function noteLedger(app){fetch("/api/connections").then(r=>r.json()).then(d=>{
+  (d.ignored||[]).filter(x=>x.app==app&&x.kind=="unconfirmed").forEach(x=>{
+    document.querySelectorAll("td[data-ln]").forEach(td=>{if(td.dataset.ln==x.direction+"|"+x.topic)td.insertAdjacentHTML("beforeend",`<div class="mut" style="font-size:.85em;margin-top:2px">※ ${esc(x.reason)}</div>`)})})}).catch(()=>{})}
+
 function pageApp(id){const a=CAT.apps.find(x=>x.id==id);if(!a){$("#main").innerHTML="見つかりません";return}
   const E=entities(),R=edges(E),me="a:"+id,rel=related(E,R,me),ids=new Set([me,...rel.up,...rel.dn]);
   const nodes=E.filter(e=>ids.has(e.id)).map(e=>({...e})),es=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),g=drawGraph(nodes,es,{hi:me});
   const tinfo={};ST.products.forEach(p=>p.outs.forEach(o=>tinfo[o.topic]={...o,from:p.title}));
   const trow=(t,dir)=>{const i=tinfo[t];const prodOf=CAT.products.find(p=>p.outputs.includes(t));
-    return`<tr><td>${ic("kafka")} ${esc(t)}</td><td>${dir}</td><td>${i?tag(i.state):'<span class="mut">-</span>'}</td><td>${i&&i.count!=null?i.count+"件":"-"}</td><td>${i?ago(i.age):"-"}</td><td>${prodOf?`<a href="#/products/${prodOf.id}">${esc(prodOf.title)}</a>`:'<span class="mut">アプリ/外部</span>'}</td></tr>`};
+    return`<tr><td>${ic("kafka")} ${esc(t)}</td><td>${dir}</td><td>${i?tag(i.state):'<span class="mut">-</span>'}</td><td>${i&&i.count!=null?i.count+"件":"-"}</td><td>${i?ago(i.age):"-"}</td><td data-ln="${dir=="読み込み"?"読む":"書く"}|${esc(t)}">${prodOf?`<a href="#/products/${prodOf.id}">${esc(prodOf.title)}</a>`:'<span class="mut">アプリ/外部</span>'}</td></tr>`};
   const rows=[...a.consumes.map(t=>trow(t,"読み込み")),...a.produces.map(t=>trow(t,"書き込み"))].join("");
   const link=i=>{const e=E.find(x=>x.id==i);return`<a href="#/${e.kind=="product"?"products":"apps"}/${e.key}">${esc(e.name)}</a>`};
   $("#main").innerHTML=`<div class="crumb"><a href="#/products">Datamesh Console</a> › <a href="#/map">データメッシュ</a> › ${esc(a.name)}</div>
@@ -748,6 +753,7 @@ function pageApp(id){const a=CAT.apps.find(x=>x.id==id);if(!a){$("#main").innerH
    <div class="card" style="padding:0">${rows?`<table style="border:0"><thead><tr><th>トピック</th><th>向き</th><th>状態</th><th>件数</th><th>最終書き込み</th><th>提供元</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mut" style="padding:14px 16px;margin:0">Kafka を直接は使っていません。</p>'}</div></div>
   <div><h2>つながり</h2><p class="sub">上流と下流</p><div class="card"><dl class="kv"><dt>上流 (入力元)</dt><dd>${[...rel.up].map(link).join("<br>")||"なし"}</dd><dt>下流 (提供先)</dt><dd>${[...rel.dn].map(link).join("<br>")||"なし"}</dd></dl></div>
    <h2>サポート</h2><p class="sub">連絡先</p><div class="card"><b>${esc(team(a.team))}</b><br><span class="mut">このアプリを所有するチームに連絡してください。</span></div></div></div>`;
+  noteLedger(a.id);
   mountGraph($("#gbox"),g)}
 let MAPMODE=localStorage.getItem("mapmode")||"lane";
 function pageMap(){const f=route.q,q=$("#q").value,E=entities(),R=edges(E);
