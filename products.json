@@ -407,10 +407,10 @@
       "source": "https://github.com/quarkusdroneshop/quarkusdroneshop-counter",
       "domain": "sales",
       "team": "sales",
-      "produces": [
+      "produces": [],
+      "consumes": [
         "orders-in"
       ],
-      "consumes": [],
       "feeds": []
     },
     {
@@ -426,8 +426,7 @@
         "eighty-six"
       ],
       "consumes": [
-        "dataproduct-assembly-dispatch",
-        "dataproduct-assembly-order-work"
+        "dataproduct-assembly-dispatch"
       ],
       "feeds": []
     },
@@ -444,8 +443,7 @@
         "eighty-six"
       ],
       "consumes": [
-        "dataproduct-assembly-dispatch",
-        "dataproduct-assembly-order-work"
+        "dataproduct-assembly-dispatch"
       ],
       "feeds": []
     },
@@ -460,9 +458,7 @@
       "produces": [
         "inventory-out"
       ],
-      "consumes": [
-        "eighty-six"
-      ],
+      "consumes": [],
       "feeds": []
     },
     {
