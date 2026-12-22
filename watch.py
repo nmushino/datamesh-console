@@ -394,16 +394,26 @@ def make_decision(p, outcome, checks, reason, who, final=None):
                 risk=(p.get("review") or {}).get("risk", ""), kind=p.get("kind", ""))
 
 
+def metric_key(p):
+    """承認の指標の集計の単位。用語の関係は、関係の種類ごとに分ける。規則で決まる calculatedFrom と、説明文からの推測 (partOf / relatedTo) は、
+    性質が違う (承認率を混ぜると、推測まで自動にしてよいように見える)。"""
+    if p.get("kind") == "glossary_relation":
+        rel = (p.get("action") or {}).get("relation")
+        if rel: return "glossary_relation:%s" % rel
+    return p["kind"]
+
+
 def metrics():
     """承認の指標: 種類 (kind) ごとの承認率・却下率と、承認までの時間。自動承認へ広げる根拠にする。"""
     with _LOCK:
         ps = _load()["proposals"]
     out = {}
     for p in ps:
-        m = out.setdefault(p["kind"], dict(total=0, open=0, approved=0, rejected=0, resolved=0, _secs=[]))
+        m = out.setdefault(metric_key(p), dict(total=0, open=0, approved=0, rejected=0, resolved=0, auto=0, _secs=[]))
         m["total"] += 1
         m[p["status"]] = m.get(p["status"], 0) + 1
         d = p.get("decision")
+        if p["status"] == "approved" and d and d.get("auto"): m["auto"] += 1       # 自動承認 (autoapprove.py) の数
         if d and d.get("seconds") is not None:
             m["_secs"].append(d["seconds"])
         if d and d.get("llm"):
