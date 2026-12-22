@@ -347,3 +347,19 @@ def retry_release(pid):
         st["updated"] = watch._now()
         watch._save(st)
         return p["release_history"][-1]
+
+
+def close_release(pid, note=""):
+    """Sync 済みで、main に取り込まれないまま、不要になった依頼 (Application を削除した・取り込まない) を、マージ待ちの一覧から外す。
+    承認の記録と Sync の記録は残す (status を closed にするだけ)。Application の削除や、ブランチの削除は、しない (人が、別に行う)"""
+    with watch._LOCK:
+        st = watch._load()
+        p = next((x for x in st["proposals"] if x["id"] == pid and x["kind"] == "topic_onboarding"), None)
+        rel = (p or {}).get("release") or {}
+        if not p or p["status"] != "approved" or rel.get("status") != "synced":
+            raise ValueError("main へのマージ待ち (Sync 済み・未取り込み) の依頼ではありません")
+        rel.update(status="closed", closed_at=watch._now(), close_note=" ".join(str(note or "").split())[:200])
+        p["release"] = rel
+        st["updated"] = watch._now()
+        watch._save(st)
+        return rel

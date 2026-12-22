@@ -1536,6 +1536,17 @@ class H(BaseHTTPRequestHandler):
                                         lambda site: samples.site_info(site)["registry"] if os.environ.get("SITE_%s_REGISTRY" % site) else "")
                 return self.send(200, json.dumps(dict(ok=True, pipeline=dict(status=pl["status"], run=pl["run"]))).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        m = re.match(r"^/api/onboarding/([0-9a-f]{6,16})/close$", self.path)
+        if m:             # 不要になった、マージ待ちの依頼を、一覧から外す (承認の権限が要る)
+            who = self._decider()
+            if who is None: return
+            try:
+                import onboarding
+                b = self._json_body()
+                onboarding.close_release(m.group(1), (b or {}).get("note", "") if isinstance(b, dict) else "")
+                print("onboarding close:", m.group(1), "by", who)
+                return self.send(200, json.dumps(dict(ok=True)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         m = re.match(r"^/api/onboarding/([0-9a-f]{6,16})/retry$", self.path)
         if m:             # 止まったリリースを、人が、もう一度試せるようにする (承認の権限が要る)
             who = self._decider()

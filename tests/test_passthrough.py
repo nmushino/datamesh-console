@@ -197,3 +197,15 @@ def test_retry_release_only_for_blocked_or_failed(monkeypatch):
     assert W.get(p["id"])["release_history"][0]["status"] == "blocked"
     O.record_release(p["id"], "synced", "ok")
     with pytest.raises(ValueError): O.retry_release(p["id"])                 # Sync 済みは、やり直せない
+
+
+def test_close_release_only_for_synced_waiting_merge(monkeypatch):
+    p = _proposal(monkeypatch)
+    W.set_status(p["id"], "approved", decision=dict(by="x"))
+    O.record_approval(p["id"], O.approval_gate(W.get(p["id"]), {"pii": "no"}))
+    with pytest.raises(ValueError): O.close_release(p["id"])                   # 報告が無い
+    O.record_release(p["id"], "synced", "ok")
+    r = O.close_release(p["id"], "  検証用のため  Application を削除した ")
+    assert r["status"] == "closed" and r["close_note"] == "検証用のため Application を削除した"
+    assert W.get(p["id"])["approval"]["commit"]                                # 承認の記録は、残る
+    with pytest.raises(ValueError): O.close_release(p["id"])                   # 二重には、閉じられない
