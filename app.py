@@ -705,6 +705,22 @@ def match_local(dp):
                 if sc > score: best, score = p["id"], sc
     return best
 
+_GLOSS = (0, None)
+def glossary_terms():
+    """OpenMetadata の用語集 (GLOSSARY_NAME。既定 QuarkusDroneShopGlossary) の用語を、relatedTerms 付きで返す。60 秒キャッシュ。"""
+    global _GLOSS
+    if _GLOSS[1] is not None and time.time() - _GLOSS[0] < 60: return _GLOSS[1]
+    st = load_settings()
+    if not st["om_url"]: raise RuntimeError("OpenMetadata の URL が未設定です")
+    g = om_get("/api/v1/glossaries/name/" + urllib.parse.quote(os.environ.get("GLOSSARY_NAME", "QuarkusDroneShopGlossary")), st)
+    out, after = [], ""
+    while True:
+        d = om_get("/api/v1/glossaryTerms?glossary=%s&fields=relatedTerms&limit=100%s" % (g["id"], ("&after=" + urllib.parse.quote(after)) if after else ""), st, timeout=15)
+        out += d.get("data", []); after = (d.get("paging") or {}).get("after") or ""
+        if not after: break
+    _GLOSS = (time.time(), out)
+    return out
+
 _OMC = (0, None)
 def om_raw(st):
     """OpenMetadata の dataProducts を取得 (30 秒キャッシュ)。(items|None, error)"""
@@ -1614,6 +1630,10 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/status"): return self.send(200, json.dumps(snapshot()).encode(), "application/json")
         if self.path == "/api/auth-config":
             return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",")[0] or "chat-ui"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/glossary/relations":    # OpenMetadata の用語集と突き合わせた、calculatedFrom の候補 (読み取り専用。OpenMetadata へは書かない)
+            import glossary
+            try: return self.send(200, json.dumps(glossary.candidates(DEF["products"], glossary_terms()), ensure_ascii=False).encode(), "application/json")
+            except Exception as e: return self.send(502, json.dumps(dict(ok=False, error="OpenMetadata から用語を取得できません: " + type(e).__name__)).encode(), "application/json")
         if self.path.split("?")[0] == "/api/jsonld":        # カタログを JSON-LD で返す (読み取り専用。ODS の Metadata Exchange 向けの形)
             import jsonld
             return self.send(200, json.dumps(jsonld.to_jsonld(catalog()), ensure_ascii=False).encode(), "application/ld+json; charset=utf-8")
