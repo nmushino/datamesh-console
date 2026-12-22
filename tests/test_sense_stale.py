@@ -48,3 +48,32 @@ def test_threshold_is_configurable(monkeypatch):
     monkeypatch.setenv("SENSE_STALE_SEC", "30")
     W.check_sense(now=t + 60_000)
     assert stale() == [("C", "topics", "open")]
+
+
+def test_heartbeat_stream_uses_its_own_limit_and_recovers():
+    W.ingest_heartbeat("A", "trino_token")
+    t = W._load()["sense"]["A"]["trino_token"]
+    W.check_sense(now=t + 7 * 3600 * 1000)                      # 7 時間 (既定の 300 秒は超えるが、この種類は 8 時間まで待つ)
+    assert stale() == []
+    W.check_sense(now=t + 9 * 3600 * 1000)
+    assert stale() == [("A", "trino_token", "open")]
+    d = [p for p in W.list_proposals() if p["kind"] == "watcher_stale"][0]
+    assert "trino-token-refresh" in d["detail"] and "OpenMetadata" in d["detail"] and "datamesh-watcher-sense" not in d["detail"]
+    W.ingest_heartbeat("A", "trino_token")                      # 成功すれば解消する
+    W.check_sense(now=W._load()["sense"]["A"]["trino_token"] + 1000)
+    assert stale() == [("A", "trino_token", "resolved")]
+
+
+def test_heartbeat_rejects_unknown_site_or_stream_and_never_alerts_before_first_success():
+    for site, stream in (("Z", "trino_token"), ("A", "topics"), ("A", "x")):
+        with pytest.raises(ValueError): W.ingest_heartbeat(site, stream)
+    W.check_sense(now=10**13)
+    assert stale() == []
+
+
+def test_sense_streams_keep_the_300_second_limit_and_message():
+    W.ingest_topics("A", ["x"])
+    t = W._load()["sense"]["A"]["topics"]
+    W.check_sense(now=t + 400_000)
+    d = [p for p in W.list_proposals() if p["kind"] == "watcher_stale"][0]["detail"]
+    assert "datamesh-watcher-sense" in d and "Kafka トピック" in d

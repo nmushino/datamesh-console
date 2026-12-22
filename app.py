@@ -1493,6 +1493,14 @@ class H(BaseHTTPRequestHandler):
                 p = watch.ingest_api_change(self._json_body())
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None, skipped=p is None)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/heartbeat":    # 成功した Job (trino-token-refresh など) が「動いた」と知らせる。止まりの検知に使うだけ
+            if not self._apps_auth(): return
+            try:
+                import watch
+                b = self._json_body()
+                watch.ingest_heartbeat(str(b.get("site", "")), str(b.get("stream", "")))
+                return self.send(200, json.dumps(dict(ok=True)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/topics":      # watcher (sense) が読んだ Kafka のトピック名の一覧。差分から提案を作るだけ
             if not self._apps_auth(): return
             try:

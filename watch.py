@@ -162,7 +162,21 @@ def diff_registry(st, site, arts):
                  targets=("openmetadata",), prompt="%sサイトのスキーマ %s が更新されました。OpenMetadata の定義を更新してください。" % (site, a))
 
 
-_STREAM_LBL = {"k8s": "Route・Deployment", "registry": "スキーマ", "topics": "Kafka トピック"}
+_STREAM_LBL = {"k8s": "Route・Deployment", "registry": "スキーマ", "topics": "Kafka トピック", "trino_token": "OpenMetadata の Trino 接続のトークン更新"}
+# 止まりとみなす秒数 (既定は SENSE_STALE_SEC)。トークンは 6 時間ごとに更新し、10 時間で切れるので、8 時間で気づく。
+_STREAM_LIMIT = {"trino_token": ("TRINO_TOKEN_STALE_SEC", 8 * 3600)}
+_STREAM_JOB = {"trino_token": ("trino-token-refresh", "OpenMetadata が Trino に接続できなくなります (取り込み・テストが失敗)")}
+HEARTBEAT_STREAMS = ("trino_token",)       # 成功したら知らせてくる Job (巡回の本体 sense とは別)
+
+
+def ingest_heartbeat(site, stream):
+    """Job が成功したことを受け取り、最後に受け取った時刻を記録する。失敗は知らせてこない (時間が経つと検知される)。"""
+    if site not in ("A", "B", "C"): raise ValueError("site は A / B / C です")
+    if stream not in HEARTBEAT_STREAMS: raise ValueError("stream が不明です")
+    with _LOCK:
+        st = _load()
+        _touch(st, site, stream)
+        _save(st)
 
 
 def _touch(st, site, stream):
@@ -177,24 +191,34 @@ def sense_status(now=None):
         return {s: {k: max(0, int((now - t) / 1000)) for k, t in v.items()} for s, v in _load().get("sense", {}).items()}
 
 
+def _limit(stream, stale_sec):
+    if stale_sec is not None: return int(stale_sec)
+    env, default = _STREAM_LIMIT.get(stream, ("SENSE_STALE_SEC", 300))
+    return int(os.environ.get(env, default))
+
+
+def _stale_detail(stream, age):
+    job, impact = _STREAM_JOB.get(stream, ("datamesh-watcher-sense", "この間、%sの変化は検知されません" % _STREAM_LBL.get(stream, stream)))
+    who = "watcher (sense)" if stream not in _STREAM_JOB else "Job %s" % job
+    return "%s から %s秒 (%s分) 受け取っていません。CronJob %s の状態を確認してください。この間、%s。" % (who, age, age // 60, job, impact)
+
+
 def check_sense(now=None, stale_sec=None):
-    """最後に受け取ってから stale_sec (既定 300 秒) を超えた種類は「巡回の停止」の提案にし、また届いたら解消する。
+    """最後に受け取ってから、種類ごとの秒数 (既定 300 秒。トークン更新は 8 時間) を超えたものは「巡回の停止」の提案にし、また届いたら解消する。
     一度も受け取っていない種類は見ない (入れていないサイトや、新規の導入を、誤って警告しないため)。"""
     now = now or _now()
-    limit = int(stale_sec if stale_sec is not None else os.environ.get("SENSE_STALE_SEC", "300"))
     with _LOCK:
         st = _load()
         changed = False
         for site, streams in st.get("sense", {}).items():
             for stream, t in streams.items():
                 age = int((now - t) / 1000)
-                if age > limit:
+                if age > _limit(stream, stale_sec):
                     n = len(st["proposals"])
                     p = _add(st, "watcher_stale", site, stream, "巡回が止まっています: %sサイトの %s" % (site, _STREAM_LBL.get(stream, stream)),
-                             "watcher (sense) から %s秒 (%s分) 受け取っていません。CronJob datamesh-watcher-sense の状態を確認してください。この間、%sの変化は検知されません。" % (age, age // 60, _STREAM_LBL.get(stream, stream)),
-                             targets=("datamesh-console",))
+                             _stale_detail(stream, age), targets=("datamesh-console",))
                     changed = changed or len(st["proposals"]) != n
-                    if p["status"] == "open": p["detail"] = "watcher (sense) から %s秒 (%s分) 受け取っていません。CronJob datamesh-watcher-sense の状態を確認してください。この間、%sの変化は検知されません。" % (age, age // 60, _STREAM_LBL.get(stream, stream)); changed = True
+                    if p["status"] == "open": p["detail"] = _stale_detail(stream, age); changed = True
                 else:
                     pid = _pid("watcher_stale", site, stream)
                     if any(p["id"] == pid and p["status"] == "open" for p in st["proposals"]):
