@@ -1664,7 +1664,9 @@ class H(BaseHTTPRequestHandler):
             except Exception as e: return self.send(502, json.dumps(dict(ok=False, error="OpenMetadata から用語を取得できません: " + type(e).__name__)).encode(), "application/json")
         if self.path.split("?")[0] == "/api/jsonld":        # カタログを JSON-LD で返す (読み取り専用。ODS の Metadata Exchange 向けの形)
             import jsonld
-            return self.send(200, json.dumps(jsonld.to_jsonld(catalog()), ensure_ascii=False).encode(), "application/ld+json; charset=utf-8")
+            try: terms = glossary_terms()      # 取れないときは、用語なしで返す (カタログ自体は止めない)
+            except Exception as e: terms = None; print("WARN: jsonld: 用語を取得できません:", type(e).__name__)
+            return self.send(200, json.dumps(jsonld.to_jsonld(catalog(), terms=terms), ensure_ascii=False).encode(), "application/ld+json; charset=utf-8")
         if self.path.startswith("/catalog/dataproducts.yaml"): return self.send(200, catalog_yaml(), "text/yaml; charset=utf-8")
         if self.path.split("?")[0] == "/api/kpi":           # 自己成長の KPI (週ごと)
             import feedback

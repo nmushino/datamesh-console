@@ -10,6 +10,8 @@ Kafka の接続先 (ホスト名) と内部の URL は出さない。名前だ�
 """
 import os
 
+import glossary
+
 DEFAULT_ODS_NS = "https://github.com/open-dataspaces/SDK-for-semantics/"
 SERVICE_ID = "urn:datamesh:service:console"
 
@@ -70,12 +72,47 @@ def service_node(products, base_url):
     return node, []
 
 
-def to_jsonld(cat, base_url=None):
+# OpenMetadata の関係の種類 → RDF の述語 (glossaryTermRelationSettings の rdfPredicate。実機で確認した値)。無い種類は OpenMetadata の ontology 名前空間に置く。
+OM_ONTOLOGY = "https://open-metadata.org/ontology/"
+SKOS = "http://www.w3.org/2004/02/skos/core#"
+PREDICATES = {"synonym": SKOS + "exactMatch", "broader": SKOS + "broader", "narrower": SKOS + "narrower",
+              "seeAlso": "http://www.w3.org/2000/01/rdf-schema#seeAlso"}
+
+
+def predicate(rel):
+    return PREDICATES.get(rel) or OM_ONTOLOGY + rel
+
+
+def term_id(fqn):
+    return "urn:datamesh:term:" + fqn
+
+
+def term_nodes(products, terms):
+    """データプロダクトの出力トピックに対応する用語と、その関係を JSON-LD のノードにする (読み取り専用)。
+    戻り値は ({トピック: 用語の @id}, [ノード])。関係は述語の IRI をそのままキーにする。"""
+    tm = glossary.map_topics(products, terms)
+    by = {t["fullyQualifiedName"]: t for t in terms}
+    nodes = {}
+    for t in tm.values():
+        n = nodes.setdefault(t["fullyQualifiedName"], {"@id": term_id(t["fullyQualifiedName"]), "@type": "skos:Concept",
+                                                       "dcterms:title": t.get("displayName") or t["name"], "dcterms:identifier": t["name"]})
+        if t.get("description"): n["dcterms:description"] = t["description"]
+        for rel, to in sorted(glossary.relations(by.get(t["fullyQualifiedName"], t))):
+            n.setdefault(predicate(rel), []).append({"@id": term_id(to)})
+    return {o: term_id(t["fullyQualifiedName"]) for o, t in tm.items()}, list(nodes.values())
+
+
+def to_jsonld(cat, base_url=None, terms=None):
     """catalog() の結果 (dict) を JSON-LD の dict にする。base_url が無ければ、エンドポイントは出さない。"""
     if base_url is None: base_url = os.environ.get("PUBLIC_BASE_URL", "").strip()
     domains = {d["id"]: d.get("name", d["id"]) for d in cat.get("domains", [])}
     prods = cat.get("products", [])
     svc, eps = service_node(prods, base_url)
+    topic_term, tnodes = term_nodes(prods, terms) if terms else ({}, [])
+    pnodes = [product_node(p, domains) for p in prods]
+    for p, n in zip(prods, pnodes):
+        th = [{"@id": topic_term[o]} for o in p.get("outputs", []) if o in topic_term]
+        if th: n["dcat:theme"] = th
     return {
         "@context": {
             "dcat": "http://www.w3.org/ns/dcat#",
@@ -83,6 +120,7 @@ def to_jsonld(cat, base_url=None):
             "xsd": "http://www.w3.org/2001/XMLSchema#",
             "ods": _ods_ns(),
             "dm": "urn:datamesh:vocab#",
+            "skos": SKOS,
         },
-        "@graph": [svc] + eps + [product_node(p, domains) for p in prods],
+        "@graph": [svc] + eps + pnodes + tnodes,
     }
