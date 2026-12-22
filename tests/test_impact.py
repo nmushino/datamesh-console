@@ -57,3 +57,23 @@ def test_missing_om_relation_is_flagged():
 def test_upstream_of_stockout_risk():
     r = run("StockoutRisk", "upstream")
     assert {"order-events", "component-stock"} <= ids(r, "products") and {x["name"] for x in r["terms"]} >= {"OrderEvents", "InventoryEvents"}
+
+
+def test_proposal_start_per_kind():
+    ps = I.proposal_start
+    assert ps(dict(kind="topic_removed", key="orders-in")) == "orders-in"
+    assert ps(dict(kind="schema_changed", key="dataproduct-customer-360-value@2026-12-22T00:50:47+0000")) == "dataproduct-customer-360"
+    assert ps(dict(kind="schema_added", key="orders-in-key@1")) == "orders-in"
+    assert ps(dict(kind="api_change", key="quarkusdroneshop-counter@abc123")) == "quarkusdroneshop-counter"
+    assert ps(dict(kind="topic_onboarding", key="x", event=dict(source_topic="orders-in"))) == "orders-in"
+    assert ps(dict(kind="topic_onboarding", key="x")) is None and ps(dict(kind="deployment_unhealthy", key="x")) is None
+
+
+def test_attach_only_open_and_resolvable():
+    ps = [dict(kind="topic_removed", key="dataproduct-order-events", status="open"),
+          dict(kind="topic_removed", key="dataproduct-order-events", status="approved"),
+          dict(kind="topic_added", key="no-such-topic", status="open"),
+          dict(kind="deployment_unhealthy", key="x", status="open")]
+    I.attach(ps, D["products"], D["apps"], terms())
+    assert "customer-360" in ps[0]["impact"]["products"] and "Customer360" in ps[0]["impact"]["terms"]
+    assert all("impact" not in p for p in ps[1:])

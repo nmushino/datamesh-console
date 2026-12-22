@@ -349,6 +349,10 @@ const similarView=p=>{const s=p.similar;if(!s||!s.cases.length)return"";return `
 async function searchCases(){const q=document.getElementById("casesq").value.trim(),el=document.getElementById("casesout");if(!q){el.innerHTML="";return}
   let r;try{r=await fetch("/api/cases?q="+encodeURIComponent(q)).then(r=>r.json())}catch(e){el.innerHTML='<span class="mut">検索できませんでした</span>';return}
   el.innerHTML=r.cases.length?`<ul style="margin:4px 0 0 18px">${r.cases.map(caseRow).join("")}</ul>`:'<span class="mut">該当する過去の判断はありません</span>'}
+const impactView=p=>{const i=p.impact;if(!i)return"";const n=i.products.length+i.apps.length+i.terms.length;
+  if(!n)return `<div class="mut" style="margin:6px 0">影響分析: ${esc(i.start)} の下流に、データプロダクト・アプリ・用語はありません。</div>`;
+  const row=(l,xs)=>xs.length?`<div><span class="mut">${l}</span> ${xs.map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</div>`:"";
+  return `<div style="margin:6px 0"><div class="mut">影響分析 (${esc(i.start)} の下流。自動検出)</div><div style="margin:2px 0;color:var(--warn)">${row("データプロダクト",i.products)}${row("アプリ",i.apps)}${row("用語",i.terms)}</div>${i.terms_missing_in_om.length?`<div class="mut">OpenMetadata に関係が未登録の用語: ${i.terms_missing_in_om.map(esc).join(", ")}</div>`:""}</div>`};
 function onboardView(p){const e=p.event,rv=p.review||{},c=rv.auto_checks||{},[rl,rc]=OB_RISK[rv.risk]||["-","var(--mut)"];if(!e)return"";
   const ck=v=>v===null||v===undefined?'<span class="mut">未確認</span>':v?'<span style="color:var(--ok)">OK</span>':'<span style="color:var(--down)">NG</span>';
   return `<div style="margin:6px 0"><div class="mut">依頼の内容 · リスク <b style="color:${rc}">${rl}</b></div>
@@ -404,6 +408,7 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
       ${p.kind=="api_change"?apiChangeView(p):""}
       ${p.kind=="topic_onboarding"?onboardView(p):""}
       ${p.kind=="schema_changed"&&p.review&&p.review.schema?schemaView(p.review.schema):""}
+      ${impactView(p)}
       ${similarView(p)}
       ${p.pr_draft?prDraftView(p.pr_draft):""}
       ${p.facts?`<details style="margin:6px 0"><summary class="mut">解析結果 (事実)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(JSON.stringify(p.facts,null,1))}</pre></details><details style="margin:6px 0"><summary class="mut">Developer Hub 用 catalog-info.yaml (下書き)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.catalog_info||"")}</pre></details>`:""}
