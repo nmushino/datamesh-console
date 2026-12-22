@@ -124,3 +124,12 @@ Developer Hub のテンプレートは、依頼を Console に出したあと、
 - 起動できるのは、未処理の依頼だけ。1 件につき、同時に 1 回・合計 5 回まで。依頼の内容を変えて出し直すと、前の結果は「古い」になる。
 - 承認は、今までどおり (反映は、承認後)。承認で Sync する段階 2 は、まだ。
 - 権限: `deploy/cicd/pipeline-access.yaml` (PipelineRun の作成・取得・一覧・削除だけ)。DH の `quarkusdroneshop-cicd` に、別に適用する。
+
+
+## 全項目コピーの配備物の生成 (段階 2-1)
+
+依頼の元の Topic が、Avro (Confluent 形式) で、Registry に `<topic>-value` がある場合だけ、承認で Sync できる配備物を生成します (`passthrough.py`)。AI は使わず、決定的に作ります。
+- 作るもの: `dataproduct-<名前>/` の `schema/<名前>.avsc`・`flink/<名前>-copy.sql` (全項目コピー)・`deploy/topics.yaml` (出力 KafkaTopic)、と、`gen_deploy.py` (datamesh-dataproducts/release の複製) が作る `kustomization.yaml`・`deploy/jobs.yaml`・`sites/<site>/<名前>/`・Application。
+- 変換・マスキング・項目の絞り込みは、しない。元のキーは引き継がない (出力のキーは null)。読み始めは group-offsets。
+- 作れないとき (JSON の Topic の可能性・対応外の Avro の型・列名に使えない名前) は、理由を出して、定義と雛形だけを出す。
+- 検査のパイプラインが、生成物を、`main` の生成器の出力と比べ、既存の検査 (A〜L) にかける。`gen_deploy.py` を元から複製し直したら、`tests/test_passthrough.py` が、隣のリポジトリとの一致を確かめる。
