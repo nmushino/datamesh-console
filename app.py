@@ -705,6 +705,40 @@ def match_local(dp):
                 if sc > score: best, score = p["id"], sc
     return best
 
+def om_send(path, body, st, method="POST", timeout=15):
+    req = urllib.request.Request(st["om_url"].rstrip("/") + path, json.dumps(body).encode(), {"Content-Type": "application/json", "Accept": "application/json"}, method=method)
+    if st.get("om_token"): req.add_header("Authorization", "Bearer " + st["om_token"])
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r: return json.loads(r.read() or b"null")
+    except urllib.error.HTTPError as e:
+        raise ValueError("OpenMetadata への書き込みに失敗しました (HTTP %s): %s" % (e.code, e.read()[:200].decode("utf-8", "replace")))
+
+def glossary_write_relation(pr):
+    """承認された用語の関係を OpenMetadata に書く。書く前に最新の用語を引き直して確かめる (失敗したら承認しない)。"""
+    import glossary
+    act = pr["action"]; st = load_settings()
+    globals()["_GLOSS"] = (0, None)
+    path, body = glossary.relation_request(glossary_terms(), act["from_term"], act["to_term"], act["relation"])
+    res = om_send(path, body, st)
+    globals()["_GLOSS"] = (0, None)
+    return dict(path=path, relation=act["relation"], from_term=act["from_term"], to_term=act["to_term"], ok=bool(res))
+
+_GLOSS = (0, None)
+def glossary_terms():
+    """OpenMetadata の用語集 (GLOSSARY_NAME。既定 QuarkusDroneShopGlossary) の用語を、relatedTerms 付きで返す。60 秒キャッシュ。"""
+    global _GLOSS
+    if _GLOSS[1] is not None and time.time() - _GLOSS[0] < 60: return _GLOSS[1]
+    st = load_settings()
+    if not st["om_url"]: raise RuntimeError("OpenMetadata の URL が未設定です")
+    g = om_get("/api/v1/glossaries/name/" + urllib.parse.quote(os.environ.get("GLOSSARY_NAME", "QuarkusDroneShopGlossary")), st)
+    out, after = [], ""
+    while True:
+        d = om_get("/api/v1/glossaryTerms?glossary=%s&fields=relatedTerms&limit=100%s" % (g["id"], ("&after=" + urllib.parse.quote(after)) if after else ""), st, timeout=15)
+        out += d.get("data", []); after = (d.get("paging") or {}).get("after") or ""
+        if not after: break
+    _GLOSS = (time.time(), out)
+    return out
+
 _OMC = (0, None)
 def om_raw(st):
     """OpenMetadata の dataProducts を取得 (30 秒キャッシュ)。(items|None, error)"""
@@ -1441,6 +1475,14 @@ class H(BaseHTTPRequestHandler):
                 p = watch.ingest_api_change(self._json_body())
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None, skipped=p is None)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/watch/registry":      # watcher (sense) が読んだ Apicurio のスキーマ一覧。差分から提案を作るだけ (反映は承認後)
+            if not self._apps_auth(): return
+            try:
+                import watch, samples
+                b = self._json_body()
+                n = watch.ingest_registry(str(b.get("site", "")), b.get("artifacts"), lambda x: samples.site_info(x)["registry"] if os.environ.get("SITE_%s_REGISTRY" % x) else "")
+                return self.send(200, json.dumps(dict(ok=True, artifacts=n)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/feedback":       # CI の検証ゲート失敗などを FeedbackEvent として記録する。閾値を超えたルールは昇格候補の提案になる
             if not self._apps_auth(): return
             try:
@@ -1485,6 +1527,15 @@ class H(BaseHTTPRequestHandler):
                 pl = pipeline_run.start(m.group(1), (b or {}).get("sha") if isinstance(b, dict) else "",
                                         lambda site: samples.site_info(site)["registry"] if os.environ.get("SITE_%s_REGISTRY" % site) else "")
                 return self.send(200, json.dumps(dict(ok=True, pipeline=dict(status=pl["status"], run=pl["run"]))).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        m = re.match(r"^/api/onboarding/([0-9a-f]{6,16})/released$", self.path)
+        if m:             # サイト側のリリースの報告 (サービス用のトークン必須)。報告のあった依頼は、承認の一覧から外れる
+            if not self._apps_auth(): return
+            try:
+                import onboarding
+                b = self._json_body()
+                rel = onboarding.record_release(m.group(1), (b or {}).get("status") if isinstance(b, dict) else "", (b or {}).get("message", "") if isinstance(b, dict) else "")
+                return self.send(200, json.dumps(dict(ok=True, release=rel)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/app-candidate":  # スキャフォールドが送る新しいアプリ。承認待ちの提案を作るだけ (マップへの追加は承認後)
             if not self._apps_auth(): return
@@ -1543,6 +1594,14 @@ class H(BaseHTTPRequestHandler):
                 p = watch.suggest(str(b.get("id")), cons, str(b.get("note") or ""))
                 return self.send(200 if p else 404, json.dumps(dict(ok=bool(p), consumes=cons)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/glossary/relations/propose":     # 用語の関係の候補を、承認待ちの提案にする (提案を作るだけ。書き込みは承認後)
+            if not self._apps_auth(): return
+            try:
+                import glossary, watch
+                r = glossary.candidates(DEF["products"], glossary_terms())
+                made = watch.ingest_glossary_relations(r["candidates"])
+                return self.send(200, json.dumps(dict(ok=True, proposals=len(made), exists=len(r["exists"]), unmapped=r["unmapped"])).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         m = re.match(r"^/api/proposals/([0-9a-f]{12})/(approve|reject)$", self.path)
         if m:                                           # 人が画面で承認/却下する
             import watch
@@ -1561,6 +1620,10 @@ class H(BaseHTTPRequestHandler):
             try:
                 b = self._json_body()
                 decision = watch.make_decision(pr, "approved", b.get("checks"), b.get("reason"), who, b.get("final"))    # API 変更はチェックリスト未確認なら 400
+                approval = None
+                if pr["kind"] == "topic_onboarding":
+                    import onboarding
+                    approval = onboarding.approval_gate(pr, b)       # PII の判定・検査の結果・コミットの一致を確かめる (満たさなければ 400)
                 act = pr["action"]
                 reg = self._registration(pr, True)       # トピック追加/削除は、先に登録(失敗したら承認しない)
                 if act["type"] == "register_app":
@@ -1569,10 +1632,15 @@ class H(BaseHTTPRequestHandler):
                     if b.get("domain"): app_in["domain"] = str(b["domain"]); app_in["team"] = app_in["domain"]       # 所属ドメインも承認時に選べる (team はドメインと同じ。未知のドメインは validate_app が弾く)
                     a = validate_app(app_in)
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != a["id"]] + [a])
+                elif act["type"] == "om_relation":
+                    reg = glossary_write_relation(pr)      # 先に書く (失敗したら承認しない)
                 elif act["type"] == "remove_app":
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != act["id"]])
                 globals()["_cache"] = (0, None)
                 watch.set_status(pr["id"], "approved", decision=decision)
+                if approval:
+                    import onboarding
+                    onboarding.record_approval(pr["id"], approval)
                 self._feedback(pr, decision)
                 return self.send(200, json.dumps(dict(ok=True, action=act["type"], by=who, registration=reg)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
@@ -1614,6 +1682,22 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/status"): return self.send(200, json.dumps(snapshot()).encode(), "application/json")
         if self.path == "/api/auth-config":
             return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",")[0] or "chat-ui"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/glossary/relations":    # OpenMetadata の用語集と突き合わせた、calculatedFrom の候補 (読み取り専用。OpenMetadata へは書かない)
+            import glossary
+            try: return self.send(200, json.dumps(glossary.candidates(DEF["products"], glossary_terms()), ensure_ascii=False).encode(), "application/json")
+            except Exception as e: return self.send(502, json.dumps(dict(ok=False, error="OpenMetadata から用語を取得できません: " + type(e).__name__)).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/impact":         # 影響分析: 起点 (Topic・プロダクト・アプリ・用語) の下流/上流をたどる (読み取り専用)
+            import impact
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try: terms = glossary_terms()      # 取れないときは用語なしで続ける (用語の起点は使えない)
+            except Exception as e: terms = []; print("WARN: impact: 用語を取得できません:", type(e).__name__)
+            try: return self.send(200, json.dumps(impact.analyze((q.get("start") or [""])[0], DEF["products"], DEF["apps"] + load_extra_apps(), terms, (q.get("direction") or ["downstream"])[0]), ensure_ascii=False).encode(), "application/json")
+            except ValueError as e: return self.send(400, json.dumps(dict(ok=False, error=str(e)), ensure_ascii=False).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/jsonld":        # カタログを JSON-LD で返す (読み取り専用。ODS の Metadata Exchange 向けの形)
+            import jsonld
+            try: terms = glossary_terms()      # 取れないときは、用語なしで返す (カタログ自体は止めない)
+            except Exception as e: terms = None; print("WARN: jsonld: 用語を取得できません:", type(e).__name__)
+            return self.send(200, json.dumps(jsonld.to_jsonld(catalog(), terms=terms), ensure_ascii=False).encode(), "application/ld+json; charset=utf-8")
         if self.path.startswith("/catalog/dataproducts.yaml"): return self.send(200, catalog_yaml(), "text/yaml; charset=utf-8")
         if self.path.split("?")[0] == "/api/kpi":           # 自己成長の KPI (週ごと)
             import feedback
@@ -1628,6 +1712,12 @@ class H(BaseHTTPRequestHandler):
             import knowledge, watch
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             return self.send(200, json.dumps(dict(cases=knowledge.search((q.get("q") or [""])[0], watch.list_proposals(), (q.get("kind") or [""])[0]))).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/onboarding/approved":      # サイト側のリリースが、取りに来る (サービス用のトークン必須)
+            if not self._apps_auth(): return
+            import onboarding
+            site = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("site") or [""])[0].upper()
+            if site not in ("A", "B", "C"): return self.send(400, json.dumps(dict(ok=False, error="site は A / B / C です")).encode(), "application/json")
+            return self.send(200, json.dumps(dict(ok=True, site=site, approved=onboarding.approved_for_site(site))).encode(), "application/json")
         if self.path.split("?")[0] == "/api/proposals/metrics":     # 承認率・承認までの時間 (kind ごと)
             import watch
             return self.send(200, json.dumps(watch.metrics()).encode(), "application/json")
@@ -1638,6 +1728,12 @@ class H(BaseHTTPRequestHandler):
             if not (q.get("status") or q.get("needs_llm")):          # 全件を返すときだけ、承認待ちに、似た過去の判断を付ける
                 import knowledge
                 knowledge.attach(ps)
+            try:
+                import impact
+                try: terms = glossary_terms()
+                except Exception as e: terms = []; print("WARN: impact: 用語を取得できません:", type(e).__name__)
+                impact.attach(ps, DEF["products"], DEF["apps"] + load_extra_apps(), terms)      # 承認の材料: 影響を受ける下流 (保存はしない)
+            except Exception as e: print("WARN: impact attach:", type(e).__name__, e)
             return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]))).encode(), "application/json")
         if self.path.startswith("/api/samples/"):
             import samples

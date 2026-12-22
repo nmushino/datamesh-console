@@ -4,7 +4,7 @@
       → 結果 (report) を、提案に取り込む (refresh) → 人が、承認の画面で、検査の結果を見て判断する。
 - Console は、データプロダクトのリポジトリには書かない。起動するのは、検査 (読み取りだけの Pipeline) だけ。
 - 起動できるのは、未処理 (open) の依頼だけ。1 件の依頼につき、同時に 1 回・合計 MAX_RUNS 回まで (連打で、実行が増えないように)。
-- 取り込んだら、PipelineRun を消す (volumeClaimTemplate の PVC が、残らないように)。結果は、提案に残る。
+- 成功した実行は、取り込んだら消す (volumeClaimTemplate の PVC が、残らないように。結果は、提案に残る)。失敗した実行は、ログを見るために残し、同じ依頼の次の起動で消す。
 - 検査したコミットと、Developer Hub が伝えたコミットが違えば、そう表示する (検査したものと、承認するものを、そろえるため)。
 """
 import json
@@ -80,6 +80,8 @@ def start(pid, sha, registry_of=lambda site: ""):
         if pl.get("runs", 0) >= MAX_RUNS: raise ValueError("検査の実行回数が、上限 (%d 回) に達しました。依頼を出し直してください" % MAX_RUNS)
         r = dict(p["event"])
         n = pl.get("runs", 0) + 1
+    if pl.get("run") and pl.get("status") in ("error", "stale"):
+        _api("DELETE", _runs_path(pl["run"]))                        # 前の失敗した実行 (ログ確認用に残してあったもの) を片付ける
     code, res = _api("POST", _runs_path(), build_run(r, sha, registry_of(r["site"]), pid))
     if code not in (200, 201):
         raise ValueError("検査を起動できませんでした (HTTP %s)" % code)
@@ -90,6 +92,10 @@ def start(pid, sha, registry_of=lambda site: ""):
         st["updated"] = watch._now()
         watch._save(st)
     return p["pipeline"]
+
+
+def W_get(pid):
+    return watch.get(pid)
 
 
 def _results(run):
@@ -140,5 +146,7 @@ def refresh():
             st["updated"] = watch._now()
             watch._save(st)
             changed += 1
-        _api("DELETE", _runs_path(run))                              # PVC を残さない。結果は、提案に取り込み済み
+        if (W_get(pid) or {}).get("pipeline", {}).get("status") == "done":
+            _api("DELETE", _runs_path(run))                          # 成功した実行は消す (PVC を残さない。結果は、提案に取り込み済み)
+        # 失敗した実行は、ログを見られるように残す。同じ依頼で次に起動するときに、消す
     return changed

@@ -275,7 +275,7 @@ function chgDraw(){const cv=document.getElementById("chgcv"),d=window.CHD;if(win
       scales:{x:{stacked:true,grid:{display:false},ticks:{color:mut,autoSkip:true,maxRotation:0,font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,color:mut,font:{size:11}},grid:{color:line}}}}})}
 function chgToggle(i){const c=window.CHCH;if(!c)return;c.setDatasetVisibility(i,!c.isDatasetVisible(i));c.update();const e=document.querySelector('[data-lg="'+i+'"]');if(e)e.style.opacity=c.isDatasetVisible(i)?1:.4}
 function chgSet(m){window.CHMODE=m;const e=document.getElementById("chgc");if(e){e.innerHTML=chgView(window.PLIST||[]);chgDraw()}}
-const KIND_LBL={app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",gpu_stall:"GPU 起動の滞り",rule_promotion:"ガードレール昇格",topic_onboarding:"Topic のデータプロダクト化"};
+const KIND_LBL={glossary_relation:"用語の関係",app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",gpu_stall:"GPU 起動の滞り",rule_promotion:"ガードレール昇格",topic_onboarding:"Topic のデータプロダクト化"};
 const RISK_LBL={high:["高","#c0392b"],medium:["中","#d68910"],low:["低","#1e8449"]};
 const REVIEW_ITEMS=["技術: スキーマ・型・認証・契約の互換性を確認した","意味: 既存の用語と重複・矛盾せず、項目の定義が根拠と一致する","安全: 個人情報・権限・公開範囲に問題がない","影響: 下流の連携 (リネージ) への影響を確認した","根拠: 判断した仕様・差分の該当箇所を確認した"];
 const REVIEW_IDS=["technical","semantic","safety","impact","evidence"];
@@ -349,12 +349,25 @@ const similarView=p=>{const s=p.similar;if(!s||!s.cases.length)return"";return `
 async function searchCases(){const q=document.getElementById("casesq").value.trim(),el=document.getElementById("casesout");if(!q){el.innerHTML="";return}
   let r;try{r=await fetch("/api/cases?q="+encodeURIComponent(q)).then(r=>r.json())}catch(e){el.innerHTML='<span class="mut">検索できませんでした</span>';return}
   el.innerHTML=r.cases.length?`<ul style="margin:4px 0 0 18px">${r.cases.map(caseRow).join("")}</ul>`:'<span class="mut">該当する過去の判断はありません</span>'}
+const impactView=p=>{const i=p.impact;if(!i)return"";const n=i.products.length+i.apps.length+i.terms.length;
+  if(!n)return `<div class="mut" style="margin:6px 0">影響分析: ${esc(i.start)} の下流に、データプロダクト・アプリ・用語はありません。</div>`;
+  const row=(l,xs)=>xs.length?`<div><span class="mut">${l}</span> ${xs.map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</div>`:"";
+  return `<div style="margin:6px 0"><div class="mut">影響分析 (${esc(i.start)} の下流。自動検出)</div><div style="margin:2px 0;color:var(--warn)">${row("データプロダクト",i.products)}${row("アプリ",i.apps)}${row("用語",i.terms)}</div>${i.terms_missing_in_om.length?`<div class="mut">OpenMetadata に関係が未登録の用語: ${i.terms_missing_in_om.map(esc).join(", ")}</div>`:""}</div>`};
 function onboardView(p){const e=p.event,rv=p.review||{},c=rv.auto_checks||{},[rl,rc]=OB_RISK[rv.risk]||["-","var(--mut)"];if(!e)return"";
   const ck=v=>v===null||v===undefined?'<span class="mut">未確認</span>':v?'<span style="color:var(--ok)">OK</span>':'<span style="color:var(--down)">NG</span>';
   return `<div style="margin:6px 0"><div class="mut">依頼の内容 · リスク <b style="color:${rc}">${rl}</b></div>
     <table style="margin:4px 0"><tbody><tr><td class="mut">元の Topic</td><td><code>${esc(e.source_topic)}</code> (${esc(e.site)} サイト)</td></tr><tr><td class="mut">出力 Topic</td><td><code>${esc(e.output_topic)}</code> · 互換性 ${esc(e.compatibility_mode)}</td></tr><tr><td class="mut">ドメイン / オーナー</td><td>${esc(e.domain)} / ${esc(e.owner)} · 公開範囲 ${esc(e.visibility)}</td></tr><tr><td class="mut">目的</td><td>${esc(e.purpose)}</td></tr><tr><td class="mut">PII</td><td>${esc(e.contains_pii)}${c.pii_decided?"":' <span style="color:var(--warn)">(未判定: 人が決める)</span>'}</td></tr><tr><td class="mut">既存の利用者</td><td>${e.existing_consumers.length?e.existing_consumers.map(x=>esc(x.name)+(x.usage?" ("+esc(x.usage)+")":"")).join(" / ")+' <span style="color:var(--warn)">(追認と新規公開を分ける)</span>':"なし"}</td></tr></tbody></table>
     <div class="mut">機械で確かめた項目</div><ul style="margin:2px 0 2px 18px">${OB_CK.map(([k,t])=>`<li>${t}: ${ck(c[k])}</li>`).join("")}</ul>
-    ${rv.affected_consumers&&rv.affected_consumers.length?`<div class="mut">この Topic を読んでいる既存のデータプロダクト・アプリ (自動検出)</div><div style="margin:2px 0;color:var(--warn)">${rv.affected_consumers.map(esc).join(" / ")}</div>`:""}</div>${schemaView(rv.schema)}${pipelineView(p)}`}
+    ${rv.affected_consumers&&rv.affected_consumers.length?`<div class="mut">この Topic を読んでいる既存のデータプロダクト・アプリ (自動検出)</div><div style="margin:2px 0;color:var(--warn)">${rv.affected_consumers.map(esc).join(" / ")}</div>`:""}</div>${schemaView(rv.schema)}${passView(rv.pass_through)}${pipelineView(p)}${piiView(p)}`}
+function piiView(p){const sus=((p.review||{}).schema||{}).fields||[];const names=sus.filter(f=>f.pii_suspect).map(f=>f.name);
+  return `<div style="margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px"><b>承認する人が決める: 個人情報 (PII)</b>
+    <div class="mut">依頼者の申告 (${esc(((p.event||{}).contains_pii)||"未判定")}) とは別に、承認する人が決めます。「含む」の全項目コピーは承認できません。承認すると、検査したコミットが Sync の対象になります。</div>
+    ${names.length?`<div style="color:var(--warn)">PII らしい項目名: ${names.map(esc).join(", ")}</div>`:""}
+    <select class="pii"><option value="">選んでください</option><option value="no">含まない</option><option value="yes">含む</option></select>
+    <input class="piir" placeholder="「含まない」と判断した理由 (PII らしい項目名があるとき必須)" style="width:100%;margin-top:4px"></div>`}
+function passView(t){if(!t)return"";const h='<div class="mut">全項目コピーの配備物 (承認して Sync すると動くもの。変換・マスキングなし)</div>';
+  if(!t.supported)return `<div style="margin:6px 0">${h}<div style="color:var(--warn)">生成していません (定義と雛形だけ。Sync しても動くものはありません): ${esc(t.reason)}</div></div>`;
+  return `<div style="margin:6px 0">${h}<div>生成しました (${t.columns} 列・キーは引き継ぎません)。PII の有無が「含まない」と決まるまで、Sync してはいけません</div><ul style="margin:2px 0 2px 18px">${t.files.map(f=>`<li><code>${esc(f)}</code></li>`).join("")}</ul></div>`}
 const PL_LV={ok:["OK","var(--ok)"],warn:["警告","var(--warn)"],ng:["NG","var(--down)"]};
 function pipelineView(p){const pl=p.pipeline,h='<div class="mut">パイプラインの検査 (Tekton・コミットした内容。承認の判断材料)</div>',w=t=>`<div style="margin:6px 0">${h}${t}</div>`;
   if(!pl)return w('<div class="mut">まだ動いていません。Developer Hub から依頼をコミットすると、動きます</div>');
@@ -404,11 +417,12 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
       ${p.kind=="api_change"?apiChangeView(p):""}
       ${p.kind=="topic_onboarding"?onboardView(p):""}
       ${p.kind=="schema_changed"&&p.review&&p.review.schema?schemaView(p.review.schema):""}
+      ${impactView(p)}
       ${similarView(p)}
       ${p.pr_draft?prDraftView(p.pr_draft):""}
       ${p.facts?`<details style="margin:6px 0"><summary class="mut">解析結果 (事実)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(JSON.stringify(p.facts,null,1))}</pre></details><details style="margin:6px 0"><summary class="mut">Developer Hub 用 catalog-info.yaml (下書き)</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(p.catalog_info||"")}</pre></details>`:""}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-        <button class="appr pbtn pri" onclick="decide('${p.id}','approve')" ${p.kind=="api_change"&&p.event&&p.event.changeType!="detect-failed"?"disabled":""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${reg?"承認してマップに追加":p.action.type=="remove_app"?"承認してマップから外す":p.kind=="rule_promotion"?"承認して PR 作成を依頼する":"確認済みにする"}</button>
+        <button class="appr pbtn pri" onclick="decide('${p.id}','approve')" ${p.kind=="api_change"&&p.event&&p.event.changeType!="detect-failed"?"disabled":""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${reg?"承認してマップに追加":p.action.type=="remove_app"?"承認してマップから外す":p.kind=="rule_promotion"?"承認して PR 作成を依頼する":p.kind=="topic_onboarding"?"承認済みにする":"確認済みにする"}</button>
         <button class="pbtn dng" onclick="decide('${p.id}','reject')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>却下</button>
         ${p.suggest_prompt?`<button class="pbtn gh" data-prompt="${esc(p.suggest_prompt)}" onclick="navigator.clipboard.writeText(this.dataset.prompt);this.textContent='コピーしました'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>チャット用の依頼文をコピー</button>`:""}</div></div>`};
   el.innerHTML=`<h2 style="margin-top:24px">クラスタの変更検知 (承認待ち ${open.length} 件)</h2><p class="sub">A/B/C サイトを定期的に調べ、前回との差分を提案にしています。承認したものだけを反映します。</p><div id="chgc">${chgView(r.proposals)}</div>${metricsView(mt)}${obForm()}<div class="card" style="margin-bottom:10px"><b>Quarkus アプリを解析</b><div class="mut">GitHub の URL (https://github.com/&lt;owner&gt;/&lt;repo&gt;) から、依存・設定・Kafka・REST・DB を読み取って提案にします。</div>
@@ -439,6 +453,7 @@ async function decide(id,act){const card=document.querySelector('[data-p="'+id+'
   const consumes=card?[...card.querySelectorAll(".cons:checked")].map(x=>x.value):undefined;
   const body=consumes?{consumes}:{};const PROPS=window.PROPS||{};
   const dm=card?card.querySelector(".dom"):null;if(dm&&act=="approve")body.domain=dm.value;   // 所属ドメイン (承認時に選ぶ)
+  const pii=card?card.querySelector(".pii"):null;if(pii&&act=="approve"){if(!pii.value){pii.scrollIntoView({block:"center"});pii.style.outline="2px solid var(--warn)";alert("個人情報 (PII) の欄で「含まない」か「含む」を選んでから、承認済みにしてください (カードの「承認する人が決める: 個人情報 (PII)」)");return}body.pii=pii.value;const pr=card.querySelector(".piir");body.pii_reason=pr?pr.value:""}   // Topic オンボーディング: PII の判定
   const rv=card?[...card.querySelectorAll(".rv")]:[];
   if(rv.length)body.checks=Object.fromEntries(rv.map(x=>[x.dataset.k,x.checked]));          // 承認記録 (サーバー側でも全項目を検証する)
   const fin=collectLlm(card);if(fin&&act=="approve"){const l=(PROPS[id]||{}).llm||{};body.final=Object.assign({risk_notes:l.risk_notes||"",note:l.note||""},fin)}

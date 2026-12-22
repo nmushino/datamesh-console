@@ -8,6 +8,7 @@
 import threading, time
 import json, re
 
+import passthrough
 import schema_compat
 import watch
 
@@ -85,7 +86,10 @@ def schema_info(req, registry_url):
     for aid in names:
         info = schema_compat.fetch(registry_url, aid)
         if not info["error"]:
-            return schema_compat.summarize(info, req["compatibility_mode"])
+            out = schema_compat.summarize(info, req["compatibility_mode"])
+            out["format_hint"] = "avro-confluent" if aid.endswith("-value") else "unknown"      # <topic>-value は、Flink / Confluent 形式の Avro の登録。ほかは、JSON の説明の可能性がある
+            out["latest_text"] = info.get("latest") or ""                                       # 生成に使う。提案には、保存しない (ingest で取り除く)
+            return out
         if info.get("unreachable"): break       # 読めないなら、他の名前を試しても同じ
     return dict(artifact=t + "-value", versions=0, rule=None, rule_scope="", error=info["error"], unreachable=bool(info.get("unreachable")), fields=[], check=None)
 
@@ -151,7 +155,7 @@ mapping:
 """ % dict(src=r["source_topic"], site=r["site"], out=r["output_topic"], sq=_q(r["source_topic"]), oq=_q(r["output_topic"]))
 
 
-def _doc(r, checks, rk, affected=()):
+def _doc(r, checks, rk, affected=(), pt=None):
     def mark(v):
         return "未確認" if v is None else ("OK" if v else "NG")
     return """# データプロダクト: %(name)s
@@ -168,26 +172,28 @@ def _doc(r, checks, rk, affected=()):
 - Registry の互換性ルールが依頼と同じ: %(cr)s
 - 元のスキーマの直近の変更が互換: %(sc)s
 - リスク: **%(rk)s**
+- 全項目コピーの配備物: %(pt)s
 
 ## 人が決める点 (仮定で埋めていない)
 - [ ] 項目の対応と変換 (`mappings/` の rules)
-- [ ] PII の有無と、マスクする項目 (contains_pii=%(pii)s)
+- [ ] PII の有無と、マスクする項目 (contains_pii=%(pii)s)。全項目コピーは、個人情報を、そのまま出力 Topic に流す
 - [ ] SLA (鮮度・可用性)
 - [ ] 既存の利用者がいる場合: 追認 (契約化) と、新規公開の分け方、移行の手順
 - [ ] 1 Topic = 1 データプロダクトでよいか (複数 Topic の束ねや、ストリーム加工が要るか)
 """ % dict(name=r["name"], src=r["source_topic"], site=r["site"], t=mark(checks["topic_found"]), s=mark(checks["schema_found"]),
            n=mark(checks["name_free"]), o=mark(checks["output_topic_free"]), c="あり (%d 件)" % len(r["existing_consumers"]) if r["existing_consumers"] else "なし",
-           rk=rk, pii=r["contains_pii"], a=", ".join(affected) or "なし", cr=mark(checks.get("compat_rule_matches")), sc=mark(checks.get("source_recent_change_compatible")))
+           rk=rk, pii=r["contains_pii"], a=", ".join(affected) or "なし",
+           pt=("生成した (%d 列。変換・マスキングなし。キーは引き継がない)" % pt["columns"]) if pt and pt.get("supported") else ("生成していない: %s" % ((pt or {}).get("reason") or "未確認")), cr=mark(checks.get("compat_rule_matches")), sc=mark(checks.get("source_recent_change_compatible")))
 
 
-def build_draft(r, checks, rk, affected=()):
+def build_draft(r, checks, rk, affected=(), pt=None):
     base = "onboarding/%s" % r["name"]
     return dict(target="dataproduct", repo_hint="データプロダクトの定義を置くリポジトリ", branch="dataproduct/%s" % r["name"], draft=True,
                 title="dataproduct: %s を追加する (下書き)" % r["name"],
                 body="## 概要\n既存の Kafka Topic `%s` (%s サイト) を、データプロダクト `%s` として公開する下書き PR。\n\n## レビューしてほしい点\n- 項目の対応・PII・SLA は、雛形のまま (人が決める)。決まるまでマージしない。\n- リスク: **%s**。詳細は `%s/README.md`。\n" % (r["source_topic"], r["site"], r["name"], rk, base),
                 files=[dict(path="%s/data-product.yaml" % base, content=_yaml_product(r)),
                        dict(path="%s/mappings/%s-to-%s.yaml" % (base, re.sub(r"[^A-Za-z0-9._-]", "_", r["source_topic"])[:80], r["output_topic"]), content=_yaml_mapping(r)),
-                       dict(path="%s/README.md" % base, content=_doc(r, checks, rk, affected))])
+                       dict(path="%s/README.md" % base, content=_doc(r, checks, rk, affected, pt))] + list((pt or {}).get("files") or []))
 
 
 MAX_BODY = 20000          # 依頼 1 件の本文の上限 (バイト)。正しい依頼は 2 KB 程度
@@ -218,6 +224,8 @@ def ingest(b, domains, product_ids, outputs, registry_url="", affected=()):
     """依頼を検証して、承認待ちの提案にする。同じデータプロダクト名の未処理の依頼は、1 件にまとめる。"""
     r = clean_request(b, domains)
     schema = schema_info(r, registry_url)          # ネットワークを使うので、ロックの外で取る
+    latest = (schema or {}).pop("latest_text", "") if schema else ""
+    pt = passthrough.build(r, latest, (schema or {}).get("format_hint", "unknown")) if schema else dict(supported=False, reason="Registry を確かめられないため、作りません", files=[], columns=0)
     affected = sorted(set(str(x)[:100] for x in affected))[:30]
     with watch._LOCK:
         st = watch._load()
@@ -233,10 +241,84 @@ def ingest(b, domains, product_ids, outputs, registry_url="", affected=()):
                        targets=("developerhub", "openmetadata"), prompt=prompt)
         if p["status"] == "open":                                  # 未処理の同名の依頼は、最新の内容に更新する
             if p.get("event") and p["event"] != r and p.get("pipeline"):      # 内容が変わったら、前の検査の結果は、古い (回数は引き継ぐ)
-                p["pipeline"] = dict(status="stale", runs=(p["pipeline"] or {}).get("runs", 0))
+                p["pipeline"] = dict(status="stale", runs=(p["pipeline"] or {}).get("runs", 0), run=(p["pipeline"] or {}).get("run"))
             p["event"] = r
-            p["review"] = dict(risk=rk, auto_checks=checks, schema=schema, affected_consumers=affected)
-            p["pr_draft"] = build_draft(r, checks, rk, affected)
+            p["review"] = dict(risk=rk, auto_checks=checks, schema=schema, affected_consumers=affected,
+                               pass_through=dict(supported=pt["supported"], reason=pt["reason"], columns=pt["columns"], files=[f["path"] for f in pt["files"]]))
+            p["pr_draft"] = build_draft(r, checks, rk, affected, pt)
             st["updated"] = watch._now()
             watch._save(st)
         return p
+
+
+# ---------------- 承認の条件と記録 (承認 = 「検査したコミットを、Sync してよい」) ----------------
+def pii_suspects(p):
+    """スキーマの項目名から、PII の疑いのあるもの (画面に出している pii_suspect と同じ)"""
+    return [f["name"] for f in ((p.get("review") or {}).get("schema") or {}).get("fields", []) if f.get("pii_suspect")]
+
+
+def approval_gate(p, body):
+    """承認してよいか確かめて、承認の記録を返す。満たさなければ ValueError (理由は、そのまま画面に出す)。
+    - PII の有無を、承認する人が決める (依頼者の申告とは別。未選択は、承認できない)
+    - 検査 (パイプライン) が通っていて、検査したコミットが、Developer Hub が伝えたコミットと同じこと
+    - 「含む」は、全項目コピーを Sync できない (個人情報が、そのまま出力 Topic に流れるため)
+    - 「含まない」でも、PII らしい項目名があれば、判断の理由を書く"""
+    body = body if isinstance(body, dict) else {}
+    pii = body.get("pii")
+    if pii not in ("no", "yes"):
+        raise ValueError("PII の有無 (含む / 含まない) を、選んでください")
+    pl = p.get("pipeline") or {}
+    st = pl.get("status")
+    if st != "done":
+        raise ValueError("検査 (パイプライン) の結果が出ていません (%s)。コミットして検査を動かしてください" % {"running": "実行中", "stale": "依頼の内容が変わって、古くなりました", "error": "検査が失敗しました", None: "まだ動いていません"}.get(st, st))
+    if not pl.get("ok"):
+        raise ValueError("検査で、止める項目があります。内容を直して、出し直してください")
+    if pl.get("commit_matches") is False:
+        raise ValueError("検査したコミットが、Developer Hub が伝えたコミットと違います。ブランチが書き換わった可能性があります。確認して、出し直してください")
+    pt = (p.get("review") or {}).get("pass_through") or {}
+    deployable = bool(pt.get("supported"))
+    reason = " ".join(str(body.get("pii_reason") or "").split())[:200]
+    sus = pii_suspects(p)
+    if pii == "yes" and deployable:
+        raise ValueError("個人情報を含む Topic の全項目コピーは、承認できません。マスキングを入れたマッピングを、人が書いてください (この依頼は、却下してください)")
+    if pii == "no" and sus and len(reason) < 5:
+        raise ValueError("PII らしい項目名 (%s) があります。「含まない」と判断した理由を、書いてください" % ", ".join(sus[:5]))
+    r = p["event"]
+    return dict(name=r["name"], site=r["site"], branch="dataproduct/%s" % r["name"], commit=pl["commit"], source_topic=r["source_topic"], compat=r["compatibility_mode"], pii=pii, pii_reason=reason,
+                deployable=deployable and pii == "no", approved_at=watch._now())
+
+
+def record_approval(pid, approval):
+    with watch._LOCK:
+        st = watch._load()
+        p = next((x for x in st["proposals"] if x["id"] == pid), None)
+        if not p: return None
+        p["approval"] = approval
+        st["updated"] = watch._now()
+        watch._save(st)
+        return p
+
+
+def approved_for_site(site):
+    """サイト側のリリースが取りに来る一覧: 承認済みで、Sync してよく (deployable)、まだ報告 (release) の無いもの。
+    承認した人の名前は、出さない。"""
+    with watch._LOCK:
+        ps = watch._load()["proposals"]
+    return [dict(id=p["id"], name=a["name"], site=a["site"], branch=a["branch"], commit=a["commit"], source_topic=a.get("source_topic", ""), compat=a.get("compat", ""), pii=a["pii"], approved_at=a["approved_at"])
+            for p in ps if p["kind"] == "topic_onboarding" and p["status"] == "approved"
+            for a in [p.get("approval") or {}] if a.get("deployable") and a.get("site") == site and not p.get("release")]
+
+
+def record_release(pid, status, message=""):
+    """サイト側のリリースの報告。自動のやり直しはしないので、報告があった依頼は、一覧から外れる"""
+    if status not in ("synced", "failed", "blocked"):
+        raise ValueError("status は synced / failed / blocked のどれかです")
+    with watch._LOCK:
+        st = watch._load()
+        p = next((x for x in st["proposals"] if x["id"] == pid and x["kind"] == "topic_onboarding"), None)
+        if not p or p["status"] != "approved" or not (p.get("approval") or {}).get("deployable"):
+            raise ValueError("対象の依頼が、承認済み (Sync 可) ではありません")
+        p["release"] = dict(status=status, message=str(message or "")[:240], at=watch._now())
+        st["updated"] = watch._now()
+        watch._save(st)
+        return p["release"]

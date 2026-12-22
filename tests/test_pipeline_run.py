@@ -77,7 +77,7 @@ def test_refresh_imports_result_and_deletes_run(monkeypatch):
     assert P.refresh() == 1
     pl = W.get(p["id"])["pipeline"]
     assert pl["status"] == "done" and pl["ok"] is True and pl["commit_matches"] is True and pl["report"]["checks"][0]["id"] == "scope"
-    assert ("DELETE", P._runs_path("dpo-demo-x-abcde")) in k.calls      # PVC を残さない
+    assert ("DELETE", P._runs_path("dpo-demo-x-abcde")) in k.calls      # 成功した実行は、PVC を残さない
     assert P.refresh() == 0
 
 
@@ -105,3 +105,12 @@ def test_changed_request_makes_previous_result_stale(monkeypatch):
 def test_missing_run_becomes_error(monkeypatch):
     p, k = make(monkeypatch); P.start(p["id"], SHA)
     assert P.refresh() == 1 and W.get(p["id"])["pipeline"]["status"] == "error"
+
+
+def test_failed_run_is_kept_for_logs_until_next_start(monkeypatch):
+    p, k = make(monkeypatch); P.start(p["id"], SHA)
+    k.run = run_doc(status="False"); P.refresh()
+    assert W.get(p["id"])["pipeline"]["status"] == "error"
+    assert ("DELETE", P._runs_path("dpo-demo-x-abcde")) not in k.calls   # 失敗は、残す (ログを見る)
+    P.start(p["id"], SHA)
+    assert ("DELETE", P._runs_path("dpo-demo-x-abcde")) in k.calls       # 次の起動で、前の失敗を片付ける
