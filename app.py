@@ -1634,7 +1634,8 @@ class H(BaseHTTPRequestHandler):
             try:
                 import glossary, watch
                 if "mentions" in urllib.parse.urlparse(self.path).query:      # 説明の文から推測した候補 (partOf / relatedTo)。根拠の文つき
-                    made = watch.ingest_glossary_relations(glossary.mention_candidates(glossary_terms()))
+                    scope = "rest" if "mentions=rest" in urllib.parse.urlparse(self.path).query else "first"
+                    made = watch.ingest_glossary_relations(glossary.mention_candidates(glossary_terms(), scope))
                     return self.send(200, json.dumps(dict(ok=True, proposals=len(made), source="mentions")).encode(), "application/json")
                 r = glossary.candidates(DEF["products"], glossary_terms(), glossary_lineage())
                 made = watch.ingest_glossary_relations(r["candidates"])
@@ -1723,7 +1724,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.split("?")[0] == "/api/glossary/relations":    # OpenMetadata の用語集と突き合わせた、calculatedFrom の候補 (読み取り専用。OpenMetadata へは書かない)
             import glossary
             try:
-                if "mentions" in urllib.parse.urlparse(self.path).query: return self.send(200, json.dumps(dict(source="mentions", candidates=glossary.mention_candidates(glossary_terms())), ensure_ascii=False).encode(), "application/json")
+                if "mentions" in urllib.parse.urlparse(self.path).query: return self.send(200, json.dumps(dict(source="mentions", candidates=glossary.mention_candidates(glossary_terms(), "rest" if "mentions=rest" in urllib.parse.urlparse(self.path).query else "first")), ensure_ascii=False).encode(), "application/json")
                 return self.send(200, json.dumps(glossary.candidates(DEF["products"], glossary_terms(), glossary_lineage()), ensure_ascii=False).encode(), "application/json")
             except Exception as e: return self.send(502, json.dumps(dict(ok=False, error="OpenMetadata から用語を取得できません: " + type(e).__name__)).encode(), "application/json")
         if self.path.split("?")[0] == "/api/impact":         # 影響分析: 起点 (Topic・プロダクト・アプリ・用語) の下流/上流をたどる (読み取り専用)

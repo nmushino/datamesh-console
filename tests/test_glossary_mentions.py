@@ -64,3 +64,22 @@ def test_relation_request_allows_partof_relatedto_but_not_broader():
     assert glossary.relation_request(terms, "G.a", "G.B", "partOf")[1]["relationType"] == "partOf"
     assert glossary.relation_request(terms, "G.a", "G.B", "relatedTo")[1]["relationType"] == "relatedTo"
     with pytest.raises(ValueError): glossary.relation_request(terms, "G.a", "G.B", "broader")
+
+
+def test_rest_scope_reads_field_lists_tables_and_sentences_only_for_untouched_terms():
+    terms = [T("Ent", "概要。\n- フィールド: aField（説明）、bField（説明）"), T("aField", "x"), T("bField", "y"),
+             T("Used", "概要。\n| Ent | 使われる先 |"), T("orderId", "概要。\n| Ent | 注文 |\n"),
+             T("Svc", "概要。\n- 呼び出し元は Ent。"), T("Lonely", "手がかりなし")]
+    c = by(glossary.mention_candidates(terms, "rest"))
+    assert c[("aField", "Ent")]["relation"] == "partOf" and c[("bField", "Ent")]["relation"] == "partOf"     # フィールドの一覧
+    assert c[("orderId", "Ent")]["relation"] == "partOf"                                                 # 使われる先の表
+    assert c[("Svc", "Ent")]["relation"] == "relatedTo"                                                   # 普通の文は弱い
+    assert not any("Lonely" in k for k in c)
+
+
+def test_rest_scope_skips_pairs_the_first_scope_already_offers_or_that_are_linked():
+    terms = [T("orderId", "Ent のフィールド。"), T("Ent", "概要。\n| orderId | 注文 |")]
+    assert by(glossary.mention_candidates(terms)).keys() == {("orderId", "Ent")}
+    assert glossary.mention_candidates(terms, "rest") == []                      # 第 1 段で出す組は、第 2 段では出さない
+    linked = [T("orderId", "x", rel=[("partOf", "Ent")]), T("Ent", "概要。\n| orderId | 注文 |")]
+    assert glossary.mention_candidates(linked, "rest") == []                     # 既にある関係は出さない

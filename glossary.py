@@ -92,7 +92,17 @@ def _sentences(text):
     return [s.strip() for s in re.split(r"(?<=[。！？])", first) if s.strip()]
 
 
-def mention_candidates(terms):
+def _word(name, text):
+    return re.search(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(name), text) is not None
+
+
+def mention_candidates(terms, scope="first"):
+    """scope="rest" は、第 1 段 (最初の段落) の候補に触れなかった用語だけを対象に、説明の 2 段落目以降を調べる (mention_rest_candidates)。"""
+    if scope == "rest": return mention_rest_candidates(terms)
+    return _first_candidates(terms)
+
+
+def _first_candidates(terms):
     """説明の最初の段落に、他の用語の名前が出てくる組を、関係の候補にする (根拠の文つき)。
     関係の種類は 2 つだけ: 小文字始まりの用語 (フィールド) が、大文字始まりの用語 (エンティティ) を挙げ、かつ根拠の文に「のフィールド」があれば partOf、それ以外は relatedTo。
     これは推測なので、人が根拠を読んで承認する。既に何か関係がある組と、同じ組の逆向きは出さない。"""
@@ -131,3 +141,49 @@ def relation_request(terms, from_fqn, to_fqn, relation):
     if a["id"] == b["id"]: raise ValueError("同じ用語どうしは結べません")
     if (relation, to_fqn) in relations(a): raise ValueError("すでに同じ関係があります")
     return "/api/v1/glossaryTerms/%s/relations" % a["id"], {"term": {"id": b["id"], "type": "glossaryTerm"}, "relationType": relation}
+
+
+def mention_rest_candidates(terms):
+    """第 1 段の候補に触れなかった (まだ孤立の) 用語を対象に、説明の 2 段落目以降から候補を作る。根拠の強さは 3 種類:
+    (1) 「フィールド: a(…)、b(…)」の一覧   → 一覧にある小文字始まりの用語 a, b が、この (大文字始まりの) 用語の partOf
+    (2) 表の行「| a | 型 | 説明 |」        → 第 1 列が用語なら、小文字始まり (フィールド) のほうが、大文字始まり (エンティティ) の partOf
+    (3) 普通の文に他の用語が出てくる        → relatedTo (弱い)
+    第 1 段の候補と同じ組、既にある関係、「別物」の文、総称は出さない。"""
+    first = _first_candidates(terms)
+    taken = {frozenset((c["from_term"], c["to_term"])) for c in first}
+    touched = {c["from_term"] for c in first} | {c["to_term"] for c in first}
+    linked = set(); related = set()
+    for t in terms:
+        for _, f in relations(t): linked.add(frozenset((t.get("fullyQualifiedName"), f))); related.add(f); related.add(t.get("fullyQualifiedName"))
+    rest = {t.get("fullyQualifiedName") for t in terms} - touched - related
+    by = {t["name"]: t for t in terms if t.get("name") and t.get("fullyQualifiedName")}
+    out, seen = [], set()
+
+    def add(a, m, rel, ev):
+        fa, fm = by[a]["fullyQualifiedName"], by[m]["fullyQualifiedName"]
+        pair = frozenset((fa, fm))
+        if a == m or pair in linked or pair in taken or pair in seen or not (pair & rest): return
+        if any(w in ev for w in NEGATIONS): return
+        seen.add(pair)
+        out.append(dict(relation=rel, from_term=fa, to_term=fm, evidence=ev[:300], basis="description-structured" if rel == "partOf" else "description"))
+
+    for t in sorted(terms, key=lambda x: x.get("name") or ""):
+        a = t.get("name")
+        if a not in by: continue
+        lines = [html.unescape(p).replace("`", "").strip() for p in (t.get("description") or "").split("\n") if p.strip()][1:]
+        for line in lines:
+            cells = [c.strip() for c in line.strip("|").split("|")] if line.startswith("|") else []
+            head = cells[0] if cells else ""
+            if "フィールド:" in line or "フィールド：" in line:                          # (1) フィールドの一覧
+                for m in sorted(by):
+                    if m != a and m[0].islower() and a[0].isupper() and _word(m, line): add(m, a, "partOf", line)
+            elif head in by and head != a:                                              # (2) 表の行
+                if head[0].islower() and a[0].isupper(): add(head, a, "partOf", line)       # 自分 (エンティティ) の表に並ぶフィールド
+                elif head[0].isupper() and a[0].islower(): add(a, head, "partOf", line)     # フィールドの説明の、使われる先の表
+                else: add(a, head, "relatedTo", line)
+            elif not line.startswith("|"):                                              # (3) 普通の文
+                for sent in re.split(r"(?<=[。！？])", line):
+                    for m in sorted(by):
+                        if m != a and _word(m, sent): add(a, m, "relatedTo", sent.strip())
+    hub = collections.Counter(c["to_term"] for c in out)
+    return [c for c in out if hub[c["to_term"]] <= HUB_MAX]

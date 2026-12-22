@@ -624,7 +624,8 @@ def ingest_glossary_relations(cands):
             else:
                 ev = _s(c.get("evidence") or "", 300)
                 title = "用語の関係 (推測): %s は %s の一部" % (a, b) if rel == "partOf" else "用語の関係 (推測): %s と %s は関連" % (a, b)
-                detail = ("%s の説明に、%s が出てきます。根拠の文: 「%s」\n説明の文からの推測です。文を読んで、関係が正しいときだけ承認してください。OpenMetadata の用語集に、%s → %s の %s を追加します。" % (a, b, ev, a, b, rel))
+                detail = ("%s の説明に、%s が出てきます。根拠の文: 「%s」\n説明の文からの推測です。文を読んで、関係が正しいときだけ承認してください。%sOpenMetadata の用語集に、%s → %s の %s を追加します。" % (
+                          a, b, ev, "(複数のエンティティで使われうる汎用的なフィールド名のときは、1 つのエンティティだけとの関係にならないか、確かめてください。)\n" if rel == "partOf" else "", a, b, rel))
             p = _add(st, "glossary_relation", "-", "%s>%s" % (c["from_term"], c["to_term"]),
                      title, detail,
                      action=dict(type="om_relation", relation=rel, from_term=c["from_term"], to_term=c["to_term"]),
