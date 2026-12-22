@@ -613,6 +613,26 @@ def ingest_api_change(ev):
 _NEW_APP_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")      # app.py の _APP_ID と同じ (承認時の validate_app が弾かないように)
 
 
+def attach_connection(pid, conn):
+    """API 変更の提案に、接続の検査 (規則 A・B・C と、台帳と宣言のずれ) を添える。未処理の提案だけ。"""
+    with _LOCK:
+        st = _load()
+        p = next((x for x in st["proposals"] if x["id"] == pid), None)
+        if not p or p.get("kind") != "api_change" or p.get("status") != "open":
+            return None
+        p["connection"] = conn
+        lines = ["【接続の検査】" + ("台帳を作れませんでした (%s)" % conn["error"] if conn.get("error") else
+                 ("問題なし (宣言とのずれ・接続先の誤りは、ありません)" if not conn.get("checks") and not conn.get("drift") else ""))]
+        lines += ["【接続の検査】%s" % c["text"] for c in conn.get("checks", [])]
+        lines += ["【宣言とのずれ】%s %s %s (%s)" % (d["app"], d["direction"], d["topic"], "ソースにあるが宣言にない" if d["kind"] == "undeclared" else "宣言にあるがソースにない") for d in conn.get("drift", [])]
+        extra = "\n".join(x for x in lines if x.strip() and x != "【接続の検査】")
+        if extra and "【接続の検査】" not in p["detail"] and "【宣言とのずれ】" not in p["detail"]:
+            p["detail"] = p["detail"] + "\n" + extra
+        st["updated"] = _now()
+        _save(st)
+        return p
+
+
 def ingest_app_candidate(ev):
     """スキャフォールド (Developer Hub) が送る「新しいアプリ」を、承認待ちの提案にする。
 

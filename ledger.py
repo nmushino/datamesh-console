@@ -3,10 +3,11 @@
 読むだけ。何も書き換えず、提案にも、まだ、しない (影の段階)。ずれの内容を人が見て、本当に直すべきものが分かってから、提案にする。
 products.json の consumes / produces は、マップに描く接続を選んだもの。ソースの接続の全部ではないので、「ずれ」は、まず、一覧で見る。
 """
-import json, os, re, time
+import json, os, re, threading, time
 
 LEDGER_FILE = os.environ.get("LEDGER_FILE", os.path.join(os.path.dirname(os.environ.get("WATCH_FILE", "/data/watch.json")) or ".", "connection-ledger.json"))
 _MIRROR = re.compile(r"^shop-[abc]site\.")
+_LOCK = threading.Lock()
 
 
 def base(t):
@@ -54,6 +55,55 @@ def _diff(apps, ledger):
                 yield dict(app=a["id"], direction=d, topic=t, kind="undeclared"), _ignore(a, key).get(t)
             for t in sorted(dec - src):
                 yield dict(app=a["id"], direction=d, topic=t, kind="unconfirmed"), _ignore(a, key).get(t)
+
+
+def build_one(app, fetch, analyze, url=""):
+    """1 アプリ分の台帳。url を渡すと、その版 (例: <source>/tree/<コミット>) を読む。失敗は error に残す。"""
+    try:
+        return dict(source=app["source"], entries=entries(analyze(fetch(url or app["source"]))), updated=int(time.time()))
+    except Exception as e:
+        return dict(source=app["source"], entries=[], error="%s: %s" % (type(e).__name__, str(e)[:80]), updated=int(time.time()))
+
+
+def facts_of(entry):
+    """台帳の 1 アプリ分 → connection_check.check の入力の形。"""
+    f = dict(consumes=[], produces=[])
+    for e in entry.get("entries", []):
+        f["consumes" if e["direction"] == "読む" else "produces"].append(dict(channel=e["channel"], topic=e["topic"], site=e.get("site", ""), resolved=True))
+    return dict(kafka=f)
+
+
+def inspect(app, entry, by_site, products):
+    """1 アプリ分の接続の検査 (規則 A・B・C) と、宣言とのずれ。台帳が取れていなければ、error だけ返す。"""
+    import connection_check
+    if not entry or entry.get("error"):
+        return dict(error=(entry or {}).get("error") or "台帳がありません", checks=[], drift=[], ignored=[])
+    led = dict(apps={app["id"]: entry})
+    return dict(checks=connection_check.check(facts_of(entry), by_site, purpose=app.get("purpose", ""), products=products),
+                drift=drift([app], led), ignored=ignored([app], led))
+
+
+def update(app_id, entry):
+    """保存済みの台帳に、1 アプリ分を入れ替える (一括の refresh と同時に書いても壊れないよう、ロックする)。"""
+    with _LOCK:
+        lg = load()
+        lg.setdefault("apps", {})[app_id] = entry
+        lg["generated"] = int(time.time())
+        save(lg)
+
+
+def app_for(apps, ev):
+    """CI のイベントの app / repoUrl から、products.json の apps を探す (id、リポジトリ名、source の URL のどれかが合えば)。"""
+    name = str(ev.get("app") or "").strip().lower()
+    repo = str(ev.get("repoUrl") or "").strip().lower().removesuffix(".git").rstrip("/")
+    for a in apps:
+        src = (a.get("source") or "").lower().removesuffix(".git").rstrip("/")
+        if not src:
+            continue
+        tail = src.rsplit("/", 1)[-1]
+        if name and name in (a["id"].lower(), tail, tail.removeprefix("quarkusdroneshop-")) or (repo and repo == src):
+            return a
+    return None
 
 
 def drift(apps, ledger):

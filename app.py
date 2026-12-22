@@ -269,6 +269,20 @@ def c_kafka():
     if not topics and errs: return dict(reachable=False, error=errs[0], topics={})
     return dict(reachable=True, topics=topics, by_site=by_site, sites=len(sites), errors=errs)
 
+def inspect_change(pid, ev):
+    """アプリの変更 (CI) を受けたとき、そのアプリの台帳を、その版で作り直し、接続の検査を提案に添える。何も書き換えない。"""
+    try:
+        import analyzer, ledger, watch
+        app = ledger.app_for(DEF["apps"], ev)
+        if not app: return                                     # source のないアプリは、検査しない
+        head = str(ev.get("headRevision") or "")
+        url = app["source"] + ("/tree/" + head if re.match(r"^[0-9a-f]{7,40}$", head) else "")
+        tok = os.environ.get("GITHUB_TOKEN", "")
+        entry = ledger.build_one(app, lambda u: analyzer.fetch(u, tok), analyzer.analyze, url)
+        if not entry.get("error"): ledger.update(app["id"], entry)
+        watch.attach_connection(pid, dict(ledger.inspect(app, entry, watch.site_topics(), DEF["products"]), app=app["id"], ref=head[:12]))
+    except Exception as e: print("WARN: 接続の検査に失敗:", type(e).__name__, str(e)[:120])
+
 def collect_live():
     with cf.ThreadPoolExecutor(8) as ex:
         fs = dict(flink=ex.submit(c_flink), apicurio=ex.submit(c_apicurio), lakekeeper=ex.submit(c_lakekeeper),
@@ -1490,7 +1504,9 @@ class H(BaseHTTPRequestHandler):
             if not self._apps_auth(): return
             try:
                 import watch
-                p = watch.ingest_api_change(self._json_body())
+                ev = self._json_body()
+                p = watch.ingest_api_change(ev)
+                if p: threading.Thread(target=inspect_change, args=(p["id"], ev), daemon=True).start()   # 提案は先に返す。接続の検査は、あとから添える (失敗しても提案は残る)
                 return self.send(200, json.dumps(dict(ok=True, id=p["id"] if p else None, skipped=p is None)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/heartbeat":    # 成功した Job (trino-token-refresh など) が「動いた」と知らせる。止まりの検知に使うだけ
