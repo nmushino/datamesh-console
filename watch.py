@@ -162,6 +162,47 @@ def diff_registry(st, site, arts):
                  targets=("openmetadata",), prompt="%sサイトのスキーマ %s が更新されました。OpenMetadata の定義を更新してください。" % (site, a))
 
 
+_STREAM_LBL = {"k8s": "Route・Deployment", "registry": "スキーマ", "topics": "Kafka トピック"}
+
+
+def _touch(st, site, stream):
+    """watcher (sense) から、このサイトのこの種類の情報を受け取った時刻を記録する (止まりを見つけるため)。"""
+    st.setdefault("sense", {}).setdefault(site, {})[stream] = _now()
+
+
+def sense_status(now=None):
+    """{サイト: {種類: 最後に受け取ってからの秒}}。一度も受け取っていないものは含めない。"""
+    now = now or _now()
+    with _LOCK:
+        return {s: {k: max(0, int((now - t) / 1000)) for k, t in v.items()} for s, v in _load().get("sense", {}).items()}
+
+
+def check_sense(now=None, stale_sec=None):
+    """最後に受け取ってから stale_sec (既定 300 秒) を超えた種類は「巡回の停止」の提案にし、また届いたら解消する。
+    一度も受け取っていない種類は見ない (入れていないサイトや、新規の導入を、誤って警告しないため)。"""
+    now = now or _now()
+    limit = int(stale_sec if stale_sec is not None else os.environ.get("SENSE_STALE_SEC", "300"))
+    with _LOCK:
+        st = _load()
+        changed = False
+        for site, streams in st.get("sense", {}).items():
+            for stream, t in streams.items():
+                age = int((now - t) / 1000)
+                if age > limit:
+                    n = len(st["proposals"])
+                    p = _add(st, "watcher_stale", site, stream, "巡回が止まっています: %sサイトの %s" % (site, _STREAM_LBL.get(stream, stream)),
+                             "watcher (sense) から %s秒 (%s分) 受け取っていません。CronJob datamesh-watcher-sense の状態を確認してください。この間、%sの変化は検知されません。" % (age, age // 60, _STREAM_LBL.get(stream, stream)),
+                             targets=("datamesh-console",))
+                    changed = changed or len(st["proposals"]) != n
+                    if p["status"] == "open": p["detail"] = "watcher (sense) から %s秒 (%s分) 受け取っていません。CronJob datamesh-watcher-sense の状態を確認してください。この間、%sの変化は検知されません。" % (age, age // 60, _STREAM_LBL.get(stream, stream)); changed = True
+                else:
+                    pid = _pid("watcher_stale", site, stream)
+                    if any(p["id"] == pid and p["status"] == "open" for p in st["proposals"]):
+                        _resolve(st, "watcher_stale", site, stream); changed = True
+        if changed:
+            _save(st)
+
+
 def ingest_topics(site, topics):
     """watcher (sense) が読んだ Kafka のトピック名の一覧を受け、差分から提案を作る 。
     空の一覧は受けない (全部のトピックが消えたと誤検知するため)。"""
@@ -170,6 +211,7 @@ def ingest_topics(site, topics):
     clean = sorted({_s(t, 200) for t in topics if isinstance(t, str) and t})
     with _LOCK:
         st = _load()
+        _touch(st, site, "topics")
         diff_topics(st, site, clean)
         st["updated"] = _now()
         _save(st)
@@ -184,6 +226,7 @@ def ingest_registry(site, arts, registry_of):
     clean = {_s(k, 200): _s(v, 80) for k, v in arts.items() if isinstance(k, str) and isinstance(v, (str, int, float, type(None)))}
     with _LOCK:
         st = _load()
+        _touch(st, site, "registry")
         diff_registry(st, site, clean)
         st["updated"] = _now()
         _save(st)
@@ -195,6 +238,7 @@ def ingest_registry(site, arts, registry_of):
 def ingest_k8s(site, data, apps):
     with _LOCK:
         st = _load()
+        _touch(st, site, "k8s")
         new = dict(routes=[dict(name=str(r.get("name")), host=str(r.get("host", "")), svc=str(r.get("to_service", ""))) for r in data.get("routes", [])][:500],
                    deployments=[dict(name=str(d.get("name")), ready=int(d.get("ready") or 0), desired=int(d.get("desired") or 0)) for d in data.get("deployments", [])][:500])
         diff_k8s(st, site, new, apps)

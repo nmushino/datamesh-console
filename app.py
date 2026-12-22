@@ -1742,6 +1742,8 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/proposals"):
             import watch
             q =urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try: watch.check_sense()      # watcher (sense) の巡回が止まっていないか (止まっていれば提案にする)
+            except Exception as e: print("WARN: check_sense:", type(e).__name__, e)
             ps = watch.list_proposals((q.get("status") or [None])[0], bool(q.get("needs_llm")))
             if not (q.get("status") or q.get("needs_llm")):          # 全件を返すときだけ、承認待ちに、似た過去の判断を付ける
                 import knowledge
@@ -1752,7 +1754,7 @@ class H(BaseHTTPRequestHandler):
                 except Exception as e: terms = []; print("WARN: impact: 用語を取得できません:", type(e).__name__)
                 impact.attach(ps, DEF["products"], DEF["apps"] + load_extra_apps(), terms)      # 承認の材料: 影響を受ける下流 (保存はしない)
             except Exception as e: print("WARN: impact attach:", type(e).__name__, e)
-            return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]))).encode(), "application/json")
+            return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]), sense=watch.sense_status())).encode(), "application/json")
         if self.path.startswith("/api/samples/"):
             import samples
             pid = urllib.parse.unquote(self.path.split("/api/samples/", 1)[1].split("?")[0])
