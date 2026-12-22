@@ -1662,6 +1662,13 @@ class H(BaseHTTPRequestHandler):
             import glossary
             try: return self.send(200, json.dumps(glossary.candidates(DEF["products"], glossary_terms()), ensure_ascii=False).encode(), "application/json")
             except Exception as e: return self.send(502, json.dumps(dict(ok=False, error="OpenMetadata から用語を取得できません: " + type(e).__name__)).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/impact":         # 影響分析: 起点 (Topic・プロダクト・アプリ・用語) の下流/上流をたどる (読み取り専用)
+            import impact
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try: terms = glossary_terms()      # 取れないときは用語なしで続ける (用語の起点は使えない)
+            except Exception as e: terms = []; print("WARN: impact: 用語を取得できません:", type(e).__name__)
+            try: return self.send(200, json.dumps(impact.analyze((q.get("start") or [""])[0], DEF["products"], DEF["apps"] + load_extra_apps(), terms, (q.get("direction") or ["downstream"])[0]), ensure_ascii=False).encode(), "application/json")
+            except ValueError as e: return self.send(400, json.dumps(dict(ok=False, error=str(e)), ensure_ascii=False).encode(), "application/json")
         if self.path.split("?")[0] == "/api/jsonld":        # カタログを JSON-LD で返す (読み取り専用。ODS の Metadata Exchange 向けの形)
             import jsonld
             try: terms = glossary_terms()      # 取れないときは、用語なしで返す (カタログ自体は止めない)
