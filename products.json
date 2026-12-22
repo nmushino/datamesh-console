@@ -410,7 +410,9 @@
       "source": "https://github.com/quarkusdroneshop/quarkusdroneshop-counter",
       "domain": "sales",
       "team": "sales",
-      "produces": [],
+      "produces": [
+        "orders-in"
+      ],
       "consumes": [
         "orders-in"
       ],
