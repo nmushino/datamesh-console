@@ -236,12 +236,13 @@ def ingest_registry(site, arts, registry_of):
 
 # ---------------- 公開 API ----------------
 def ingest_k8s(site, data, apps):
+    display_only = "routes" not in data and "deployments" not in data      # 表示用データだけの送信 (enrich)。k8s の差分は取らず、k8s を受け取った時刻も更新しない
     with _LOCK:
         st = _load()
-        _touch(st, site, "k8s")
+        if not display_only: _touch(st, site, "k8s")
         new = dict(routes=[dict(name=str(r.get("name")), host=str(r.get("host", "")), svc=str(r.get("to_service", ""))) for r in data.get("routes", [])][:500],
                    deployments=[dict(name=str(d.get("name")), ready=int(d.get("ready") or 0), desired=int(d.get("desired") or 0)) for d in data.get("deployments", [])][:500])
-        diff_k8s(st, site, new, apps)
+        if not display_only: diff_k8s(st, site, new, apps)
         if isinstance(data.get("connectors"), list):    # Debezium など (表示用。提案は作らない)
             st.setdefault("connectors", {})[site] = dict(at=_now(), items=[
                 {k: c.get(k) for k in ("name", "cluster", "class", "state", "ready", "tasks", "version", "type", "tasksMax", "topics", "worker", "config", "pod")} for c in data["connectors"][:100]])
