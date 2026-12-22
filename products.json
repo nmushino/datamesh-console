@@ -204,7 +204,8 @@
       "title": "Inventory Events (Component Stock)",
       "flink_job": "component_stock",
       "inputs": [
-        "inventory-out"
+        "inventory-out",
+        "dataproduct-component-stock-decrement"
       ],
       "outputs": [
         "dataproduct-inventory-events",
@@ -425,7 +426,8 @@
       "team": "fulfillment",
       "produces": [
         "orders-up",
-        "eighty-six"
+        "eighty-six",
+        "dataproduct-component-stock-decrement"
       ],
       "consumes": [
         "dataproduct-assembly-dispatch"
@@ -442,7 +444,8 @@
       "team": "fulfillment",
       "produces": [
         "orders-up",
-        "eighty-six"
+        "eighty-six",
+        "dataproduct-component-stock-decrement"
       ],
       "consumes": [
         "dataproduct-assembly-dispatch"
