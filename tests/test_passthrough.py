@@ -183,3 +183,17 @@ def test_merged_report_requires_synced_release(monkeypatch):
     r = O.record_release(p["id"], "merged", "main に取り込まれました")
     assert r["status"] == "merged" and r["merged_at"] and r["at"]
     assert O.record_release(p["id"], "merged")["status"] == "merged"                              # 重複の報告は、そのまま
+
+
+def test_retry_release_only_for_blocked_or_failed(monkeypatch):
+    p = _proposal(monkeypatch)
+    W.set_status(p["id"], "approved", decision=dict(by="x"))
+    O.record_approval(p["id"], O.approval_gate(W.get(p["id"]), {"pii": "no"}))
+    with pytest.raises(ValueError): O.retry_release(p["id"])                 # 報告が無い
+    O.record_release(p["id"], "blocked", "検査で止めた")
+    assert O.approved_for_site("B") == []
+    O.retry_release(p["id"])
+    assert [x["name"] for x in O.approved_for_site("B")] == ["demo-x"]       # 承認済みの一覧に戻る
+    assert W.get(p["id"])["release_history"][0]["status"] == "blocked"
+    O.record_release(p["id"], "synced", "ok")
+    with pytest.raises(ValueError): O.retry_release(p["id"])                 # Sync 済みは、やり直せない

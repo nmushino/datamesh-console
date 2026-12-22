@@ -331,3 +331,19 @@ def record_release(pid, status, message=""):
         st["updated"] = watch._now()
         watch._save(st)
         return p["release"]
+
+
+def retry_release(pid):
+    """止まった (blocked / failed) リリースを、人が、もう一度試せるようにする (承認の記録は、そのまま。報告だけを消して、承認済みの一覧に戻す)。
+    自動のやり直しではない: 呼べるのは、承認の権限のある人だけ。原因を直してから使う。"""
+    with watch._LOCK:
+        st = watch._load()
+        p = next((x for x in st["proposals"] if x["id"] == pid and x["kind"] == "topic_onboarding"), None)
+        rel = (p or {}).get("release") or {}
+        if not p or p["status"] != "approved" or rel.get("status") not in ("blocked", "failed"):
+            raise ValueError("止まったリリース (blocked / failed) のある、承認済みの依頼ではありません")
+        p.setdefault("release_history", []).append(rel)
+        del p["release"]
+        st["updated"] = watch._now()
+        watch._save(st)
+        return p["release_history"][-1]
