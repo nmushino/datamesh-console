@@ -124,3 +124,12 @@ def test_rego_stub_passes_opa_when_available(tmp_path):
         for cmd in ([opa, "check", "--v1-compatible", str(d)], [opa, "test", "--v1-compatible", str(d)]):
             p = subprocess.run(cmd, capture_output=True, text=True)
             assert p.returncode == 0, (r, p.stdout + p.stderr)
+
+
+def test_test_products_not_counted_for_promotion():
+    now = 10**13
+    ev = lambda i, dp: dict(ts=now - i, ruleOrGateId="GATE-X", dataProduct=dp, domain="", summary="s", promotedToRule=False)
+    real = [ev(i, "orders") for i in range(2)]
+    noise = [ev(i, "api-breaking-e2e-test") for i in range(5)]
+    assert F.candidates(real + noise, now) == []                 # 検証用は数えない (2 件 + ノイズ 5 件でも、閾値の 3 に届かない)
+    assert len(F.candidates(real + [ev(9, "orders")] + noise, now)) == 1

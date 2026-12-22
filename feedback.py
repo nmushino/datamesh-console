@@ -18,6 +18,7 @@ CATEGORIES = ("ci_gate_failure", "pr_review_diff", "review_rejected", "llm_edite
 SEVERITIES = ("low", "medium", "high")
 TARGETS = ("ci_policy", "template", "agent_spec")          # 昇格先: OPA/CI ポリシー / Developer Hub テンプレート / エージェント出力仕様
 TARGET_LABEL = {"ci_policy": "CI ポリシー (OPA 等)", "template": "Developer Hub テンプレート", "agent_spec": "エージェントの出力仕様"}
+TEST_PRODUCT_RE = re.compile(r"-e2e-test$")      # 検証用のデータプロダクトの印。記録はするが、昇格の候補には数えない
 _RULE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _LOCK = threading.RLock()
@@ -114,7 +115,7 @@ def from_decision(p, d):
 
 def _recent(events, now=None):
     cut = (now or _now()) - PROMO_WINDOW_DAYS * 86400 * 1000
-    return [e for e in events if e["ts"] >= cut and not e.get("promotedToRule")]
+    return [e for e in events if e["ts"] >= cut and not e.get("promotedToRule") and not TEST_PRODUCT_RE.search(e.get("dataProduct") or "")]
 
 
 def candidates(events=None, now=None):
