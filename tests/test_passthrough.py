@@ -59,7 +59,7 @@ def test_build_generates_deployable_files_for_site():
     assert "'value.avro-confluent.subject' = 'demo-x-value'" in sql and "SET 'pipeline.name' = 'demo-x/copy';" in sql
     assert "'scan.startup.mode' = 'group-offsets'" in sql and "${KAFKA_BOOTSTRAP_URLS}" in sql
     app = next(f["content"] for f in pt["files"] if "application-bsite" in f["path"])
-    assert "name: dp-bsite-demo-x" in app and "path: sites/bsite/demo-x" in app
+    assert "name: datamesh-demo-x" in app and "path: sites/bsite/demo-x" in app
     topics = next(f["content"] for f in pt["files"] if f["path"].endswith("topics.yaml"))
     assert "name: dataproduct-demo-x" in topics and "strimzi.io/cluster: shop-cluster" in topics
 
