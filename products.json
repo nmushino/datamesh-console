@@ -425,7 +425,7 @@
       "ledger_ignore": {
         "produces": {
           "web-updates": "画面 (web) の更新用の内部の通知。マップには描かない",
-          "orders-in": "orders-in のオーナーの印。データの書き手は web で、ソースには書く設定がない (設定に「本サービスがオーナ」とある)"
+          "orders-in": "オーナーの印 (書き手は web)"
         }
       }
     },
@@ -483,7 +483,7 @@
       "feeds": [],
       "ledger_ignore": {
         "produces": {
-          "inventory-out": "Debezium Outbox (RestockRequested/Completed) で書く。ソースのチャネル設定には出ない"
+          "inventory-out": "Debezium Outbox で書く"
         }
       }
     },
