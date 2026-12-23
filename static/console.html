@@ -182,9 +182,9 @@ const audCat=e=>(AUD_EV[e]||["","cfg"])[1];
 function audSum(r){const a=[];if(r.findings)a.push("検知: "+Object.entries(r.findings).map(([k,v])=>k+"×"+v).join(", "));if(r.reason)a.push(r.reason);if(r.tool)a.push(r.tool);
   if(r.method||r.path)a.push((r.method||"")+" "+(r.path||""));if(r.intent)a.push("意図: "+r.intent);if(r.error)a.push("エラー: "+r.error);if(r.message&&r.message.preview)a.push("「"+r.message.preview+"」");
   if(r.ms!=null)a.push(r.ms+" ms");if(r.ip)a.push(r.ip);return a.join(" · ")}
-/* ---- 自己成長の KPI (/api/kpi。7 日ごとの窓。分母が 0 の指標は「データ不足」) ---- */
+/* ---- 自律改善の KPI (/api/kpi。7 日ごとの窓。分母が 0 の指標は「データ不足」) ---- */
 async function pageKpi(){
-  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 自己成長 KPI</div><h1>自己成長 KPI</h1><p class="sub">同じミスが減っているか、AI の提案がそのまま使えるようになっているかを、週ごとに見ます。</p><div id="kpibox"><div class="mut">読み込み中…</div></div>`;
+  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 自律改善 KPI</div><h1>自律改善 KPI</h1><p class="sub">同じミスが減っているか、AI の提案がそのまま使えるようになっているかを、週ごとに見ます。</p><div id="kpibox"><div class="mut">読み込み中…</div></div>`;
   let k;try{k=await fetch("/api/kpi?weeks=8").then(r=>r.json())}catch(e){document.getElementById("kpibox").innerHTML='<div class="card" style="color:var(--down)">取得に失敗しました。</div>';return}
   const W=k.weeks,cur=W[W.length-1],prev=W[W.length-2]||{},pct=v=>v==null?null:Math.round(v*100);
   const fmtS=s=>s==null?null:s<90?s+" 秒":s<5400?Math.round(s/60)+" 分":(s/3600).toFixed(1)+" 時間";
@@ -639,7 +639,7 @@ function pageInsights(){const E=entities(),R=edges(E),P=CAT.products,sc=P.map(p=
   insBar("ins3",doms.map(d=>d.name),[{label:"公開数",data:doms.map(d=>P.filter(p=>p.domain==d.id).length),backgroundColor:doms.map(d=>d.color||"var(--acc)")}],doms.map(d=>"products?domain="+encodeURIComponent(d.id)),{max:Math.max(n,1)});
   insBar("ins4",["正常","鮮度切れ","異常","未取得"],[{label:"件数",data:[stat.ok,stat.warn,stat.down,stat.unknown],backgroundColor:["var(--ok)","var(--warn)","var(--down)","var(--unk)"]}],["ok","warn","down","unknown"].map(h=>"products?health="+h),{max:Math.max(n,1)});
   insBar("ins5",teams.map(t=>team(t)),[{label:"平均スコア",data:teams.map(t=>avg(sc.filter(x=>x.p.team==t).map(x=>x.sc.v))),backgroundColor:"var(--acc)"}],teams.map(t=>"products?team="+encodeURIComponent(t)),{max:100})}
-function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["changes","diff","変更検知"],["incidents","alert","インシデント"],["kpi","gauge","自己成長 KPI"],["audit","lock","監査ログ"],["chat","bell","AI チャット"]]
+function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["changes","diff","変更検知"],["kpi","gauge","自律改善 KPI"],["incidents","alert","インシデント"],["audit","lock","監査ログ"],["chat","bell","AI チャット"]]
   .map(([k,i,t])=>`<a href="#/${k}" class="${r==k||(r=="apps"&&k=="map")?"on":""}">${I(i,20)}${t}${k=="changes"&&window.OPENP>0?`<span class="nbadge" title="承認待ち">${window.OPENP>9?"9+":window.OPENP}</span>`:""}</a>`).join("")+`<hr><a href="/opsmanager">${I("pulse",20)}OpsManager</a>${(ST&&ST.links&&ST.links.developerhub)?`<a href="${esc(ST.links.developerhub)}" target="_blank" rel="noopener">${I("app",20)}Datamesh Hub ↗</a>`:`<a href="#" onclick="document.getElementById('st').click();return false" title="設定の「接続・リンク」で URL を登録">${I("app",20)}Datamesh Hub (未設定)</a>`}`}
 function filters(f,all){const opt=(k,items,lab)=>`<select data-f="${k}"><option value="">${lab}: すべて</option>${items.map(([v,t])=>`<option value="${esc(v)}" ${f[k]==v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
   return opt("domain",CAT.domains.filter(d=>all||CAT.products.some(p=>p.domain==d.id)).map(d=>[d.id,d.name]),"ドメイン")+opt("team",[...new Set(CAT.products.map(p=>p.team))].map(t=>[t,team(t)]),"オーナー")+

@@ -42,7 +42,7 @@ ODS 側は要約経由で読んだ。API 仕様 (Binding) の本文、ODS-RAM V2
 | API 変更の検知 → 承認 (チェックリスト 5 項目、承認者・所要時間・リスクの記録) | `watch.py` | なし |
 | AI 提案と人の承認の一致率 (`match_rate`) | `/api/proposals/metrics` | なし |
 | FeedbackEvent と、ルールへの昇格 | `feedback.py` | なし |
-| 自己成長 KPI | `/api/kpi` | なし |
+| 自律改善 KPI | `/api/kpi` | なし |
 | 過去事例の検索 | `knowledge.py` | なし |
 | 既存トピックのデータプロダクト化 (PR 下書き、Rego 雛形、CI 検査) | `onboarding.py` / `pr_draft.py` / `pipeline_run.py` | なし (SDK は登録のみ) |
 | 入力の制限、プロンプトインジェクション対策 | 各ハンドラ | なし |

@@ -1866,7 +1866,7 @@ class H(BaseHTTPRequestHandler):
             except Exception as e: terms = None; print("WARN: jsonld: 用語を取得できません:", type(e).__name__)
             return self.send(200, json.dumps(jsonld.to_jsonld(catalog(), terms=terms), ensure_ascii=False).encode(), "application/ld+json; charset=utf-8")
         if self.path.startswith("/catalog/dataproducts.yaml"): return self.send(200, catalog_yaml(), "text/yaml; charset=utf-8")
-        if self.path.split("?")[0] == "/api/kpi":           # 自己成長の KPI (週ごと)
+        if self.path.split("?")[0] == "/api/kpi":           # 自律改善の KPI (週ごと)
             import feedback
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try: w = int((q.get("weeks") or ["8"])[0])

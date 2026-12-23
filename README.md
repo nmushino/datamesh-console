@@ -61,7 +61,7 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 - 参照: `GET /api/feedback` (件数、ルール別、再発率 `recurring_issue_rate`、昇格候補、直近のイベント)。保存先は `FEEDBACK_FILE` (既定 `/data/feedback.json`)。
 - 実データ・PII の生値は受け取らない。要約は 300 文字まで、ID は英数字と `. _ : -` のみ。
 
-## 自己成長の KPI (`GET /api/kpi?weeks=8`、画面は「自己成長 KPI」)
+## 自律改善の KPI (`GET /api/kpi?weeks=8`、画面は「自律改善 KPI」)
 
 7 日ごとの窓 (直近 N 週、既定 8・最大 26) で、FeedbackEvent と提案の承認記録から集計する。分母が 0 の指標は `null` (画面は「データ不足」)。
 

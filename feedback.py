@@ -180,7 +180,7 @@ def summary():
                 recent=sorted(ev, key=lambda e: -e["ts"])[:50])
 
 
-# ---------------- 自己成長の KPI (直近 N 週。7 日ごとの窓) ----------------
+# ---------------- 自律改善の KPI (直近 N 週。7 日ごとの窓) ----------------
 _OK_STATUS = ("Succeeded", "Completed", "")
 
 
