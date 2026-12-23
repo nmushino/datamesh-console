@@ -123,3 +123,23 @@ def test_applied_summary_records_what_was_reflected():
 def test_metrics_counts_resolved():
     W.sync_connection_issues("web", [WARN]); W.sync_connection_issues("web", [])
     assert W.metrics()["connection_issue"]["resolved"] == 1
+
+
+# ---- 追加のアプリ (承認や画面で登録したもの) も、台帳と検査の対象 ----
+def test_registered_app_keeps_source_and_purpose(tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "APPS_FILE", str(tmp_path / "extra.json"))
+    a = A.validate_app(dict(id="zz-app", source="https://github.com/o/zz-app", purpose="analytics"))
+    assert a["source"] == "https://github.com/o/zz-app" and a["purpose"] == "analytics"
+    assert A.validate_app(dict(id="zz-b"))["source"] == ""                        # 無くてもよい (台帳の対象にならないだけ)
+    for bad in (dict(id="zz-c", source="git@github.com:o/x"), dict(id="zz-d", purpose="x")):
+        with pytest.raises(ValueError): A.validate_app(bad)
+
+
+def test_ledger_and_recheck_cover_registered_apps(tmp_path, monkeypatch, world):
+    monkeypatch.setattr(A, "APPS_FILE", str(tmp_path / "extra.json"))
+    A.save_extra_apps([A.validate_app(dict(id="zz-app", source="https://github.com/o/zz-app"))])
+    assert [a["id"] for a in A.all_apps()] == ["web", "zz-app"]
+    ledger.save(dict(generated=1, apps={"web": ENTRY, "zz-app": dict(source="s", updated=1, entries=[dict(direction="読む", channel="c", topic="nothing-here", site="")])}))
+    monkeypatch.setattr(W, "site_topics", lambda: snap(A=["orders-in", "dataproduct-order-events"], B=["x"], C=["y"]))
+    A.recheck_connections()
+    assert any(p["key"].startswith("zz-app|missing") for p in issues())

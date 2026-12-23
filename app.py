@@ -290,7 +290,7 @@ def recheck_connections():
     try:
         import ledger
         apps = (ledger.load().get("apps") or {})
-        for a in DEF["apps"]:
+        for a in all_apps():
             e = apps.get(a["id"])
             if e and not e.get("error"): sync_connection(a, e)
     except Exception as e: print("WARN: 接続の再検査に失敗:", type(e).__name__, str(e)[:120])
@@ -300,7 +300,7 @@ def inspect_change(pid, ev):
     """アプリの変更 (CI) を受けたとき、そのアプリの台帳を、その版で作り直し、接続の検査を提案に添える。何も書き換えない。"""
     try:
         import analyzer, ledger, watch
-        app = ledger.app_for(DEF["apps"], ev)
+        app = ledger.app_for(all_apps(), ev)
         if not app: return                                     # source のないアプリは、検査しない
         head = str(ev.get("headRevision") or "")
         url = app["source"] + ("/tree/" + head if re.match(r"^[0-9a-f]{7,40}$", head) else "")
@@ -906,6 +906,24 @@ def validate_topic(b):
 
 def _now_iso(): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
+def _src(v):
+    """ソース (GitHub の URL)。台帳の更新と、接続の検査が、このアプリのソースを読むために使う。空なら、台帳の対象にならない。"""
+    v = str(v or "").strip()
+    if v and not v.startswith(("http://", "https://")): raise ValueError("source は http:// か https:// で始まる URL にしてください")
+    return v[:300]
+
+
+def _purpose(v):
+    v = str(v or "").strip()
+    if v not in ("", "operational", "analytics"): raise ValueError("purpose は operational か analytics にしてください")
+    return v
+
+
+def all_apps():
+    """組み込み (products.json) と、承認や画面で登録したアプリ。台帳・接続の検査の対象。"""
+    return DEF["apps"] + load_extra_apps()
+
+
 def validate_app(b):
     """登録内容を検証して正規化する。consumes はデータプロダクトの出力トピック、feeds は既存アプリの id でなければならない。"""
     if not isinstance(b, dict): raise ValueError("JSON オブジェクトが必要です")
@@ -923,7 +941,8 @@ def validate_app(b):
     dom = str(b.get("domain") or "homeoffice"); team = str(b.get("team") or dom)
     if dom not in {d["id"] for d in DEF["domains"]}: raise ValueError("未知のドメイン: " + dom)
     return dict(id=aid, name=str(b.get("name") or aid)[:80], type=str(b.get("type") or "consumer"), domain=dom, team=team,
-                produces=produces, consumes=consumes, feeds=feeds, url=str(b.get("url") or "")[:300], added=True)
+                produces=produces, consumes=consumes, feeds=feeds, url=str(b.get("url") or "")[:300], added=True,
+                source=_src(b.get("source")), purpose=_purpose(b.get("purpose")))
 
 def set_app_domain(aid, domain):
     """登録されたアプリ (extra-apps.json) の所属ドメインを変える。team はドメインと同じにする。
@@ -1679,7 +1698,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 import analyzer, ledger
                 tok = os.environ.get("GITHUB_TOKEN", "")
-                lg = ledger.build(DEF["apps"], lambda u: analyzer.fetch(u, tok), analyzer.analyze)
+                lg = ledger.build(all_apps(), lambda u: analyzer.fetch(u, tok), analyzer.analyze)
                 ledger.save(lg)
                 recheck_connections()
                 return self.send(200, json.dumps(dict(ok=True, apps=len(lg["apps"]), errors=[k for k, v in lg["apps"].items() if v.get("error")])).encode(), "application/json")
@@ -1829,7 +1848,7 @@ class H(BaseHTTPRequestHandler):
         if self.path.split("?")[0] == "/api/connections":    # 接続台帳と、宣言とのずれ (読み取り専用。提案にはしない)
             import ledger
             lg = ledger.load()
-            return self.send(200, json.dumps(dict(ledger=lg, drift=ledger.drift(DEF["apps"], lg), ignored=ledger.ignored(DEF["apps"], lg)), ensure_ascii=False).encode(), "application/json")
+            return self.send(200, json.dumps(dict(ledger=lg, drift=ledger.drift(all_apps(), lg), ignored=ledger.ignored(all_apps(), lg)), ensure_ascii=False).encode(), "application/json")
         if self.path.split("?")[0] == "/api/impact":         # 影響分析: 起点 (Topic・プロダクト・アプリ・用語) の下流/上流をたどる (読み取り専用)
             import impact
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
