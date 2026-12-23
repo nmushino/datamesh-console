@@ -1,4 +1,4 @@
-"""Topic オンボーディングの依頼の検査 (Tekton Pipeline test-dataproduct-onboarding) の、起動と、結果の取り込み。
+"""Topic オンボーディングの依頼の検査 (Tekton Pipeline validate-dataproduct-onboarding) の、起動と、結果の取り込み。
 
 流れ: Developer Hub がブランチ dataproduct/<名前> にコミットする → Console に sha を伝える (start) → Pipeline が動く
       → 結果 (report) を、提案に取り込む (refresh) → 人が、承認の画面で、検査の結果を見て判断する。
@@ -18,7 +18,7 @@ import urllib.request
 import watch
 
 NS = os.environ.get("ONBOARD_PIPELINE_NS", "quarkusdroneshop-cicd")
-PIPELINE = os.environ.get("ONBOARD_PIPELINE", "test-dataproduct-onboarding")
+PIPELINE = os.environ.get("ONBOARD_PIPELINE", "validate-dataproduct-onboarding")
 MAX_RUNS = 5
 TIMEOUT_MS = 30 * 60 * 1000
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")

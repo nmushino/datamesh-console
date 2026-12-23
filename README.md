@@ -144,7 +144,7 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 ## コミットと検査 (パイプライン) — 段階 1
 
 Developer Hub のテンプレートは、依頼を Console に出したあと、PR ではなく、ブランチ `dataproduct/<名前>` にコミットします (`main` には書きません)。
-コミットしたら、Console の `POST /api/topic-onboarding/<id>/committed` (`{"sha": "<40 桁>"}`) を呼びます。Console は、検査用の Tekton Pipeline `test-dataproduct-onboarding` を起動します。
+コミットしたら、Console の `POST /api/topic-onboarding/<id>/committed` (`{"sha": "<40 桁>"}`) を呼びます。Console は、検査用の Tekton Pipeline `validate-dataproduct-onboarding` を起動します。
 
 - 検査 (`datamesh-dataproducts/tests/check_onboarding.py`): 変更が `onboarding/<名前>/` だけに収まる・`data-product.yaml` が依頼と一致し形式に合う・認証情報や個人情報らしい値がない・Registry にスキーマがあり互換性ルールが依頼と同じ・既存のデータプロダクトの検査 (A〜L) が通る。PII 未確認と SLA 未設定は、止めずに警告にする (人が決める点)。検査のコードは、ブランチではなく `main` から取る。
 - 結果は、15 秒ごとに取り込み、承認の画面の「パイプラインの検査」に出る。検査したコミットと、Developer Hub が伝えたコミットが違えば、そう表示する。取り込んだ PipelineRun は消す (PVC を残さない)。
