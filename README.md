@@ -1,7 +1,24 @@
-# OpsManager (Datamesh Console の運用画面)
+# Datamesh Console
 
-Dataproduct の「Kafka → Flink → Kafka/Schema → Iceberg → Trino」の流れと、基盤 OSS の状態を 1 画面で見る単独 Web アプリ。
-標準ライブラリのみの Python (3.9+)。
+データメッシュの入口となる単独 Web アプリ。`/console` がデータプロダクトのカタログと承認の画面 (Datamesh Console)、`/opsmanager` が Dataproduct の「Kafka → Flink → Kafka/Schema → Iceberg → Trino」の流れと基盤 OSS の状態を 1 画面で見る運用画面 (OpsManager)。
+標準ライブラリのみの Python (3.9+)。デプロイは `quarkusdroneshop-ansible/script/datamesh-console.sh deploy`。テストは `python3 -m pytest tests`。
+
+## 画面と主なモジュール
+
+左メニュー: データプロダクト / データメッシュ / ドメイン / インサイト / データガバナンス / データ品質 / アラート / 変更検知 / 自律改善 KPI / インシデント / 監査ログ / AI チャット。
+
+| モジュール | 役割 |
+|---|---|
+| `app.py` / `static/console.html` | HTTP サーバーと画面。提案 (承認待ち) の作成・承認・却下 |
+| `watch.py` | CI・エージェントからのイベントの受け口と、提案の作成 |
+| `ledger.py` / `connection_check.py` | 接続台帳 (アプリのソースから読んだ接続と、`products.json` の宣言とのずれ) と、新しいアプリの接続先の検査 (読み取り専用) |
+| `glossary.py` / `autoapprove.py` | OpenMetadata の用語集とデータプロダクトの突き合わせ。`calculatedFrom` の自動承認 |
+| `impact.py` | 影響分析 (Topic・プロダクト・アプリ・用語から下流/上流をたどる。決定論) |
+| `samples.py` | 出力ポートの取得サンプルコードの生成とライブサンプリング。商品詳細の「入力ポート」「出力ポート」に対応 |
+| `jsonld.py` | カタログの JSON-LD 出力 (ODS L4 Metadata Exchange 向け。`docs/ods-mapping.md`) |
+| `analyzer.py` | Quarkus アプリのソースから接続などの事実を機械的に抜き出す |
+| `onboarding.py` / `pr_draft.py` / `passthrough.py` / `pipeline_run.py` | Topic のデータプロダクト化 (下記) |
+| `schema_compat.py` / `knowledge.py` / `feedback.py` | スキーマの互換性判定、過去事例の検索、FeedbackEvent と KPI |
 
 ```bash
 python3 app.py                       # モックデータ (http://localhost:8088)
@@ -73,7 +90,7 @@ CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変�
 | `detect_ci_success_rate` | API 変更の検知 CI が成功した割合 | **近似**。エージェントの PR の初回 CI 通過率ではない |
 | `median_decision_seconds` | 提案から承認・却下までの中央値 | **近似**。データプロダクト化のリードタイムではない |
 
-エージェントが PR を作るところ・Kafka Topic のオンボーディングは未稼働なので、それらの正式な指標は `not_measured` に書いて、出していない。
+エージェントが PR を作るところ・Topic オンボーディングのリードタイムの正式な指標は、まだ測っていないので、`not_measured` に書いて、出していない。
 
 ## 既存 Kafka Topic のデータプロダクト化 (`onboarding.py`)
 
@@ -132,7 +149,7 @@ Developer Hub のテンプレートは、依頼を Console に出したあと、
 - 検査 (`datamesh-dataproducts/tests/check_onboarding.py`): 変更が `onboarding/<名前>/` だけに収まる・`data-product.yaml` が依頼と一致し形式に合う・認証情報や個人情報らしい値がない・Registry にスキーマがあり互換性ルールが依頼と同じ・既存のデータプロダクトの検査 (A〜L) が通る。PII 未確認と SLA 未設定は、止めずに警告にする (人が決める点)。検査のコードは、ブランチではなく `main` から取る。
 - 結果は、15 秒ごとに取り込み、承認の画面の「パイプラインの検査」に出る。検査したコミットと、Developer Hub が伝えたコミットが違えば、そう表示する。取り込んだ PipelineRun は消す (PVC を残さない)。
 - 起動できるのは、未処理の依頼だけ。1 件につき、同時に 1 回・合計 5 回まで。依頼の内容を変えて出し直すと、前の結果は「古い」になる。
-- 承認は、今までどおり (反映は、承認後)。承認で Sync する段階 2 は、まだ。
+- 承認の条件と、承認後の Sync は、後述の「承認の条件と、サイト側が読む API」「main への取り込み」。
 - 権限: `deploy/cicd/pipeline-access.yaml` (PipelineRun の作成・取得・一覧・削除だけ)。DH の `quarkusdroneshop-cicd` に、別に適用する。
 
 
