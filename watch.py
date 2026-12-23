@@ -697,6 +697,41 @@ def attach_connection(pid, conn):
         return p
 
 
+CONN_ISSUE_KINDS = ("missing", "wrong_site", "direct_write")      # 規則 A / B / D (規則 C は info なので、提案にしない)
+_CONN_TITLE = dict(missing="接続先のトピックがありません", wrong_site="接続先のサイトが違います", direct_write="データプロダクトの出力に、アプリが直接書いています")
+_CONN_HINT = dict(
+    missing="トピック名 (つづり・接頭辞) を直すか、トピックを作ってください。意図したもの (あとで作る・環境変数で切り替えるなど) なら、却下してください。",
+    wrong_site="接続先のサイト (bootstrap.servers) か、ミラーの接頭辞を直してください。意図したものなら、却下してください。",
+    direct_write="意図した例外なら、products.json の writes に宣言してください。意図しないなら、アプリを直してください (書き手は Flink のジョブのはずです)。")
+
+
+def sync_connection_issues(app_id, checks, kinds=CONN_ISSUE_KINDS):
+    """アプリの接続の検査 (connection_check.check の結果) を、承認待ちの提案 connection_issue に合わせる。
+    - warn の A / B / D だけを提案にする。同じ (アプリ・種類・向き・トピック・サイト) は 1 件。却下 (意図したもの) は、再提案しない。
+    - 今回の検査 (kinds) で出なくなったものは、解消する (処理済みも。あとで再発したら、また提案にする)。
+    - kinds に入っていない種類は、触らない (サイトのトピックの一覧が揃っていないときに、A / B を判断しないため)。"""
+    kinds = tuple(kinds)
+    want = {}
+    for c in checks or []:
+        if c.get("level") != "warn" or c.get("kind") not in kinds:
+            continue
+        want["|".join((app_id, c["kind"], c.get("direction", ""), c["topic"], c.get("site") or "-"))] = c
+    ids = []
+    with _LOCK:
+        st = _load()
+        for key, c in want.items():
+            ids.append(_add(st, "connection_issue", "-", key, "%s: %s (%s)" % (_CONN_TITLE[c["kind"]], c["topic"], app_id),
+                            "アプリ %s: %s\n%s" % (app_id, c["text"], _CONN_HINT[c["kind"]]))["id"])
+        for p in st["proposals"]:
+            if p["kind"] == "connection_issue" and p["key"].startswith(app_id + "|") and p["key"].split("|")[1] in kinds \
+                    and p["key"] not in want and p["status"] in ("open", "approved", "rejected"):
+                p["status"] = "resolved"
+                p["resolved"] = _now()
+        st["updated"] = _now()
+        _save(st)
+    return ids
+
+
 def ingest_app_candidate(ev):
     """スキャフォールド (Developer Hub) が送る「新しいアプリ」を、承認待ちの提案にする。
 

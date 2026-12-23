@@ -269,6 +269,33 @@ def c_kafka():
     if not topics and errs: return dict(reachable=False, error=errs[0], topics={})
     return dict(reachable=True, topics=topics, by_site=by_site, sites=len(sites), errors=errs)
 
+def _sites_ready(by):
+    return all(by.get(s) for s in "ABC")
+
+
+def sync_connection(app, entry):
+    """1 アプリ分の接続の検査をして、結果を提案 (connection_issue) に合わせる。A / B は、3 サイトのトピックの一覧が揃っているときだけ判断する
+    (揃っていないと、別のサイトにあるトピックを、誤って「どこにもない」としてしまうため)。何も書き換えない (提案だけ)。"""
+    import ledger, watch
+    by = watch.site_topics()
+    ready = _sites_ready(by)
+    r = ledger.inspect(app, entry, by if ready else {}, DEF["products"])
+    if not r.get("error"):
+        watch.sync_connection_issues(app["id"], r["checks"], watch.CONN_ISSUE_KINDS if ready else ("direct_write",))
+    return r
+
+
+def recheck_connections():
+    """保存済みの台帳に、いまのトピックの一覧で、全アプリの検査を当てる (GitHub は読まない)。トピックの一覧が変わったとき・台帳を更新したときに呼ぶ。"""
+    try:
+        import ledger
+        apps = (ledger.load().get("apps") or {})
+        for a in DEF["apps"]:
+            e = apps.get(a["id"])
+            if e and not e.get("error"): sync_connection(a, e)
+    except Exception as e: print("WARN: 接続の再検査に失敗:", type(e).__name__, str(e)[:120])
+
+
 def inspect_change(pid, ev):
     """アプリの変更 (CI) を受けたとき、そのアプリの台帳を、その版で作り直し、接続の検査を提案に添える。何も書き換えない。"""
     try:
@@ -280,7 +307,7 @@ def inspect_change(pid, ev):
         tok = os.environ.get("GITHUB_TOKEN", "")
         entry = ledger.build_one(app, lambda u: analyzer.fetch(u, tok), analyzer.analyze, url)
         if not entry.get("error"): ledger.update(app["id"], entry)
-        watch.attach_connection(pid, dict(ledger.inspect(app, entry, watch.site_topics(), DEF["products"]), app=app["id"], ref=head[:12]))
+        watch.attach_connection(pid, dict(sync_connection(app, entry), app=app["id"], ref=head[:12]))
     except Exception as e: print("WARN: 接続の検査に失敗:", type(e).__name__, str(e)[:120])
 
 def collect_live():
@@ -1538,6 +1565,7 @@ class H(BaseHTTPRequestHandler):
                 import watch
                 b = self._json_body()
                 n = watch.ingest_topics(str(b.get("site", "")), b.get("topics"))
+                recheck_connections()          # トピックの一覧が変わったので、全アプリの接続を、保存済みの台帳で検査し直す (失敗しても、取り込みは成功)
                 return self.send(200, json.dumps(dict(ok=True, topics=n)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/watch/registry":      # watcher (sense) が読んだ Apicurio のスキーマ一覧。差分から提案を作るだけ (反映は承認後)
@@ -1652,6 +1680,7 @@ class H(BaseHTTPRequestHandler):
                 tok = os.environ.get("GITHUB_TOKEN", "")
                 lg = ledger.build(DEF["apps"], lambda u: analyzer.fetch(u, tok), analyzer.analyze)
                 ledger.save(lg)
+                recheck_connections()
                 return self.send(200, json.dumps(dict(ok=True, apps=len(lg["apps"]), errors=[k for k, v in lg["apps"].items() if v.get("error")])).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/analyze":          # 人が画面から GitHub の URL を渡す (提案を作るだけ。反映は承認後)

@@ -1,0 +1,111 @@
+import os, sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+import ledger, watch as W
+
+WARN = dict(kind="missing", level="warn", direction="読む", topic="orders_in", site="A", channel="a", text="読むトピック orders_in は、どのサイトにもありません。")
+
+
+@pytest.fixture(autouse=True)
+def _store(tmp_path, monkeypatch):
+    monkeypatch.setattr(W, "WATCH_FILE", str(tmp_path / "w.json"))
+    monkeypatch.setattr(ledger, "LEDGER_FILE", str(tmp_path / "l.json"))
+
+
+def issues(status=None):
+    return [p for p in W.list_proposals(status) if p["kind"] == "connection_issue"]
+
+
+def test_warn_makes_one_proposal_and_info_does_not():
+    W.sync_connection_issues("web", [WARN, dict(WARN, level="info", topic="x"), dict(WARN, kind="use_dataproduct", topic="y")])
+    W.sync_connection_issues("web", [WARN])                                    # 同じものは、1 件
+    ps = issues()
+    assert len(ps) == 1 and "orders_in" in ps[0]["title"] and "web" in ps[0]["title"] and "つづり" in ps[0]["detail"]
+
+
+def test_resolved_when_fixed_and_reopened_when_it_comes_back():
+    W.sync_connection_issues("web", [WARN])
+    W.sync_connection_issues("web", [])
+    assert [p["status"] for p in issues()] == ["resolved"]
+    W.sync_connection_issues("web", [WARN])
+    assert [p["status"] for p in issues()] == ["open"]
+
+
+def test_rejected_means_intended_and_is_not_proposed_again():
+    W.sync_connection_issues("web", [WARN])
+    pid = issues()[0]["id"]
+    W.set_status(pid, "rejected", note="意図したもの")
+    W.sync_connection_issues("web", [WARN])
+    assert [p["status"] for p in issues()] == ["rejected"]                    # 再提案しない
+    W.sync_connection_issues("web", [])                                      # 直ったら解消。あとで再発したら、また提案にする
+    assert [p["status"] for p in issues()] == ["resolved"]
+    W.sync_connection_issues("web", [WARN])
+    assert [p["status"] for p in issues()] == ["open"]
+
+
+def test_other_apps_and_unchecked_kinds_are_untouched():
+    W.sync_connection_issues("web", [WARN])
+    W.sync_connection_issues("counter", [dict(WARN, topic="t2")])
+    W.sync_connection_issues("web", [], kinds=("direct_write",))               # A / B を判断しない検査では、A の提案を解消しない
+    W.sync_connection_issues("counter", [])                                  # counter が直っても、web には触れない
+    st = {(p["key"].split("|")[0], p["status"]) for p in issues()}
+    assert st == {("web", "open"), ("counter", "resolved")}
+
+
+def test_direct_write_and_wrong_site_have_their_own_text():
+    W.sync_connection_issues("hb", [dict(kind="direct_write", level="warn", direction="書く", topic="dataproduct-order-events", site="A", channel="o",
+                                         text="書くトピック dataproduct-order-events は、データプロダクト X の出力です。"),
+                                    dict(kind="wrong_site", level="warn", direction="読む", topic="t", site="B", channel="c", text="読むトピック t は、Bサイトにありません。Aサイトにあります。")])
+    ts = sorted(p["title"] for p in issues())
+    assert any("直接書いています" in t for t in ts) and any("サイトが違います" in t for t in ts)
+    assert any("writes に宣言" in p["detail"] for p in issues())
+
+
+# ---- app.py: 検査の時機 (トピックの一覧が変わったとき) ----
+import app as A
+
+APP = dict(id="web", source="https://github.com/o/web", purpose="operational", consumes=[], produces=[])
+ENTRY = dict(entries=[dict(direction="読む", channel="a", topic="orders-in", site="A"),
+                      dict(direction="書く", channel="o", topic="dataproduct-order-events", site="A")], updated=1)
+PRODUCTS = [dict(id="order-events", title="OrderEvents", inputs=["orders-in"], outputs=["dataproduct-order-events"])]
+
+
+@pytest.fixture
+def world(monkeypatch):
+    monkeypatch.setitem(A.DEF, "apps", [APP])
+    monkeypatch.setitem(A.DEF, "products", PRODUCTS)
+    ledger.save(dict(generated=1, apps={"web": ENTRY}))
+
+
+def snap(**sites):
+    return {s: list(ts) for s, ts in sites.items()}
+
+
+def test_A_B_are_judged_only_when_all_three_sites_have_reported(world, monkeypatch):
+    monkeypatch.setattr(W, "site_topics", lambda: snap(A=[], B=["dataproduct-order-events"]))        # A だけ未報告
+    A.recheck_connections()
+    kinds = sorted(p["key"].split("|")[1] for p in issues())
+    assert kinds == ["direct_write"]                                       # A / B (orders-in が無い) は、まだ判断しない。D は、トピックの一覧に頼らない
+
+
+def test_missing_topic_after_all_sites_report(world, monkeypatch):
+    monkeypatch.setattr(W, "site_topics", lambda: snap(A=["dataproduct-order-events"], B=["x"], C=["y"]))     # orders-in が、どこにもない
+    A.recheck_connections()
+    assert sorted(p["key"].split("|")[1] for p in issues()) == ["direct_write", "missing"]
+    monkeypatch.setattr(W, "site_topics", lambda: snap(A=["orders-in", "dataproduct-order-events"], B=["x"], C=["y"]))   # トピックが戻った
+    A.recheck_connections()
+    assert sorted((p["key"].split("|")[1], p["status"]) for p in issues()) == [("direct_write", "open"), ("missing", "resolved")]
+
+
+def test_declared_write_is_not_an_issue(world, monkeypatch):
+    monkeypatch.setitem(A.DEF, "apps", [dict(APP, writes=["dataproduct-order-events"])])
+    monkeypatch.setattr(W, "site_topics", lambda: snap(A=["orders-in", "dataproduct-order-events"], B=["x"], C=["y"]))
+    A.recheck_connections()
+    assert issues() == []
+
+
+def test_recheck_never_raises(world, monkeypatch):
+    monkeypatch.setattr(ledger, "load", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    A.recheck_connections()          # 取り込みを、止めない

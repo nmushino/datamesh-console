@@ -171,7 +171,7 @@ function pageAlerts(){const l=issues().filter(i=>i.lv=="warn"||i.lv=="unknown").
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › アラート</div><h1>アラート</h1><p class="sub">注意が必要な状態 (鮮度切れ・未取得) ${l.length} 件</p>${issueTable(l,"現在アラートはありません。")}`;bindGo()}
 
 function pageChanges(){
-  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 変更検知</div><h1>変更検知</h1><p class="mut" style="margin:6px 0 12px">A / B / C サイトを定期的に巡回して、前回との差分を「提案」にします (最初の 1 回は、基準にするだけ)。アプリの変更は、CI の通知で受けます。承認したものだけを、OpenMetadata / Developer Hub に反映します。直ったものは、自動で解消します。</p><div class="card" style="margin-bottom:8px"><div class="mut">過去の判断を探す (承認・却下・解消の記録。題・詳細・理由・対象を、語 (空白区切り) で検索)</div><div style="display:flex;gap:6px;margin-top:4px"><input id="casesq" placeholder="例: orders-in スキーマ" style="flex:1" onkeydown="if(event.key=='Enter')searchCases()"><button class="btn" onclick="searchCases()">検索</button></div><div id="casesout"></div></div><div id="proposals"></div>`;loadProposals()}
+  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 変更検知</div><h1>変更検知</h1><p class="mut" style="margin:6px 0 12px">A / B / C サイトを定期的に巡回して、前回との差分を「提案」にします (最初の 1 回は、基準にするだけ)。アプリの変更は、CI の通知で受けます。承認したものだけを、OpenMetadata / Developer Hub に反映します。直ったものは、自動で解消します。アプリの接続先の誤り (トピックがない・サイトが違う・データプロダクトの出力に直接書く) は、アプリの変更・トピックの一覧の変更・台帳の更新のたびに検査して、「接続の誤り」の提案にします。</p><div class="card" style="margin-bottom:8px"><div class="mut">過去の判断を探す (承認・却下・解消の記録。題・詳細・理由・対象を、語 (空白区切り) で検索)</div><div style="display:flex;gap:6px;margin-top:4px"><input id="casesq" placeholder="例: orders-in スキーマ" style="flex:1" onkeydown="if(event.key=='Enter')searchCases()"><button class="btn" onclick="searchCases()">検索</button></div><div id="casesout"></div></div><div id="proposals"></div>`;loadProposals()}
 /* ---- 監査ログ (admin のみ。orchestrator の /api/v1/audit を、ログイン済みのトークンで読む) ---- */
 const AUD_EV={auth_denied:["認証拒否","sec"],guardrail_input:["入力ガードレール","grd"],guardrail_output:["出力ガードレール","grd"],chat_request:["チャット送信","chat"],chat_response:["チャット応答","chat"],
   approval:["承認","apr"],proposal_decision:["提案の判断","apr"],tool_call:["ツール実行","tool"],topic_register:["トピック登録","cfg"],topic_unregister:["トピック登録解除","cfg"],
@@ -252,8 +252,8 @@ function audDraw(){const box=document.getElementById("audbox");if(!box)return;co
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{filter:i=>i.parsed.y>0,callbacks:{footer:it=>"合計 "+it.reduce((a,b)=>a+b.parsed.y,0)+" 件"}}},
       scales:{x:{stacked:true,grid:{display:false},ticks:{color:mut,autoSkip:true,maxRotation:0,font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,color:mut,font:{size:11}},grid:{color:line}}}}})}
 /* ---- 変更検知のグラフ (日本時間。種類ごとの色は固定。外部ライブラリなし) ---- */
-const CHK_ORD=["app_candidate","app_analysis","app_gone","topic_added","topic_removed","schema_added","schema_changed","deployment_unhealthy","api_change"];
-const CHK_COL=["#6a4ce2","#257de0","#888780","#00b894","#f47230","#f2a600","#ee7fac","#ec4647","#008a17"];
+const CHK_ORD=["app_candidate","app_analysis","app_gone","topic_added","topic_removed","schema_added","schema_changed","deployment_unhealthy","api_change","connection_issue"];
+const CHK_COL=["#6a4ce2","#257de0","#888780","#00b894","#f47230","#f2a600","#ee7fac","#ec4647","#008a17","#1f7a8c"];
 function chgView(ps){const mode=window.CHMODE||"h",H=36e5,D=864e5,J=9*H,step=mode=="h"?H:D,n=mode=="h"?24:14,end=Math.floor((Date.now()+J)/step)*step;
   const starts=Array.from({length:n},(_,i)=>end-(n-1-i)*step),cols=starts.map(()=>({}));let total=0;
   ps.forEach(p=>{const k=starts.indexOf(Math.floor((p.created+J)/step)*step);if(k<0)return;cols[k][p.kind]=(cols[k][p.kind]||0)+1;total++});
@@ -275,7 +275,7 @@ function chgDraw(){const cv=document.getElementById("chgcv"),d=window.CHD;if(win
       scales:{x:{stacked:true,grid:{display:false},ticks:{color:mut,autoSkip:true,maxRotation:0,font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,color:mut,font:{size:11}},grid:{color:line}}}}})}
 function chgToggle(i){const c=window.CHCH;if(!c)return;c.setDatasetVisibility(i,!c.isDatasetVisible(i));c.update();const e=document.querySelector('[data-lg="'+i+'"]');if(e)e.style.opacity=c.isDatasetVisible(i)?1:.4}
 function chgSet(m){window.CHMODE=m;const e=document.getElementById("chgc");if(e){e.innerHTML=chgView(window.PLIST||[]);chgDraw()}}
-const KIND_LBL={glossary_relation:"用語の関係",app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",gpu_stall:"GPU 起動の滞り",rule_promotion:"ガードレール昇格",topic_onboarding:"Topic のデータプロダクト化",watcher_stale:"巡回の停止",pipeline_stuck:"取り込みの異常"};
+const KIND_LBL={glossary_relation:"用語の関係",app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",connection_issue:"接続の誤り",gpu_stall:"GPU 起動の滞り",rule_promotion:"ガードレール昇格",topic_onboarding:"Topic のデータプロダクト化",watcher_stale:"巡回の停止",pipeline_stuck:"取り込みの異常"};
 const RISK_LBL={high:["高","#c0392b"],medium:["中","#d68910"],low:["低","#1e8449"]};
 const REVIEW_ITEMS=["技術: スキーマ・型・認証・契約の互換性を確認した","意味: 既存の用語と重複・矛盾せず、項目の定義が根拠と一致する","安全: 個人情報・権限・公開範囲に問題がない","影響: 下流の連携 (リネージ) への影響を確認した","根拠: 判断した仕様・差分の該当箇所を確認した"];
 const REVIEW_IDS=["technical","semantic","safety","impact","evidence"];
