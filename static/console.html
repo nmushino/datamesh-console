@@ -305,14 +305,31 @@ const checklistView=(p,e,rv)=>{const req=Array.isArray(rv.checklist_required)&&r
 const safeUrl=u=>/^https?:\/\//.test(u||"")?u:"";
 const fmtSec=n=>n==null?"-":n<90?n+" 秒":n<5400?Math.round(n/60)+" 分":n<172800?Math.round(n/3600)+" 時間":Math.round(n/86400)+" 日";
 const AUTO_MIN=20,AUTO_RATE=0.9;   // 自動承認を検討する目安: 処理済み 20 件以上かつ承認率 90% 以上
+// 承認の状況: 普段は 1 行のサマリ。押すと、まとめごとの表。まとめの行を押すと、種類別の内訳 (AI 一致率・承認までの中央値・自動承認の目安)
+const MGROUPS=[["用語の関係",["glossary_relation"]],["トピック",["topic_added","topic_removed","topic_onboarding"]],["稼働の異常 (Pod・GPU・巡回・パイプライン)",["deployment_unhealthy","gpu_stall","watcher_stale","pipeline_stuck"]],
+  ["API 変更 (CI)",["api_change"]],["接続の誤り",["connection_issue"]],["アプリ (新規・解析・削除)",["app_candidate","app_analysis","app_gone"]],["スキーマ (追加・更新)",["schema_added","schema_changed"]],["ガードレール昇格",["rule_promotion"]]];
+const MSUM=["total","open","approved","rejected","resolved","auto"];
+const mGroupOf=k=>{const b=k.split(":")[0],g=MGROUPS.findIndex(x=>x[1].includes(b));return g<0?MGROUPS.length:g};
+const mRate=m=>{const d=m.approved+m.rejected;return d?m.approved/d:null};
+const mPct=r=>r==null?"-":Math.round(r*100)+"%";
+const mHint=(k,m)=>{const dec=m.approved+m.rejected,rel=k.startsWith("glossary_relation:")?k.split(":")[1]:"",guess=rel=="partOf"||rel=="relatedTo";     // 用語の関係は、関係の種類ごと。推測 (説明文から) は、人が文を読んで承認する
+  if(guess)return["推測のため、人が確認 (自動承認の対象外)",0];
+  if(rel=="calculatedFrom")return[m.auto?`規則で決まる (自動承認 ${m.auto} 件)`:"規則で決まる (自動承認の対象。AUTO_APPROVE で有効)",0];
+  if(dec<AUTO_MIN)return[`データ不足 (${dec}/${AUTO_MIN})`,0];
+  return m.approve_rate>=AUTO_RATE?["自動承認を検討できる",1]:["まだ手動で確認",0]};
+const mToggle=g=>{document.querySelectorAll(`tr[data-mg="${g}"]`).forEach(r=>r.hidden=!r.hidden);const a=document.getElementById("mar"+g);if(a)a.textContent=a.textContent=="▸"?"▾":"▸"};
 const metricsView=mt=>{const ks=Object.keys(mt||{});if(!ks.length)return"";
-  const row=k=>{const m=mt[k],dec=m.approved+m.rejected,rate=m.approve_rate==null?"-":Math.round(m.approve_rate*100)+"%";
-    const rel=k.startsWith("glossary_relation:")?k.split(":")[1]:"",guess=rel=="partOf"||rel=="relatedTo";     // 用語の関係は、関係の種類ごと。推測 (説明文から) は、人が文を読んで承認する
-    const hint=guess?"推測のため、人が確認 (自動承認の対象外)":rel=="calculatedFrom"?(m.auto?`規則で決まる (自動承認 ${m.auto} 件)`:"規則で決まる (自動承認の対象。AUTO_APPROVE で有効)"):dec<AUTO_MIN?`データ不足 (${dec}/${AUTO_MIN})`:m.approve_rate>=AUTO_RATE?"自動承認を検討できる":"まだ手動で確認";
-    const label=rel?`${KIND_LBL.glossary_relation} (${rel})`:(KIND_LBL[k]||k);
-    return `<tr><td>${esc(label)}</td><td>${m.total}</td><td>${m.open}</td><td>${m.approved}${m.auto?` <span class="mut">(自動 ${m.auto})</span>`:""}</td><td>${m.rejected}</td><td>${m.resolved||0}</td><td>${rate}</td><td>${m.llm_decided?`${m.llm_unchanged}/${m.llm_decided} (${Math.round(m.match_rate*100)}%)`:"-"}</td><td>${fmtSec(m.median_decision_seconds)}</td><td class="mut">${esc(hint)}</td></tr>`};
-  return `<div style="margin:0 0 10px"><b>承認の状況</b><div class="mut" style="margin:2px 0 6px">自動承認の目安: 処理済み ${AUTO_MIN} 件以上で承認率 ${AUTO_RATE*100}% 以上。承認率は「承認 ÷ (承認 + 却下)」です。</div>
-    <table><thead><tr><th>種類</th><th>件数</th><th>承認待ち</th><th>承認</th><th>却下</th><th title="直って、自動で閉じたもの">解消</th><th>承認率</th><th title="AI の提案が修正なしで承認された割合">AI 一致率</th><th>承認までの中央値</th><th>自動承認の目安</th></tr></thead><tbody>${ks.map(row).join("")}</tbody></table></div>`};
+  const gs=MGROUPS.map(g=>({name:g[0],kinds:[]})).concat([{name:"その他",kinds:[]}]);ks.forEach(k=>gs[mGroupOf(k)].kinds.push(k));
+  const sum=l=>{const s={};MSUM.forEach(f=>s[f]=l.reduce((a,k)=>a+(mt[k][f]||0),0));return s};
+  const all=sum(ks),cons=ks.filter(k=>mHint(k,mt[k])[1]).length;
+  const rows=gs.map((g,i)=>({g,i,s:sum(g.kinds)})).filter(x=>x.g.kinds.length).sort((a,b)=>b.s.total-a.s.total).map(({g,i,s})=>{
+    const head=`<tr onclick="mToggle(${i})" style="cursor:pointer"><td><span id="mar${i}" class="mut">▸</span> ${esc(g.name)}</td><td>${s.total}</td><td>${s.open}</td><td>${s.approved}${s.auto?` <span class="mut">(自動 ${s.auto})</span>`:""}</td><td>${s.rejected}</td><td>${s.resolved}</td><td>${mPct(mRate(s))}</td><td class="mut">${g.kinds.length>1?g.kinds.length+" 種類":""}</td></tr>`;
+    const sub=g.kinds.sort((a,b)=>mt[b].total-mt[a].total).map(k=>{const m=mt[k],rel=k.startsWith("glossary_relation:")?k.split(":")[1]:"",label=rel?rel:(KIND_LBL[k]||k);
+      return `<tr data-mg="${i}" hidden class="mut"><td style="padding-left:22px">${esc(label)}</td><td>${m.total}</td><td>${m.open}</td><td>${m.approved}${m.auto?` (自動 ${m.auto})`:""}</td><td>${m.rejected}</td><td>${m.resolved||0}</td><td>${mPct(m.approve_rate)}</td><td>${esc(mHint(k,m)[0])}${m.llm_decided?` ・ AI 一致 ${m.llm_unchanged}/${m.llm_decided} (${Math.round(m.match_rate*100)}%)`:""}${m.median_decision_seconds!=null?` ・ 承認まで ${esc(fmtSec(m.median_decision_seconds))}`:""}</td></tr>`}).join("");
+    return head+sub}).join("");
+  return `<details style="margin:0 0 10px"><summary style="cursor:pointer"><b>承認の状況</b> <span class="tag">全 ${all.total} 件</span> <span class="tag">承認待ち ${all.open}</span> <span class="tag">承認 ${all.approved}</span> <span class="tag">却下 ${all.rejected}</span> <span class="tag">解消 ${all.resolved}</span> <span class="mut">承認率 ${mPct(mRate(all))} ・ 自動承認を検討できる種類: ${cons}</span></summary>
+    <div class="mut" style="margin:6px 0">自動承認の目安: 処理済み ${AUTO_MIN} 件以上で承認率 ${AUTO_RATE*100}% 以上。承認率は「承認 ÷ (承認 + 却下)」。解消は、直って自動で閉じたもの。行を押すと、種類別の内訳が開きます。</div>
+    <table><thead><tr><th>まとめ</th><th>件数</th><th>承認待ち</th><th>承認</th><th>却下</th><th>解消</th><th>承認率</th><th>目安</th></tr></thead><tbody>${rows}</tbody></table></details>`};
 const CHG_LBL={added:"追加",removed:"削除","type-changed":"型変更",renamed:"名称変更",other:"その他"};
 // AI の判定の状態。API の変更はすべて AI が再解析する (検知失敗を除く)。付いていないのは「まだ」であって、不要という意味ではない
 const aiState=p=>p.llm?"done":(p.event&&p.event.changeType=="detect-failed")?"na":p.needs_llm?"pending":"none";
