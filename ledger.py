@@ -118,6 +118,21 @@ def ignored(apps, ledger):
     return [dict(x, reason=why) for x, why in _diff(apps, ledger) if why is not None]
 
 
+def changes(old, new):
+    """前回と今回の台帳を比べて、接続 (読む・書くトピック) が変わったアプリを返す。
+    前回が無い・読めなかったアプリ、今回読めなかったアプリは、比べられないので、含めない (基準にするだけ)。"""
+    out = []
+    for aid, n in sorted((new.get("apps") or {}).items()):
+        o = (old.get("apps") or {}).get(aid)
+        if not o or o.get("error") or n.get("error"):
+            continue
+        so = {(e["direction"], e["topic"]) for e in o.get("entries", [])}
+        sn = {(e["direction"], e["topic"]) for e in n.get("entries", [])}
+        if so != sn:
+            out.append(dict(app=aid, added=sorted(sn - so), removed=sorted(so - sn)))
+    return out
+
+
 def load():
     try:
         return json.load(open(LEDGER_FILE))

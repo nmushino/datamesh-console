@@ -143,3 +143,23 @@ def test_ledger_and_recheck_cover_registered_apps(tmp_path, monkeypatch, world):
     monkeypatch.setattr(W, "site_topics", lambda: snap(A=["orders-in", "dataproduct-order-events"], B=["x"], C=["y"]))
     A.recheck_connections()
     assert any(p["key"].startswith("zz-app|missing") for p in issues())
+
+
+# ---- 台帳の更新で、前回と違う接続を拾う ----
+def _lg(**apps):
+    return dict(generated=1, apps={k: (v if isinstance(v, dict) else dict(source="s", entries=[dict(direction=d, channel="c", topic=t, site="") for d, t in v])) for k, v in apps.items()})
+
+
+def test_changes_lists_added_and_removed_connections():
+    old = _lg(web=[("読む", "a"), ("書く", "b")], same=[("読む", "x")], broken=[("読む", "q")])
+    new = _lg(web=[("読む", "a"), ("書く", "c")], same=[("読む", "x")], broken=dict(source="s", entries=[], error="E"), fresh=[("読む", "z")])
+    assert ledger.changes(old, new) == [dict(app="web", added=[("書く", "c")], removed=[("書く", "b")])]          # 基準が無い (fresh)・読めない (broken) は、比べない
+
+
+def test_sync_app_changes_makes_one_proposal_per_change():
+    ch = [dict(app="web", added=[("読む", "t1")], removed=[])]
+    W.sync_app_changes(ch); W.sync_app_changes(ch)
+    ps = [p for p in W.list_proposals() if p["kind"] == "app_changed"]
+    assert len(ps) == 1 and "web" in ps[0]["title"] and "読む t1" in ps[0]["detail"] and "products.json" in ps[0]["detail"]
+    W.sync_app_changes([dict(app="web", added=[("読む", "t1"), ("読む", "t2")], removed=[])])      # 別の変更は、別の提案
+    assert len([p for p in W.list_proposals() if p["kind"] == "app_changed"]) == 2

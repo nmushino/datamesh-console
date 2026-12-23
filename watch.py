@@ -746,6 +746,25 @@ def sync_connection_issues(app_id, checks, kinds=CONN_ISSUE_KINDS):
     return ids
 
 
+def sync_app_changes(chs):
+    """台帳の更新 (1 日 1 回など) で、アプリの接続 (読む・書くトピック) が変わっていたら、提案 app_changed にする。
+    CI の通知を取りこぼしたときの、拾い直し。同じ変更は 1 件。承認は記録だけ (反映は、products.json の宣言と台帳のずれの一覧で確かめる)。"""
+    ids = []
+    with _LOCK:
+        st = _load()
+        for c in chs or []:
+            sig = hashlib.sha1(json.dumps([c["added"], c["removed"]], ensure_ascii=False).encode()).hexdigest()[:8]
+            fmt = lambda xs: ", ".join("%s %s" % (d, t) for d, t in xs) or "なし"
+            ids.append(_add(st, "app_changed", "-", "%s|%s" % (c["app"], sig),
+                            "アプリの接続が変わりました: %s (読む・書く +%d / -%d)" % (c["app"], len(c["added"]), len(c["removed"])),
+                            "アプリ %s のソースを読み直したところ、前回の台帳から、接続が変わっていました。\n増えた接続: %s\n減った接続: %s\n"
+                            "意図した変更なら、products.json の宣言 (consumes / produces / reads / writes) を直してください。台帳とのずれは、接続の台帳の画面で確かめられます。"
+                            % (c["app"], fmt(c["added"]), fmt(c["removed"])))["id"])
+        st["updated"] = _now()
+        _save(st)
+    return ids
+
+
 def ingest_app_candidate(ev):
     """スキャフォールド (Developer Hub) が送る「新しいアプリ」を、承認待ちの提案にする。
 

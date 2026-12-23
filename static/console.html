@@ -252,8 +252,8 @@ function audDraw(){const box=document.getElementById("audbox");if(!box)return;co
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{filter:i=>i.parsed.y>0,callbacks:{footer:it=>"合計 "+it.reduce((a,b)=>a+b.parsed.y,0)+" 件"}}},
       scales:{x:{stacked:true,grid:{display:false},ticks:{color:mut,autoSkip:true,maxRotation:0,font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,color:mut,font:{size:11}},grid:{color:line}}}}})}
 /* ---- 変更検知のグラフ (日本時間。種類ごとの色は固定。外部ライブラリなし) ---- */
-const CHK_ORD=["app_candidate","app_analysis","app_gone","topic_added","topic_removed","schema_added","schema_changed","deployment_unhealthy","api_change","connection_issue"];
-const CHK_COL=["#6a4ce2","#257de0","#888780","#00b894","#f47230","#f2a600","#ee7fac","#ec4647","#008a17","#1f7a8c"];
+const CHK_ORD=["app_candidate","app_analysis","app_gone","topic_added","topic_removed","schema_added","schema_changed","deployment_unhealthy","api_change","connection_issue","app_changed"];
+const CHK_COL=["#6a4ce2","#257de0","#888780","#00b894","#f47230","#f2a600","#ee7fac","#ec4647","#008a17","#1f7a8c","#8a6d3b"];
 function chgView(ps){const mode=window.CHMODE||"h",H=36e5,D=864e5,J=9*H,step=mode=="h"?H:D,n=mode=="h"?24:14,end=Math.floor((Date.now()+J)/step)*step;
   const starts=Array.from({length:n},(_,i)=>end-(n-1-i)*step),cols=starts.map(()=>({}));let total=0;
   ps.forEach(p=>{const k=starts.indexOf(Math.floor((p.created+J)/step)*step);if(k<0)return;cols[k][p.kind]=(cols[k][p.kind]||0)+1;total++});
@@ -275,7 +275,7 @@ function chgDraw(){const cv=document.getElementById("chgcv"),d=window.CHD;if(win
       scales:{x:{stacked:true,grid:{display:false},ticks:{color:mut,autoSkip:true,maxRotation:0,font:{size:11}}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,color:mut,font:{size:11}},grid:{color:line}}}}})}
 function chgToggle(i){const c=window.CHCH;if(!c)return;c.setDatasetVisibility(i,!c.isDatasetVisible(i));c.update();const e=document.querySelector('[data-lg="'+i+'"]');if(e)e.style.opacity=c.isDatasetVisible(i)?1:.4}
 function chgSet(m){window.CHMODE=m;const e=document.getElementById("chgc");if(e){e.innerHTML=chgView(window.PLIST||[]);chgDraw()}}
-const KIND_LBL={glossary_relation:"用語の関係",app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",connection_issue:"接続の誤り",gpu_stall:"GPU 起動の滞り",rule_promotion:"ガードレール昇格",topic_onboarding:"Topic のデータプロダクト化",watcher_stale:"巡回の停止",pipeline_stuck:"取り込みの異常"};
+const KIND_LBL={glossary_relation:"用語の関係",app_candidate:"新しいアプリ",app_analysis:"Quarkus 解析",app_gone:"アプリ削除",topic_added:"トピック追加",topic_removed:"トピック削除",schema_added:"スキーマ追加",schema_changed:"スキーマ更新",deployment_unhealthy:"Pod 異常",api_change:"API 変更 (CI)",connection_issue:"接続の誤り",app_changed:"アプリの接続の変更",gpu_stall:"GPU 起動の滞り",rule_promotion:"ガードレール昇格",topic_onboarding:"Topic のデータプロダクト化",watcher_stale:"巡回の停止",pipeline_stuck:"取り込みの異常"};
 const RISK_LBL={high:["高","#c0392b"],medium:["中","#d68910"],low:["低","#1e8449"]};
 const REVIEW_ITEMS=["技術: スキーマ・型・認証・契約の互換性を確認した","意味: 既存の用語と重複・矛盾せず、項目の定義が根拠と一致する","安全: 個人情報・権限・公開範囲に問題がない","影響: 下流の連携 (リネージ) への影響を確認した","根拠: 判断した仕様・差分の該当箇所を確認した"];
 const REVIEW_IDS=["technical","semantic","safety","impact","evidence"];
@@ -307,7 +307,7 @@ const fmtSec=n=>n==null?"-":n<90?n+" 秒":n<5400?Math.round(n/60)+" 分":n<17280
 const AUTO_MIN=20,AUTO_RATE=0.9;   // 自動承認を検討する目安: 処理済み 20 件以上かつ承認率 90% 以上
 // 承認の状況: 普段は 1 行のサマリ。押すと、まとめごとの表。まとめの行を押すと、種類別の内訳 (AI 一致率・承認までの中央値・自動承認の目安)
 const MGROUPS=[["用語の関係",["glossary_relation"]],["トピック",["topic_added","topic_removed","topic_onboarding"]],["稼働の異常 (Pod・GPU・巡回・パイプライン)",["deployment_unhealthy","gpu_stall","watcher_stale","pipeline_stuck"]],
-  ["API 変更 (CI)",["api_change"]],["接続の誤り",["connection_issue"]],["アプリ (新規・解析・削除)",["app_candidate","app_analysis","app_gone"]],["スキーマ (追加・更新)",["schema_added","schema_changed"]],["ガードレール昇格",["rule_promotion"]]];
+  ["API 変更 (CI)",["api_change"]],["接続の誤り",["connection_issue"]],["アプリ (新規・解析・削除・接続の変更)",["app_candidate","app_analysis","app_gone","app_changed"]],["スキーマ (追加・更新)",["schema_added","schema_changed"]],["ガードレール昇格",["rule_promotion"]]];
 const MSUM=["total","open","approved","rejected","resolved","auto"];
 const mGroupOf=k=>{const b=k.split(":")[0],g=MGROUPS.findIndex(x=>x[1].includes(b));return g<0?MGROUPS.length:g};
 const mRate=m=>{const d=m.approved+m.rejected;return d?m.approved/d:null};

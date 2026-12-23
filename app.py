@@ -1698,10 +1698,14 @@ class H(BaseHTTPRequestHandler):
             try:
                 import analyzer, ledger
                 tok = os.environ.get("GITHUB_TOKEN", "")
+                old = ledger.load()
                 lg = ledger.build(all_apps(), lambda u: analyzer.fetch(u, tok), analyzer.analyze)
                 ledger.save(lg)
+                import watch
+                chs = ledger.changes(old, lg)
+                watch.sync_app_changes(chs)      # 前回と違う接続は、提案にする (CI の通知を取りこぼしたときの拾い直し)
                 recheck_connections()
-                return self.send(200, json.dumps(dict(ok=True, apps=len(lg["apps"]), errors=[k for k, v in lg["apps"].items() if v.get("error")])).encode(), "application/json")
+                return self.send(200, json.dumps(dict(ok=True, changed=[c["app"] for c in chs], apps=len(lg["apps"]), errors=[k for k, v in lg["apps"].items() if v.get("error")])).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         if self.path == "/api/analyze":          # 人が画面から GitHub の URL を渡す (提案を作るだけ。反映は承認後)
             try:
