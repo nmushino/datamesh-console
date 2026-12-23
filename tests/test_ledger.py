@@ -56,3 +56,24 @@ def test_every_ignore_in_products_json_has_a_reason():
     for a in json.load(open("products.json"))["apps"]:
         for key, m in (a.get("ledger_ignore") or {}).items():
             assert key in ("consumes", "produces") and all(isinstance(r, str) and r for r in m.values()), a["id"]
+
+
+def test_reads_and_writes_count_as_declared_but_stay_out_of_the_graph():
+    lg = dict(apps={"ok": dict(entries=ledger.entries(F))})
+    base = dict(id="ok", consumes=[], produces=[])
+    assert {x["topic"] for x in ledger.drift([base], lg)} >= {"dataproduct-x"}
+    ref = dict(base, reads=["dataproduct-x"])
+    assert "dataproduct-x" not in {x["topic"] for x in ledger.drift([ref], lg)}
+    stale = dict(base, reads=["dataproduct-gone"])                    # 参照のみでも、ソースに無ければ unconfirmed
+    assert ("読む", "dataproduct-gone", "unconfirmed") in {(x["direction"], x["topic"], x["kind"]) for x in ledger.drift([stale], lg)}
+    import impact
+    _, rev = impact.build_graph([], [ref])
+    assert rev == {}                                                    # 影響分析のグラフには、載らない
+
+
+def test_reads_writes_in_products_json_are_clean():
+    for a in json.load(open("products.json"))["apps"]:
+        for ref, main in (("reads", "consumes"), ("writes", "produces")):
+            r = a.get(ref, [])
+            assert all(isinstance(t, str) and t for t in r) and len(set(r)) == len(r), a["id"]
+            assert not set(r) & set(a.get(main, [])), (a["id"], "参照のみと、通常の宣言が、重なっています")

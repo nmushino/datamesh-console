@@ -754,9 +754,9 @@ function pageApp(id){const a=CAT.apps.find(x=>x.id==id);if(!a){$("#main").innerH
   const E=entities(),R=edges(E),me="a:"+id,rel=related(E,R,me),ids=new Set([me,...rel.up,...rel.dn]);
   const nodes=E.filter(e=>ids.has(e.id)).map(e=>({...e})),es=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),g=drawGraph(nodes,es,{hi:me});
   const tinfo={};ST.products.forEach(p=>p.outs.forEach(o=>tinfo[o.topic]={...o,from:p.title}));
-  const trow=(t,dir)=>{const i=tinfo[t];const prodOf=CAT.products.find(p=>p.outputs.includes(t));
-    return`<tr><td>${ic("kafka")} ${esc(t)}</td><td>${dir}</td><td>${i?tag(i.state):'<span class="mut">-</span>'}</td><td>${i&&i.count!=null?i.count+"件":"-"}</td><td>${i?ago(i.age):"-"}</td><td data-ln="${dir=="読み込み"?"読む":"書く"}|${esc(t)}">${prodOf?`<a href="#/products/${prodOf.id}">${esc(prodOf.title)}</a>`:'<span class="mut">アプリ/外部</span>'}</td></tr>`};
-  const rows=[...a.consumes.map(t=>trow(t,"読み込み")),...a.produces.map(t=>trow(t,"書き込み"))].join("");
+  const trow=(t,dir,ref)=>{const i=tinfo[t];const prodOf=CAT.products.find(p=>p.outputs.includes(t));
+    return`<tr><td>${ic("kafka")} ${esc(t)}</td><td>${dir}${ref?` <span class="mut" style="font-size:.85em" title="地図と影響分析には使わない接続 (台帳には宣言済み)">(${ref})</span>`:""}</td><td>${i?tag(i.state):'<span class="mut">-</span>'}</td><td>${i&&i.count!=null?i.count+"件":"-"}</td><td>${i?ago(i.age):"-"}</td><td data-ln="${dir=="読み込み"?"読む":"書く"}|${esc(t)}">${prodOf?`<a href="#/products/${prodOf.id}">${esc(prodOf.title)}</a>`:'<span class="mut">アプリ/外部</span>'}</td></tr>`};
+  const rows=[...a.consumes.map(t=>trow(t,"読み込み")),...a.produces.map(t=>trow(t,"書き込み")),...(a.reads||[]).map(t=>trow(t,"読み込み","参照のみ")),...(a.writes||[]).map(t=>trow(t,"書き込み","参照のみ"))].join("");
   const link=i=>{const e=E.find(x=>x.id==i);return`<a href="#/${e.kind=="product"?"products":"apps"}/${e.key}">${esc(e.name)}</a>`};
   $("#main").innerHTML=`<div class="crumb"><a href="#/products">Datamesh Console</a> › <a href="#/map">データメッシュ</a> › ${esc(a.name)}</div>
   <div class="hd"><div class="hico">${I(a.type=="consumer"?"plug":"app",28)}</div><div style="flex:1"><h1>${esc(a.name)}</h1><div class="mut" style="font-size:calc(17px*var(--fs,1.15))">${esc(a.id)}</div>

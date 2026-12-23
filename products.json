@@ -397,7 +397,10 @@
       "produces": [
         "orders-in"
       ],
-      "consumes": [],
+      "consumes": [
+        "loyalty-updates",
+        "rewards"
+      ],
       "feeds": [
         "counter"
       ],
@@ -405,7 +408,10 @@
         "consumes": {
           "web-updates": "counter からの、画面の更新用の内部の通知。マップには描かない"
         }
-      }
+      },
+      "reads": [
+        "dataproduct-customer-360"
+      ]
     },
     {
       "id": "counter",
@@ -427,7 +433,10 @@
           "web-updates": "画面 (web) の更新用の内部の通知。マップには描かない",
           "orders-in": "オーナーの印 (書き手は web)"
         }
-      }
+      },
+      "reads": [
+        "dataproduct-order-events"
+      ]
     },
     {
       "id": "qdca10",
@@ -443,7 +452,8 @@
         "dataproduct-component-stock-decrement"
       ],
       "consumes": [
-        "dataproduct-assembly-dispatch"
+        "dataproduct-assembly-dispatch",
+        "dataproduct-component-stock-quantity"
       ],
       "feeds": []
     },
@@ -463,7 +473,10 @@
       "consumes": [
         "dataproduct-assembly-dispatch"
       ],
-      "feeds": []
+      "feeds": [],
+      "reads": [
+        "dataproduct-component-stock-quantity"
+      ]
     },
     {
       "id": "inventory",
@@ -502,7 +515,9 @@
         "dataproduct-assembly-lead-time-qdca10",
         "dataproduct-assembly-lead-time-qdca10pro",
         "dataproduct-stockout-risk",
-        "inventory_turnover"
+        "inventory_turnover",
+        "dataproduct-customer-360",
+        "dataproduct-order-events"
       ],
       "feeds": [
         "homeoffice-ui"
@@ -515,7 +530,10 @@
         "produces": {
           "homeoffice-orders-retry": "再試行の内部の経路。マップには描かない"
         }
-      }
+      },
+      "writes": [
+        "dataproduct-order-events"
+      ]
     },
     {
       "id": "homeoffice-ui",

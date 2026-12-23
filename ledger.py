@@ -50,7 +50,7 @@ def _diff(apps, ledger):
             continue
         for d, key in (("読む", "consumes"), ("書く", "produces")):
             src = {base(e["topic"]) for e in L["entries"] if e["direction"] == d}
-            dec = set(a.get(key, []))
+            dec = set(a.get(key, [])) | set(a.get("reads" if key == "consumes" else "writes", []))     # reads / writes = 参照のみ (地図・影響分析には使わないが、台帳では宣言済み)
             for t in sorted(src - dec):
                 yield dict(app=a["id"], direction=d, topic=t, kind="undeclared"), _ignore(a, key).get(t)
             for t in sorted(dec - src):
