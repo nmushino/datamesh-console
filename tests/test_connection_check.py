@@ -81,3 +81,39 @@ def test_products_json_declares_purpose_for_every_app():
     assert all(a.get("purpose") in ("analytics", "operational") for a in apps)
     # 業務の処理に使うアプリに、規則 C を出さない
     assert {a["id"] for a in apps if a["purpose"] == "analytics"} == {"homeoffice-backend", "homeoffice-ui"}
+
+
+PRODUCTS = [dict(id="order-events", title="OrderEvents", inputs=["orders-in"], outputs=["dataproduct-order-events"]),
+            dict(id="component-stock", title="ComponentStock", inputs=["dataproduct-component-stock-decrement"], outputs=["dataproduct-component-stock-quantity"])]
+
+
+def _w(topic):
+    return facts("mp.messaging.outgoing.o.topic=%s\n" % topic, '@Outgoing("o") void y(){}')
+
+
+def test_direct_write_to_a_product_output_is_D():
+    r = cc.check(_w("dataproduct-order-events"), BY, products=PRODUCTS)
+    assert [(x["kind"], x["level"], x["product"]) for x in r] == [("direct_write", "warn", "order-events")]
+    assert "writes に宣言" in r[0]["text"]
+
+
+def test_declared_exception_and_mirror_prefix():
+    assert cc.check(_w("dataproduct-order-events"), BY, products=PRODUCTS, declared=["dataproduct-order-events"]) == []
+    assert cc.check(_w("dataproduct-order-events"), BY, products=PRODUCTS, declared=["shop-asite.dataproduct-order-events"]) == []
+    r = cc.check(_w("shop-asite.dataproduct-order-events"), BY, products=PRODUCTS)          # 接頭辞つきでも、同じトピックとして検知する
+    assert [x["kind"] for x in r] == ["direct_write"]
+
+
+def _kinds(f, **kw):
+    return [x["kind"] for x in cc.check(f, BY, **kw)]
+
+
+def test_input_of_a_product_and_plain_topics_are_not_D():
+    assert "direct_write" not in _kinds(_w("dataproduct-component-stock-decrement"), products=PRODUCTS)    # 名前は dataproduct- でも、プロダクトの出力ではない
+    assert "direct_write" not in _kinds(_w("orders-in"), products=PRODUCTS)
+    assert _kinds(_w("${ONLY_ENV}"), products=PRODUCTS) == []                                          # 環境変数だけのものは、見ない
+    assert _kinds(_w("dataproduct-order-events")) == []                                                # products を渡さなければ、検査しない
+
+
+def test_D_works_without_site_topics():
+    assert [x["kind"] for x in cc.check(_w("dataproduct-order-events"), {}, products=PRODUCTS)] == ["direct_write"]

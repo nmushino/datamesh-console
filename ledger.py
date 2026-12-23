@@ -79,7 +79,8 @@ def inspect(app, entry, by_site, products):
     if not entry or entry.get("error"):
         return dict(error=(entry or {}).get("error") or "台帳がありません", checks=[], drift=[], ignored=[])
     led = dict(apps={app["id"]: entry})
-    return dict(checks=connection_check.check(facts_of(entry), by_site, purpose=app.get("purpose", ""), products=products),
+    return dict(checks=connection_check.check(facts_of(entry), by_site, purpose=app.get("purpose", ""), products=products,
+                                      declared=list(app.get("produces", [])) + list(app.get("writes", []))),
                 drift=drift([app], led), ignored=ignored([app], led))
 
 
