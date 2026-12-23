@@ -109,3 +109,17 @@ def test_declared_write_is_not_an_issue(world, monkeypatch):
 def test_recheck_never_raises(world, monkeypatch):
     monkeypatch.setattr(ledger, "load", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
     A.recheck_connections()          # 取り込みを、止めない
+
+
+def test_applied_summary_records_what_was_reflected():
+    s = W.applied_summary("om_relation", dict(from_term="A", relation="calculatedFrom", to_term="B", ok=True))
+    assert s["target"] == "OpenMetadata" and "A" in s["text"] and "calculatedFrom" in s["text"] and "B" in s["text"]
+    assert "x" in W.applied_summary("register_app", dict(app="x", domain="d", consumes=["t"]))["text"]
+    assert "x" in W.applied_summary("remove_app", dict(app="x", removed=True))["text"]
+    assert W.applied_summary("topic_added", dict(openmetadata=dict(ok=1), console=dict(ok=1)))["target"].startswith("OpenMetadata")
+    assert W.applied_summary("ack", None) is None            # 記録のみの承認は、反映なし
+
+
+def test_metrics_counts_resolved():
+    W.sync_connection_issues("web", [WARN]); W.sync_connection_issues("web", [])
+    assert W.metrics()["connection_issue"]["resolved"] == 1

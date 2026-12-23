@@ -784,6 +784,7 @@ def glossary_auto_approve(new, source):
     import autoapprove, watch
     def approve(p, reason):
         d = watch.make_decision(p, "approved", None, reason, autoapprove.WHO); d["auto"] = True
+        d["applied"] = watch.applied_summary("om_relation", dict(p.get("action") or {}, ok=True))
         watch.set_status(p["id"], "approved", decision=d)
     done = lambda: watch.count_decided_by(autoapprove.WHO, int(time.time() * 1000) - 24 * 3600 * 1000)
     r = autoapprove.run(new, source, glossary_write_relation, approve, done)
@@ -1766,11 +1767,14 @@ class H(BaseHTTPRequestHandler):
                     if b.get("domain"): app_in["domain"] = str(b["domain"]); app_in["team"] = app_in["domain"]       # 所属ドメインも承認時に選べる (team はドメインと同じ。未知のドメインは validate_app が弾く)
                     a = validate_app(app_in)
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != a["id"]] + [a])
+                    reg = dict(app=a["id"], domain=a.get("domain"), consumes=a.get("consumes", []))
                 elif act["type"] == "om_relation":
                     reg = glossary_write_relation(pr)      # 先に書く (失敗したら承認しない)
                 elif act["type"] == "remove_app":
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != act["id"]])
+                    reg = dict(app=act["id"], removed=True)
                 globals()["_cache"] = (0, None)
+                decision["applied"] = watch.applied_summary(act["type"], reg)       # 何を反映したか (記録のみの承認は、反映なし)
                 watch.set_status(pr["id"], "approved", decision=decision)
                 if approval:
                     import onboarding

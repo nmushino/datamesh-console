@@ -482,6 +482,20 @@ def make_decision(p, outcome, checks, reason, who, final=None):
                 risk=(p.get("review") or {}).get("risk", ""), kind=p.get("kind", ""))
 
 
+def applied_summary(kind, res):
+    """承認で反映した内容を、記録 (decision.applied) に残す短い形にする。何も反映しない承認 (記録のみ) は None。"""
+    res = res if isinstance(res, dict) else {}
+    if kind == "om_relation":
+        return dict(type=kind, target="OpenMetadata", text="%s —%s→ %s" % (res.get("from_term", "?"), res.get("relation", "?"), res.get("to_term", "?")))
+    if kind == "register_app":
+        return dict(type=kind, target="Console", text="アプリ %s を登録 (ドメイン %s、読むトピック %d 件)" % (res.get("app", "?"), res.get("domain") or "-", len(res.get("consumes") or [])))
+    if kind == "remove_app":
+        return dict(type=kind, target="Console", text="アプリ %s を削除" % res.get("app", "?"))
+    if kind in ("topic_added", "topic_removed") or res.get("openmetadata") is not None or res.get("console") is not None:
+        return dict(type=kind, target="OpenMetadata / Console / Developer Hub", text=json.dumps({k: res.get(k) for k in ("openmetadata", "console", "developerhub") if k in res}, ensure_ascii=False)[:400])
+    return None
+
+
 def metric_key(p):
     """承認の指標の集計の単位。用語の関係は、関係の種類ごとに分ける。規則で決まる calculatedFrom と、説明文からの推測 (partOf / relatedTo) は、
     性質が違う (承認率を混ぜると、推測まで自動にしてよいように見える)。"""
