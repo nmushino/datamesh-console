@@ -171,20 +171,7 @@ function pageAlerts(){const l=issues().filter(i=>i.lv=="warn"||i.lv=="unknown").
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › アラート</div><h1>アラート</h1><p class="sub">注意が必要な状態 (鮮度切れ・未取得) ${l.length} 件</p>${issueTable(l,"現在アラートはありません。")}`;bindGo()}
 
 function pageChanges(){
-  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 変更検知</div><h1>変更検知</h1><details open class="card" style="margin-bottom:8px"><summary><b>検知の範囲と内容</b></summary>
-<p class="mut" style="margin:6px 0">A / B / C サイトを定期的に巡回して、前回との差分を「提案」にします (最初の 1 回は、基準にするだけ)。アプリの変更は、CI の通知で受けます。承認したものだけを、OpenMetadata / Developer Hub に反映します。直ったものは、自動で解消します。</p>
-<table style="font-size:.92em"><thead><tr><th>種類</th><th>検知する内容</th><th>範囲</th></tr></thead><tbody>
-<tr><td>新しいアプリ / アプリ削除</td><td>Route の追加と消失 (基盤・確認用の Route は除く)</td><td>A / B / C (Kubernetes)</td></tr>
-<tr><td>Pod 異常</td><td>Deployment の Ready が、希望数に満たない</td><td>A / B / C (Kubernetes)</td></tr>
-<tr><td>トピック追加 / 削除</td><td>Kafka トピック名の増減 (内部のトピック <code>__*</code> <code>connect-*</code> <code>mm2-*</code> <code>*-changelog</code> などは除く)</td><td>A / B / C (Kafka)</td></tr>
-<tr><td>スキーマ追加 / 更新</td><td>Apicurio のスキーマの登録と更新</td><td>A / B / C (Apicurio)</td></tr>
-<tr><td>API 変更 (CI)</td><td>アプリの CI が送る、OpenAPI / GraphQL の差分 (非互換・互換・初回・検知失敗)。あわせて、Kafka の接続先の検査と、宣言とのずれを添える</td><td>ソースを持つアプリ (GitHub)</td></tr>
-<tr><td>Quarkus 解析</td><td>新しいアプリのソースの解析結果 (読み書きするトピックと、接続の検査)</td><td>新しいアプリ</td></tr>
-<tr><td>用語の関係</td><td>Flink SQL などから作る、用語どうしの関係の候補 (<code>calculatedFrom</code> は、設定により自動承認)</td><td>OpenMetadata</td></tr>
-<tr><td>取り込みの異常</td><td>OpenMetadata のパイプラインが、一度も実行されていない、または直近の実行が失敗 (5 分に 1 回まで確認)</td><td>OpenMetadata</td></tr>
-<tr><td>巡回の停止</td><td>巡回や Trino トークン更新の知らせが、一定時間届かない (巡回は 5 分、トークン更新は 8 時間)</td><td>Console / DH</td></tr>
-<tr><td>GPU 起動の滞り</td><td>GPU ノードの起動が、進まない</td><td>DH</td></tr></tbody></table>
-<p class="mut" style="margin:6px 0 0">検知しないもの: Deployment のイメージや環境変数の変更、Kafka メッセージの中身、API が変わらず Kafka の設定だけが変わるコミット (CI は、API の変更のときだけ送ります)。</p></details><div class="card" style="margin-bottom:8px"><div class="mut">過去の判断を探す (承認・却下・解消の記録。題・詳細・理由・対象を、語 (空白区切り) で検索)</div><div style="display:flex;gap:6px;margin-top:4px"><input id="casesq" placeholder="例: orders-in スキーマ" style="flex:1" onkeydown="if(event.key=='Enter')searchCases()"><button class="btn" onclick="searchCases()">検索</button></div><div id="casesout"></div></div><div id="proposals"></div>`;loadProposals()}
+  $("#main").innerHTML=`<div class="crumb">Datamesh Console › 変更検知</div><h1>変更検知</h1><p class="mut" style="margin:6px 0 12px">A / B / C サイトを定期的に巡回して、前回との差分を「提案」にします (最初の 1 回は、基準にするだけ)。アプリの変更は、CI の通知で受けます。承認したものだけを、OpenMetadata / Developer Hub に反映します。直ったものは、自動で解消します。</p><div class="card" style="margin-bottom:8px"><div class="mut">過去の判断を探す (承認・却下・解消の記録。題・詳細・理由・対象を、語 (空白区切り) で検索)</div><div style="display:flex;gap:6px;margin-top:4px"><input id="casesq" placeholder="例: orders-in スキーマ" style="flex:1" onkeydown="if(event.key=='Enter')searchCases()"><button class="btn" onclick="searchCases()">検索</button></div><div id="casesout"></div></div><div id="proposals"></div>`;loadProposals()}
 /* ---- 監査ログ (admin のみ。orchestrator の /api/v1/audit を、ログイン済みのトークンで読む) ---- */
 const AUD_EV={auth_denied:["認証拒否","sec"],guardrail_input:["入力ガードレール","grd"],guardrail_output:["出力ガードレール","grd"],chat_request:["チャット送信","chat"],chat_response:["チャット応答","chat"],
   approval:["承認","apr"],proposal_decision:["提案の判断","apr"],tool_call:["ツール実行","tool"],topic_register:["トピック登録","cfg"],topic_unregister:["トピック登録解除","cfg"],
