@@ -83,3 +83,20 @@ def test_rest_scope_skips_pairs_the_first_scope_already_offers_or_that_are_linke
     assert glossary.mention_candidates(terms, "rest") == []                      # 第 1 段で出す組は、第 2 段では出さない
     linked = [T("orderId", "x", rel=[("partOf", "Ent")]), T("Ent", "概要。\n| orderId | 注文 |")]
     assert glossary.mention_candidates(linked, "rest") == []                     # 既にある関係は出さない
+
+
+def test_generic_timestamp_fields_are_not_proposed():
+    terms = [T("createdAt", "LiveOrder の作成時刻。"), T("updatedAt", "LiveOrder のフィールド。"), T("calculatedAt", "StockoutRisk の計算時刻。"),
+             T("createdTimestamp", "ProductSales のフィールド。"), T("LiveOrder"), T("StockoutRisk"), T("ProductSales"),
+             T("orderId", "LiveOrder のフィールド。")]
+    for scope in ("first", "rest"):
+        c = by(glossary.mention_candidates(terms, scope))
+        assert not any(k[0] in glossary.GENERIC_FIELDS or k[1] in glossary.GENERIC_FIELDS for k in c), c
+    assert ("orderId", "LiveOrder") in by(glossary.mention_candidates(terms))      # 汎用でない項目は、今までどおり出る
+
+
+def test_generic_filter_matches_exact_names_only():
+    c = by(glossary.mention_candidates([T("orderCreatedAt", "LiveOrder のフィールド。"), T("LiveOrder")]))
+    assert ("orderCreatedAt", "LiveOrder") in c                                     # 名前が違う項目 (orderCreatedAt) は、除かない
+    assert glossary._generic(dict(from_term="G.x", to_term="G.createdAt"))
+    assert not glossary._generic(dict(from_term="G.x", to_term="G.orderCreatedAt"))

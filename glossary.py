@@ -96,10 +96,20 @@ def _word(name, text):
     return re.search(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(name), text) is not None
 
 
+# 汎用の時刻の項目: どのエンティティにも付くので、1 つのエンティティとの関係にすると誤解を招く。
+# 12/22 の判断で、却下 9 件のうち 7 件がこの型だった。候補に出さない (名前が、完全に一致するものだけ)。
+GENERIC_FIELDS = frozenset(("createdAt", "updatedAt", "calculatedAt", "createdTimestamp"))
+
+
+def _generic(c):
+    return any(c[k].rsplit(".", 1)[-1] in GENERIC_FIELDS for k in ("from_term", "to_term"))
+
+
 def mention_candidates(terms, scope="first"):
-    """scope="rest" は、第 1 段 (最初の段落) の候補に触れなかった用語だけを対象に、説明の 2 段落目以降を調べる (mention_rest_candidates)。"""
-    if scope == "rest": return mention_rest_candidates(terms)
-    return _first_candidates(terms)
+    """scope="rest" は、第 1 段 (最初の段落) の候補に触れなかった用語だけを対象に、説明の 2 段落目以降を調べる (mention_rest_candidates)。
+    汎用の時刻の項目 (GENERIC_FIELDS) が関わる候補は、除く。"""
+    out = mention_rest_candidates(terms) if scope == "rest" else _first_candidates(terms)
+    return [c for c in out if not _generic(c)]
 
 
 def _first_candidates(terms):
