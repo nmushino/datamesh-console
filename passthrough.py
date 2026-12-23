@@ -2,9 +2,9 @@
 
 元の Topic (Avro・Confluent 形式) を、そのまま出力 Topic にコピーするだけの Flink ジョブ。変換・マスキング・項目の絞り込みは、しない。
 作るもの (リポジトリの相対パス):
-  dataproduct-<名前>/schema/<名前>.avsc          元のスキーマ (Registry の最新)。subject は <名前>-value
-  dataproduct-<名前>/flink/<名前>-copy.sql       全項目コピー (pipeline.name = <名前>/copy)
-  dataproduct-<名前>/deploy/topics.yaml          出力 KafkaTopic
+  dataproduct/dataproduct-<名前>/schema/<名前>.avsc          元のスキーマ (Registry の最新)。subject は <名前>-value
+  dataproduct/dataproduct-<名前>/flink/<名前>-copy.sql       全項目コピー (pipeline.name = <名前>/copy)
+  dataproduct/dataproduct-<名前>/deploy/topics.yaml          出力 KafkaTopic
   上の 3 つから gen_deploy.py (datamesh-dataproducts/release の複製) が作るもの: kustomization・jobs・sites/<site>/<名前>・Application
 
 作れないとき (supported=False) は、理由を返す。そのときは、定義と雛形だけを出す (Sync しても動くものは、無い)。
@@ -170,17 +170,18 @@ def build(r, schema_text, format_hint):
         cols = columns(schema_text)
         product = "dataproduct-%s" % r["name"]
         sd = SITE_DIR[r["site"]]
+        pdir = "dataproduct/" + product             # プロダクトは、dataproduct/ の下に置く
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            for rel, text in ((product + "/schema/%s.avsc" % r["name"], json.dumps(json.loads(schema_text), ensure_ascii=False, indent=2) + "\n"),
-                              (product + "/flink/%s-copy.sql" % r["name"], build_sql(r, cols)),
-                              (product + "/deploy/topics.yaml", build_topics(r))):
+            for rel, text in ((pdir + "/schema/%s.avsc" % r["name"], json.dumps(json.loads(schema_text), ensure_ascii=False, indent=2) + "\n"),
+                              (pdir + "/flink/%s-copy.sql" % r["name"], build_sql(r, cols)),
+                              (pdir + "/deploy/topics.yaml", build_topics(r))):
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_text(text, encoding="utf-8")
             files = []
             for path, text in gen_deploy.generate(product, [sd], topics=True, root=root).items():
                 files.append(dict(path=str(path.relative_to(root)), content=text))
-            for rel in (product + "/schema/%s.avsc" % r["name"], product + "/flink/%s-copy.sql" % r["name"], product + "/deploy/topics.yaml"):
+            for rel in (pdir + "/schema/%s.avsc" % r["name"], pdir + "/flink/%s-copy.sql" % r["name"], pdir + "/deploy/topics.yaml"):
                 files.append(dict(path=rel, content=(root / rel).read_text(encoding="utf-8")))
         return dict(supported=True, reason="", files=sorted(files, key=lambda f: f["path"]), columns=len(cols))
     except Unsupported as e:

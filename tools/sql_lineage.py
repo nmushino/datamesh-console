@@ -69,7 +69,7 @@ def parse(sql):
 
 def build(root):
     edges, seen = [], set()
-    for f in sorted(glob.glob(os.path.join(root, "dataproduct-*", "flink", "*.sql"))):
+    for f in sorted(glob.glob(os.path.join(root, "dataproduct", "dataproduct-*", "flink", "*.sql"))):
         for sink, ls in parse(open(f, encoding="utf-8").read()):
             for src in ls:
                 if (sink, src) in seen: continue

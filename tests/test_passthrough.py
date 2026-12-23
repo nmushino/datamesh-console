@@ -51,8 +51,8 @@ def test_build_generates_deployable_files_for_site():
     pt = P.build(req(), SCHEMA, "avro-confluent")
     assert pt["supported"] and pt["columns"] == 9
     paths = {f["path"] for f in pt["files"]}
-    assert paths == {"dataproduct-demo-x/schema/demo-x.avsc", "dataproduct-demo-x/flink/demo-x-copy.sql", "dataproduct-demo-x/deploy/topics.yaml",
-                     "dataproduct-demo-x/kustomization.yaml", "dataproduct-demo-x/deploy/jobs.yaml", "dataproduct-demo-x/deploy/argocd/application-bsite.yaml",
+    assert paths == {"dataproduct/dataproduct-demo-x/schema/demo-x.avsc", "dataproduct/dataproduct-demo-x/flink/demo-x-copy.sql", "dataproduct/dataproduct-demo-x/deploy/topics.yaml",
+                     "dataproduct/dataproduct-demo-x/kustomization.yaml", "dataproduct/dataproduct-demo-x/deploy/jobs.yaml", "dataproduct/dataproduct-demo-x/deploy/argocd/application-bsite.yaml",
                      "sites/bsite/demo-x/kustomization.yaml"}
     sql = next(f["content"] for f in pt["files"] if f["path"].endswith(".sql"))
     assert "'topic' = 'component_stock_current'" in sql and "'topic' = 'dataproduct-demo-x'" in sql
@@ -84,10 +84,10 @@ def test_ingest_adds_generated_files_and_summary_without_schema_text(monkeypatch
     p = O.ingest(dict(name="demo-x", domain="sales", owner="group:t", visibility="internal", purpose="p", site="B", source_topic="component_stock_current", contains_pii="no"),
                  DOMAINS, set(), set(), "http://r")
     pt = p["review"]["pass_through"]
-    assert pt["supported"] and "dataproduct-demo-x/flink/demo-x-copy.sql" in pt["files"]
+    assert pt["supported"] and "dataproduct/dataproduct-demo-x/flink/demo-x-copy.sql" in pt["files"]
     assert "latest_text" not in p["review"]["schema"]                           # 提案には、スキーマの全文を残さない
     paths = {f["path"] for f in p["pr_draft"]["files"]}
-    assert "onboarding/demo-x/data-product.yaml" in paths and "dataproduct-demo-x/deploy/jobs.yaml" in paths
+    assert "onboarding/demo-x/data-product.yaml" in paths and "dataproduct/dataproduct-demo-x/deploy/jobs.yaml" in paths
     readme = next(f["content"] for f in p["pr_draft"]["files"] if f["path"].endswith("README.md"))
     assert "生成した (9 列" in readme
 

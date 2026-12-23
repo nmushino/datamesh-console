@@ -4,102 +4,102 @@
   {
    "to": "dataproduct-assembly-lead-time-qdca10",
    "from": "dataproduct-order-events",
-   "file": "dataproduct-assembly-lead-time-qdca10/flink/qdca10-lead-time-job.sql"
+   "file": "dataproduct/dataproduct-assembly-lead-time-qdca10/flink/qdca10-lead-time-job.sql"
   },
   {
    "to": "dataproduct-assembly-lead-time-qdca10pro",
    "from": "dataproduct-order-events",
-   "file": "dataproduct-assembly-lead-time-qdca10pro/flink/qdca10pro-lead-time-job.sql"
+   "file": "dataproduct/dataproduct-assembly-lead-time-qdca10pro/flink/qdca10pro-lead-time-job.sql"
   },
   {
    "to": "dataproduct-assembly-dispatch",
    "from": "orders-in",
-   "file": "dataproduct-assembly-order-work/flink/assembly-order-work-job.sql"
+   "file": "dataproduct/dataproduct-assembly-order-work/flink/assembly-order-work-job.sql"
   },
   {
    "to": "dataproduct-assembly-order-work",
    "from": "orders-in",
-   "file": "dataproduct-assembly-order-work/flink/assembly-order-work-state-job.sql"
+   "file": "dataproduct/dataproduct-assembly-order-work/flink/assembly-order-work-state-job.sql"
   },
   {
    "to": "dataproduct-assembly-order-work",
    "from": "orders-up",
-   "file": "dataproduct-assembly-order-work/flink/assembly-order-work-state-job.sql"
+   "file": "dataproduct/dataproduct-assembly-order-work/flink/assembly-order-work-state-job.sql"
   },
   {
    "to": "dataproduct-assembly-order-work",
    "from": "eighty-six",
-   "file": "dataproduct-assembly-order-work/flink/assembly-order-work-state-job.sql"
+   "file": "dataproduct/dataproduct-assembly-order-work/flink/assembly-order-work-state-job.sql"
   },
   {
    "to": "dataproduct-assembly-order-work",
    "from": "dataproduct-component-stock-quantity",
-   "file": "dataproduct-assembly-order-work/flink/assembly-order-work-state-job.sql"
+   "file": "dataproduct/dataproduct-assembly-order-work/flink/assembly-order-work-state-job.sql"
   },
   {
    "to": "dataproduct-customer-360",
    "from": "dataproduct-order-events",
-   "file": "dataproduct-customer-360/flink/customer-360-job.sql"
+   "file": "dataproduct/dataproduct-customer-360/flink/customer-360-job.sql"
   },
   {
    "to": "inventory_turnover",
    "from": "dataproduct-inventory-events",
-   "file": "dataproduct-inventory-analytics/flink/inventory-analytics-job.sql"
+   "file": "dataproduct/dataproduct-inventory-analytics/flink/inventory-analytics-job.sql"
   },
   {
    "to": "inventory_turnover",
    "from": "dataproduct-order-events",
-   "file": "dataproduct-inventory-analytics/flink/inventory-analytics-job.sql"
+   "file": "dataproduct/dataproduct-inventory-analytics/flink/inventory-analytics-job.sql"
   },
   {
    "to": "dataproduct-stockout-risk",
    "from": "dataproduct-order-events",
-   "file": "dataproduct-inventory-analytics/flink/inventory-analytics-job.sql"
+   "file": "dataproduct/dataproduct-inventory-analytics/flink/inventory-analytics-job.sql"
   },
   {
    "to": "dataproduct-inventory-events",
    "from": "inventory-out",
-   "file": "dataproduct-inventory-event/flink/component-stock-job.sql"
+   "file": "dataproduct/dataproduct-inventory-event/flink/component-stock-job.sql"
   },
   {
    "to": "component_stock_current",
    "from": "inventory-out",
-   "file": "dataproduct-inventory-event/flink/component-stock-job.sql"
+   "file": "dataproduct/dataproduct-inventory-event/flink/component-stock-job.sql"
   },
   {
    "to": "dataproduct-component-stock-quantity",
    "from": "inventory-out",
-   "file": "dataproduct-inventory-event/flink/component-stock-job.sql"
+   "file": "dataproduct/dataproduct-inventory-event/flink/component-stock-job.sql"
   },
   {
    "to": "dataproduct-component-stock-quantity",
    "from": "dataproduct-component-stock-decrement",
-   "file": "dataproduct-inventory-event/flink/component-stock-job.sql"
+   "file": "dataproduct/dataproduct-inventory-event/flink/component-stock-job.sql"
   },
   {
    "to": "dataproduct-order-events",
    "from": "orders-in",
-   "file": "dataproduct-order-events/flink/orders-events-job.sql"
+   "file": "dataproduct/dataproduct-order-events/flink/orders-events-job.sql"
   },
   {
    "to": "dataproduct-order-events",
    "from": "orders-up",
-   "file": "dataproduct-order-events/flink/orders-events-job.sql"
+   "file": "dataproduct/dataproduct-order-events/flink/orders-events-job.sql"
   },
   {
    "to": "dataproduct-order-events",
    "from": "eighty-six",
-   "file": "dataproduct-order-events/flink/orders-events-job.sql"
+   "file": "dataproduct/dataproduct-order-events/flink/orders-events-job.sql"
   },
   {
    "to": "dataproduct-sales-trends-5m",
    "from": "dataproduct-order-events",
-   "file": "dataproduct-real-time-sales-trends/flink/sales-trends-job.sql"
+   "file": "dataproduct/dataproduct-real-time-sales-trends/flink/sales-trends-job.sql"
   },
   {
    "to": "dataproduct-sales-trends-daily",
    "from": "dataproduct-order-events",
-   "file": "dataproduct-real-time-sales-trends/flink/sales-trends-job.sql"
+   "file": "dataproduct/dataproduct-real-time-sales-trends/flink/sales-trends-job.sql"
   }
  ]
 }
