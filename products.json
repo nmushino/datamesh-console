@@ -351,6 +351,206 @@
         "inventory",
         "state"
       ]
+    },
+    {
+      "id": "delivery-estimate",
+      "title": "Delivery Estimate",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-delivery-estimate"
+      ],
+      "subjects": [
+        "dataproduct-delivery-estimate-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "production",
+      "team": "production",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "白と赤の数の組み合わせごとの納期見込み (production-control が発行)。",
+      "usage": "工場の生産と在庫の状況を他のアプリが参照する。",
+      "tags": [
+        "factory",
+        "production"
+      ]
+    },
+    {
+      "id": "production-plan",
+      "title": "Production Plan",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-production-plan"
+      ],
+      "subjects": [
+        "dataproduct-production-plan-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "production",
+      "team": "production",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "指図ごとの生産計画 (production-control が発行)。",
+      "usage": "工場の生産と在庫の状況を他のアプリが参照する。",
+      "tags": [
+        "factory",
+        "production"
+      ]
+    },
+    {
+      "id": "production-result",
+      "title": "Production Result",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-production-result"
+      ],
+      "subjects": [
+        "dataproduct-production-result-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "production",
+      "team": "production",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "指図ごとの生産実績 (production-control が発行)。",
+      "usage": "工場の生産と在庫の状況を他のアプリが参照する。",
+      "tags": [
+        "factory",
+        "production"
+      ]
+    },
+    {
+      "id": "parts-catalog",
+      "title": "Parts Catalog",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-parts-catalog"
+      ],
+      "subjects": [
+        "dataproduct-parts-catalog-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "production",
+      "team": "production",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "部品と組み合わせの条件 (production-control が発行)。",
+      "usage": "工場の生産と在庫の状況を他のアプリが参照する。",
+      "tags": [
+        "factory",
+        "production"
+      ]
+    },
+    {
+      "id": "parts-stock",
+      "title": "Parts Stock",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-parts-stock"
+      ],
+      "subjects": [
+        "dataproduct-parts-stock-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "production",
+      "team": "production",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "オプション部品の在庫 (inventory が発行)。",
+      "usage": "工場の生産と在庫の状況を他のアプリが参照する。",
+      "tags": [
+        "factory",
+        "production"
+      ]
+    },
+    {
+      "id": "process-progress",
+      "title": "Process Progress",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-process-progress"
+      ],
+      "subjects": [
+        "dataproduct-process-progress-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "manufacturing",
+      "team": "manufacturing",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "工程の開始・完了・失敗 (factory が発行)。",
+      "usage": "工場の生産と在庫の状況を他のアプリが参照する。",
+      "tags": [
+        "factory",
+        "manufacturing"
+      ]
+    },
+    {
+      "id": "equipment-status",
+      "title": "Equipment Status",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-equipment-status"
+      ],
+      "subjects": [
+        "dataproduct-equipment-status-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "manufacturing",
+      "team": "manufacturing",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "設備の状態 (factory が発行)。",
+      "usage": "工場の生産と在庫の状況を他のアプリが参照する。",
+      "tags": [
+        "factory",
+        "manufacturing"
+      ]
+    },
+    {
+      "id": "warehouse-stock",
+      "title": "Warehouse Stock",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-warehouse-stock"
+      ],
+      "subjects": [
+        "dataproduct-warehouse-stock-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "manufacturing",
+      "team": "manufacturing",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "倉庫の棚ごとの在庫 (空きは color が null) (factory が発行)。",
+      "usage": "工場の生産と在庫の状況を他のアプリが参照する。",
+      "tags": [
+        "factory",
+        "manufacturing"
+      ]
     }
   ],
   "domains": [
@@ -377,13 +577,27 @@
       "name": "Home Office",
       "color": "#c2417b",
       "description": "本部のダッシュボードと分析の利用側"
+    },
+    {
+      "id": "production",
+      "name": "生産管理",
+      "color": "#2b7bd9",
+      "description": "納期見込み・生産計画・生産実績・部品に関するデータ"
+    },
+    {
+      "id": "manufacturing",
+      "name": "製造",
+      "color": "#8a5a2b",
+      "description": "工場の工程・設備・倉庫に関するデータ"
     }
   ],
   "teams": {
     "sales": "Sales Team",
     "fulfillment": "Fulfillment Team",
     "inventory": "Inventory Team",
-    "homeoffice": "Home Office Team"
+    "homeoffice": "Home Office Team",
+    "production": "Production Control Team",
+    "manufacturing": "Factory Team"
   },
   "apps": [
     {
@@ -561,6 +775,14 @@
     "dataproduct-assembly-lead-time-qdca10": "C",
     "dataproduct-assembly-lead-time-qdca10pro": "C",
     "dataproduct-sales-trends-5m": "C",
-    "dataproduct-sales-trends-daily": "C"
+    "dataproduct-sales-trends-daily": "C",
+    "dataproduct-delivery-estimate": "B",
+    "dataproduct-production-plan": "B",
+    "dataproduct-production-result": "B",
+    "dataproduct-parts-catalog": "B",
+    "dataproduct-parts-stock": "B",
+    "dataproduct-process-progress": "B",
+    "dataproduct-equipment-status": "B",
+    "dataproduct-warehouse-stock": "B"
   }
 }
