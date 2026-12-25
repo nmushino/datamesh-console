@@ -119,7 +119,7 @@ CREATE TABLE %(slug)s_src (
     'scan.startup.mode' = 'group-offsets',
     'properties.auto.offset.reset' = 'earliest',
     'value.format' = 'avro-confluent',
-    'value.avro-confluent.url' = '${APICURIO_REGISTRY_URL}/apis/ccompat/v6'
+    'value.avro-confluent.url' = '${APICURIO_REGISTRY_URL}/apis/ccompat/v7'
 );
 
 CREATE TABLE %(slug)s_out (
@@ -129,7 +129,7 @@ CREATE TABLE %(slug)s_out (
     'topic' = '%(out)s',
     'properties.bootstrap.servers' = '${KAFKA_BOOTSTRAP_URLS}',
     'value.format' = 'avro-confluent',
-    'value.avro-confluent.url' = '${APICURIO_REGISTRY_URL}/apis/ccompat/v6',
+    'value.avro-confluent.url' = '${APICURIO_REGISTRY_URL}/apis/ccompat/v7',
     'value.avro-confluent.subject' = '%(name)s-value',
     'sink.delivery-guarantee' = 'exactly-once',
     'sink.transactional-id-prefix' = '%(name)s-copy-sink',
