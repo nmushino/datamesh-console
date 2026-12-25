@@ -580,13 +580,13 @@
     },
     {
       "id": "production",
-      "name": "生産管理",
+      "name": "Production Control",
       "color": "#2b7bd9",
       "description": "納期見込み・生産計画・生産実績・部品に関するデータ"
     },
     {
       "id": "manufacturing",
-      "name": "製造",
+      "name": "Manufacturing",
       "color": "#8a5a2b",
       "description": "工場の工程・設備・倉庫に関するデータ"
     }
