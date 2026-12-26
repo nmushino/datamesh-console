@@ -1446,8 +1446,14 @@ _ONB_LIMIT = _onb.RateLimiter()
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
+    _GZ_TYPES = ("text/", "application/json", "application/javascript", "image/svg+xml")
     def send(self, code, body, ct):
         self.send_response(code); self.send_header("Content-Type", ct); self.send_header("Cache-Control", "no-store")
+        # 1KB 以上のテキスト・JSON は、受け手が対応していれば gzip で送る (遠いクラスターでの転送時間を減らす)
+        if len(body) >= 1024 and ct.startswith(H._GZ_TYPES) and "gzip" in self.headers.get("Accept-Encoding", ""):
+            import gzip
+            body = gzip.compress(body, 5); self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding"); self.send_header("Content-Length", str(len(body)))
         self.end_headers(); self.wfile.write(body)
     # ---- 承認の認証: Keycloak の署名付きトークン (ロール admin) か、サービス間の X-Console-Token ----
     _JWKS = None
