@@ -1901,6 +1901,9 @@ class H(BaseHTTPRequestHandler):
         except Exception as e: self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
     def do_GET(self):
         if self.path.startswith("/api/status"): return self.send(200, json.dumps(snapshot()).encode(), "application/json")
+        if self.path == "/api/me":
+            me = _me(self)
+            return self.send(200 if me else 401, json.dumps(me or dict(ok=False, login=True)).encode(), "application/json")
         if self.path == "/api/auth-config":
             return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "datamesh-console,chat-ui").split(",")[0] or "datamesh-console"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
         if self.path.split("?")[0] == "/api/glossary/relations":    # OpenMetadata の用語集と突き合わせた、calculatedFrom の候補 (読み取り専用。OpenMetadata へは書かない)
@@ -2038,6 +2041,64 @@ class H(BaseHTTPRequestHandler):
         if p == "/opsmanager":
             return self.send(200, open(os.path.join(HERE, "static", "index.html"), "rb").read(), "text/html; charset=utf-8")
         return self.send(404, b"not found", "text/plain")
+
+# ---- ログイン必須 (LOGIN_REQUIRED) ----
+# Route 経由の /api/* は、Keycloak のログインが要る。役割 admin (APPROVER_ROLES) は全機能、
+# それ以外の利用者は、データプロダクト・データメッシュ・利用申請に要る API だけ。
+# 通さないのは次の 3 つだけ: 画面のファイル (ログインは画面が行う)・/healthz・/api/auth-config。
+# サービス間 (X-Console-Token) と、Route を通らない呼び出し (X-Forwarded-For が無い = クラスタ内の watcher / orchestrator) は、従来どおり。
+def _login_required():
+    v = os.environ.get("LOGIN_REQUIRED", "").lower()
+    if v in ("true", "false"): return v == "true"
+    return bool(os.environ.get("OIDC_ISSUER")) and os.environ.get("AUTH_ENFORCE", "false").lower() == "true"
+
+_USER_GET = ("/api/me", "/api/catalog", "/api/status", "/api/openmetadata", "/api/access-requests")
+_USER_GET_PREFIX = ("/api/asyncapi/", "/api/samples/")
+
+def _user_may(method, path):
+    p = path.split("?")[0]
+    if method == "GET": return p in _USER_GET or p.startswith(_USER_GET_PREFIX)
+    return method == "POST" and p == "/api/access-requests"
+
+def _gate(h, method):
+    """通してよければ True。だめなら、401/403 を返して False。"""
+    path = h.path
+    # Developer Hub のテンプレートが、公開 URL 経由で、トークンなしで呼ぶ窓口。提案を作るだけ (承認は管理者)。回数・大きさの制限つき
+    if method == "POST" and path.split("?")[0] == "/api/topic-onboarding": return True
+    if not path.startswith("/api/") or path.split("?")[0] == "/api/auth-config" or not _login_required(): return True
+    import hmac
+    svc = h.headers.get("X-Console-Token", "")
+    if APPS_TOKEN and svc and hmac.compare_digest(svc, APPS_TOKEN): return True
+    internal = not (h.headers.get("X-Forwarded-For") or h.headers.get("Forwarded"))
+    if internal and os.environ.get("LOGIN_TRUST_INTERNAL", "true").lower() != "false": return True
+    c = h._verified_claims()
+    if c is None:
+        h.send(401, json.dumps(dict(ok=False, error="ログインが必要です", login=True)).encode(), "application/json"); return False
+    h.claims = c
+    if _is_admin(c) or _user_may(method, path): return True
+    h.send(403, json.dumps(dict(ok=False, error="この操作の権限がありません (管理者のみ)")).encode(), "application/json"); return False
+
+def _is_admin(claims):
+    need = set(x for x in os.environ.get("APPROVER_ROLES", "admin").split(",") if x)
+    return (not need) or bool(need & set((claims.get("realm_access") or {}).get("roles", [])))
+
+def _me(h):
+    """ログイン中の人の名前と、管理者かどうか (画面のメニューを決める)。ログイン必須でなければ、管理者として扱う。"""
+    if not _login_required(): return dict(name="", admin=True, required=False)
+    c = getattr(h, "claims", None) or h._verified_claims()
+    if c is None: return None
+    return dict(name=c.get("preferred_username") or c.get("sub", ""), admin=_is_admin(c), required=True)
+
+def _wrap_gate():
+    for m in ("GET", "POST", "PATCH", "DELETE"):
+        orig = getattr(H, "do_" + m, None)
+        if orig is None: continue
+        def make(orig, m):
+            def f(self):
+                if _gate(self, m): return orig(self)
+            return f
+        setattr(H, "do_" + m, make(orig, m))
+_wrap_gate()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8088"))
