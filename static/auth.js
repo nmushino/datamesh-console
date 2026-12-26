@@ -1,6 +1,9 @@
 // Keycloak ログイン (Console と OpsManager で共通)。承認・却下とチャットの送信で使う
 // ---- Keycloak ログイン (Console の利用はログインが前提。管理者は全機能、利用者はデータプロダクト・データメッシュ・利用申請だけ) ----
 const AUTHK="dm_tok";
+// 認証が済むまで、画面 (ヘッダー・メニュー) を隠す。ログイン画面へ移る前に、一瞬ヘッダーが見えるのを防ぐ (10 秒たっても済まないときは、出す)
+(function(){const st=document.createElement("style");st.textContent="html.dm-pend body{visibility:hidden}";document.head.appendChild(st);document.documentElement.classList.add("dm-pend");setTimeout(()=>window.dmReveal&&window.dmReveal(),10000)})();
+window.dmReveal=()=>document.documentElement.classList.remove("dm-pend");
 async function authCfg(){return window._ac||(window._ac=await fetch("/api/auth-config").then(r=>r.json()))}
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 async function loginRedirect(){const c=await authCfg();if(!c.issuer){alert("認証の設定(OIDC_ISSUER)がありません");return false}
@@ -35,16 +38,16 @@ window.fetch=async function(u,o){const url=typeof u==="string"?u:(u&&u.url)||"",
   return r};
 // ログインへ。戻ってもまだ入れないとき (client の設定の誤りなど) に、ぐるぐる回らないよう、20 秒以内の 2 回目は止める
 async function gotoLogin(){const last=+sessionStorage.getItem("dm_lt")||0;
-  if(Date.now()-last<20000){document.body.innerHTML='<div style="font:16px system-ui;max-width:560px;margin:15vh auto;padding:0 20px"><h2>ログインできませんでした</h2><p>Keycloak のログインが完了しないか、この画面を使う権限がありません。管理者に確認してください。</p><p><a href="/console">もう一度ログインする</a></p></div>';sessionStorage.removeItem("dm_lt");return}
+  if(Date.now()-last<20000){dmReveal();document.body.innerHTML='<div style="font:16px system-ui;max-width:560px;margin:15vh auto;padding:0 20px"><h2>ログインできませんでした</h2><p>Keycloak のログインが完了しないか、この画面を使う権限がありません。管理者に確認してください。</p><p><a href="/console">もう一度ログインする</a></p></div>';sessionStorage.removeItem("dm_lt");return}
   sessionStorage.setItem("dm_lt",String(Date.now()));await loginRedirect()}
 // 画面を出す前に呼ぶ。入れれば true (window.ME = {name, admin, required})。入れなければ、ログインへ移して false
-async function authGate(){const c=await authCfg();if(!c.issuer){window.ME={name:"",admin:true,required:false};return true}
+async function authGate(){const c=await authCfg();if(!c.issuer){window.ME={name:"",admin:true,required:false};dmReveal();return true}
   let r=await window._fetch0("/api/me");
-  if(r.ok){const me=await r.json();if(!me.required){window.ME=me;return true}}
+  if(r.ok){const me=await r.json();if(!me.required){window.ME=me;dmReveal();return true}}
   let t=authToken()||await ensureToken();if(!t){await gotoLogin();return false}
   r=await window._fetch0("/api/me",{headers:{Authorization:"Bearer "+t}});
   if(!r.ok){await gotoLogin();return false}
-  window.ME=await r.json();sessionStorage.removeItem("dm_lt");mountUser();return true}
+  window.ME=await r.json();sessionStorage.removeItem("dm_lt");mountUser();dmReveal();return true}
 
 // ログインしている人の名前と、ログアウトのボタン (ヘッダーの右側)
 function mountUser(){if(!window.ME||!window.ME.required||document.getElementById("whoami"))return;
