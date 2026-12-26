@@ -671,7 +671,8 @@
         "loyalty-updates",
         "rewards",
         "dataproduct-delivery-estimate",
-        "dataproduct-parts-catalog"
+        "dataproduct-parts-catalog",
+        "dataproduct-order-tracking"
       ],
       "feeds": [
         "counter"
