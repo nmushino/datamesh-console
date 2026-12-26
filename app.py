@@ -1760,6 +1760,31 @@ class H(BaseHTTPRequestHandler):
                 auto = glossary_auto_approve([p for p in made if p["id"] not in before], r["source"])     # 既定はオフ (AUTO_APPROVE)
                 return self.send(200, json.dumps(dict(ok=True, proposals=len(made), exists=len(r["exists"]), unmapped=r["unmapped"], auto=auto), ensure_ascii=False).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        if self.path == "/api/access-requests":      # データプロダクトの利用申請 (画面のフォーム)。作るだけで、承認は別
+            import access
+            who = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip() or self.client_address[0]
+            if not _ONB_LIMIT.allow(who):
+                return self.send(429, json.dumps(dict(ok=False, error="依頼が多すぎます。しばらく待ってから出し直してください")).encode(), "application/json")
+            try:
+                if int(self.headers.get("Content-Length", 0) or 0) > 4000: raise ValueError("申請が大きすぎます")
+                r = access.create(self._json_body(), {p["id"] for p in DEF["products"]}, {d["id"] for d in DEF["domains"]})
+                return self.send(200, json.dumps(dict(ok=True, request=r)).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        m = re.match(r"^/api/access-requests/([0-9a-f]{12})/(approve|reject)$", self.path)
+        if m:                                           # 所有者が利用申請を承認/却下する
+            import access
+            who = self._decider()
+            if who is None: return
+            def register(req):                          # 承認した利用者を、地図と影響分析に載せる
+                product = next(p for p in DEF["products"] if p["id"] == req["product"])
+                app = validate_app(access.consumer_app(req, product))
+                save_extra_apps([x for x in load_extra_apps() if x["id"] != app["id"]] + [app])
+            try:
+                r = access.decide(m.group(1), m.group(2) == "approve", self._json_body().get("reason"), who, register)
+                globals()["_cache"] = (0, None)
+                return self.send(200, json.dumps(dict(ok=True, request=r)).encode(), "application/json")
+            except KeyError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e.args[0]))).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         m = re.match(r"^/api/proposals/([0-9a-f]{12})/(approve|reject)$", self.path)
         if m:                                           # 人が画面で承認/却下する
             import watch
@@ -1906,6 +1931,9 @@ class H(BaseHTTPRequestHandler):
                 impact.attach(ps, DEF["products"], DEF["apps"] + load_extra_apps(), terms)      # 承認の材料: 影響を受ける下流 (保存はしない)
             except Exception as e: print("WARN: impact attach:", type(e).__name__, e)
             return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]), sense=watch.sense_status())).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/access-requests":
+            import access
+            return self.send(200, json.dumps(dict(requests=access.list_requests())).encode(), "application/json")
         if self.path.startswith("/api/samples/"):
             import samples
             pid = urllib.parse.unquote(self.path.split("/api/samples/", 1)[1].split("?")[0])
@@ -1955,7 +1983,7 @@ class H(BaseHTTPRequestHandler):
             self.send_response(302); self.send_header("Location", "/console"); self.end_headers(); return
         if p == "/vendor/chart.umd.js":   # Chart.js 4.4.1 (MIT)。外部の CDN に依存しないよう同梱する
             return self.send(200, open(os.path.join(HERE, "static", "vendor", "chart.umd.js"), "rb").read(), "application/javascript; charset=utf-8")
-        if p in ("/auth.js", "/chat.js"):            # Console と OpsManager で共通のチャット部品
+        if p in ("/auth.js", "/chat.js", "/access.js"):            # Console と OpsManager で共通のチャット部品
             return self.send(200, open(os.path.join(HERE, "static", p[1:]), "rb").read(), "application/javascript; charset=utf-8")
         if p == "/settings.js":
             return self.send(200, open(os.path.join(HERE, "static", "settings.js"), "rb").read(), "application/javascript; charset=utf-8")
