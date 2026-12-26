@@ -2030,7 +2030,7 @@ class H(BaseHTTPRequestHandler):
             self.send_response(302); self.send_header("Location", "/console"); self.end_headers(); return
         if p == "/vendor/chart.umd.js":   # Chart.js 4.4.1 (MIT)。外部の CDN に依存しないよう同梱する
             return self.send(200, open(os.path.join(HERE, "static", "vendor", "chart.umd.js"), "rb").read(), "application/javascript; charset=utf-8")
-        if p in ("/auth.js", "/chat.js", "/access.js", "/blocked.js", "/demo.js"):            # Console と OpsManager で共通のチャット部品
+        if p in ("/auth.js", "/chat.js", "/access.js", "/blocked.js", "/demo.js", "/i18n.js", "/i18n-en.js"):            # Console と OpsManager で共通のチャット部品
             return self.send(200, open(os.path.join(HERE, "static", p[1:]), "rb").read(), "application/javascript; charset=utf-8")
         if p == "/settings.js":
             return self.send(200, open(os.path.join(HERE, "static", "settings.js"), "rb").read(), "application/javascript; charset=utf-8")
