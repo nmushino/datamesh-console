@@ -1795,20 +1795,20 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, json.dumps(dict(ok=True, decision=e["decision"])).encode(), "application/json")
             except KeyError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e.args[0]))).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
-        m = re.match(r"^/api/demo/([a-z0-9-]+)/(run|restore)$", self.path)
+        m = re.match(r"^/api/demo/([a-z0-9-]+)/(run|restore|note)$", self.path)
         if m:                                           # デモの操作。クラスタを変えるので、AUTH_ENFORCE に関係なくログインした承認者に限る
             import demo
             c = self._verified_claims()
             need = set(x for x in os.environ.get("APPROVER_ROLES", "admin").split(",") if x)
             if c is None: return self.send(401, json.dumps(dict(ok=False, error="ログインが必要です (Keycloak)", login=True)).encode(), "application/json")
             if need and not (need & set(c.get("realm_access", {}).get("roles", []))):
-                return self.send(403, json.dumps(dict(ok=False, error="デモの操作には役割 %s が必要です" % ",".join(sorted(need)))).encode(), "application/json")
+                return self.send(403, json.dumps(dict(ok=False, error="カオスモンキーテストには役割 %s が必要です" % ",".join(sorted(need)))).encode(), "application/json")
             who = c.get("preferred_username") or c.get("sub", "unknown")
             op, action = m.groups()
             try:
                 if action == "restore": demo.restore(op)
-                elif op == "burst": demo.burst(who)
-                else: demo.cut(op, who)
+                elif action == "note": demo.set_note(op, self._json_body().get("note"), who)
+                else: demo.start(op, who)
                 print("demo:", op, action, "by", who)
                 return self.send(200, json.dumps(dict(ok=True)).encode(), "application/json")
             except KeyError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e.args[0]))).encode(), "application/json")

@@ -62,24 +62,13 @@ def test_failed_restore_stays_active_until_it_succeeds():
 def test_unconfigured_sites_and_counters():
     with pytest.raises(ValueError):
         demo.cut("factory-dc", "host", Kube())
+    with pytest.raises(ValueError):
+        demo.start("factory-dc", "host", Kube())
     s = demo.status(3)
-    ops = {o["id"]: o["available"] for o in s["ops"]}
-    assert ops["cloud-dc"] and ops["stop-counter"] and ops["stop-qdca10"]
-    assert not (ops["factory-dc"] or ops["burst"] or ops["stop-analytics"])
+    ops = {o["label"]: o["available"] for o in s["ops"]}
+    assert ops["クラウドと DC の回線を切る"] and ops["qdca10 を止める"] and not ops["パケットロスを入れる"]
     assert [c["value"] for c in s["counters"]] == [3, None, None, None, None]
-
-
-def test_burst_counts_successes_and_failures(monkeypatch):
-    monkeypatch.setenv("DEMO_ORDER_URL", "http://web.invalid/order")
-    calls = []
-
-    def post(body):
-        calls.append(body["id"])
-        if len(calls) == 2:
-            raise OSError("boom")
-
-    assert demo.burst("host", post, count=3) == dict(sent=2, failed=1)
-    assert len(set(calls)) == 3
+    assert demo.measure(3) is None                      # 送り先がなければ測らない
 
 
 class Scale:
@@ -106,3 +95,55 @@ def test_stopped_app_is_not_recorded_with_zero_replicas():
     with pytest.raises(ValueError):
         demo.cut("stop-counter", "host", Scale(0))
     assert demo.status(0)["active"] == {}
+
+
+@pytest.fixture
+def sync(monkeypatch):
+    monkeypatch.setattr(demo, "spawn", lambda f: f())
+    monkeypatch.setattr(demo, "sleep", lambda s: None)
+    monkeypatch.setenv("DEMO_ORDER_URL", "http://web.invalid/order")
+
+
+def test_experiment_measures_three_phases_and_falsifies(sync, monkeypatch):
+    kube = Scale(1)
+
+    def post(body):
+        assert body["qdca10Items"][0]["name"] == "テスト"
+        if kube.replicas == 0:
+            raise OSError("down")
+
+    monkeypatch.setattr(demo, "post_order", post)
+    demo.start("stop-counter", "host", kube)
+    assert demo.status(0)["experiments"][0]["verdict"] == "未判定"      # 戻すまで
+    with pytest.raises(ValueError):
+        demo.start("burst", "host", kube)                              # 実行中は次を受け付けない
+    demo.restore("stop-counter", kube)
+    exp = demo.status(0)["experiments"][0]
+    assert [exp["phases"][k]["errorRate"] for k in ("before", "during", "after")] == [0, 100, 0]
+    assert exp["verdict"] == "反証" and exp["phases"]["during"]["p95"] is None
+    demo.set_note(exp["id"], "台数を 2 にする", "host")
+    assert demo.status(0)["experiments"][0]["note"] == "台数を 2 にする"
+
+
+def test_random_stops_one_app_and_load_holds(sync, monkeypatch):
+    monkeypatch.setattr(demo, "post_order", lambda body: None)
+    monkeypatch.setattr(demo.random, "choice", lambda items: "stop-counter")
+    kube = Scale(1)
+    demo.start("random", "host", kube)
+    demo.restore("stop-counter", kube)
+    assert demo.status(0)["experiments"][0]["verdict"] == "仮説どおり"
+    demo.start("burst", "host", kube)
+    exp = demo.status(0)["experiments"][0]
+    assert exp["phases"]["during"]["sent"] == demo.BURST_COUNT and exp["verdict"] == "仮説どおり"
+    assert demo.status(0)["busy"] is False
+
+
+def test_failed_cut_is_recorded_and_releases_the_lock(sync, monkeypatch):
+    monkeypatch.setattr(demo, "post_order", lambda body: None)
+
+    def broken(s, method, name, body=None):
+        raise OSError("boom")
+
+    demo.start("stop-counter", "host", broken)
+    s = demo.status(0)
+    assert "実行できません" in s["experiments"][0]["error"] and not s["busy"] and s["active"] == {}
