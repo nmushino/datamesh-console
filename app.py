@@ -1465,7 +1465,7 @@ class H(BaseHTTPRequestHandler):
             import jwt
             tok = auth.split(" ", 1)[1]
             c = jwt.decode(tok, self._jwks().get_signing_key_from_jwt(tok).key, algorithms=["RS256"], issuer=iss, options={"verify_aud": False})
-            allowed = [x for x in os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",") if x]
+            allowed = [x for x in os.environ.get("OIDC_ALLOWED_CLIENTS", "datamesh-console,chat-ui").split(",") if x]
             return c if (not allowed or c.get("azp") in allowed) else None
         except Exception as e:
             print("token verification failed:", str(e)[:120]); return None
@@ -1896,7 +1896,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/status"): return self.send(200, json.dumps(snapshot()).encode(), "application/json")
         if self.path == "/api/auth-config":
-            return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "chat-ui").split(",")[0] or "chat-ui"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
+            return self.send(200, json.dumps(dict(issuer=os.environ.get("OIDC_ISSUER", "").rstrip("/"), clientId=(os.environ.get("OIDC_ALLOWED_CLIENTS", "datamesh-console,chat-ui").split(",")[0] or "datamesh-console"), apiUrl=os.environ.get("ORCHESTRATOR_URL", "").rstrip("/"))).encode(), "application/json")
         if self.path.split("?")[0] == "/api/glossary/relations":    # OpenMetadata の用語集と突き合わせた、calculatedFrom の候補 (読み取り専用。OpenMetadata へは書かない)
             import glossary
             try:
