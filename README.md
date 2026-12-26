@@ -32,6 +32,7 @@ python3 app.py                       # ライブ (Kafka は `pip install kafka-p
 ローカルから叩く場合は `oc port-forward` か Route の URL を渡す。`MOCK=1` で強制モック、`STALE_SEC` (既定 900) で鮮度切れの閾値。
 
 - 定義: `products.json` (Dataproduct ごとの Flink ジョブ名・トピック・スキーマ・Iceberg・Trino)。新プロダクトはここに足す。
+- 工場デモの8プロダクト (部品カタログ、部品在庫、納期見込み、生産計画、生産実績、工程の進み具合、設備の状態、倉庫の在庫) は、アプリがトピックに直接発行し、Flink ジョブはありません。ドメインは Production Control と Manufacturing です。
 - 判定: Flink ジョブが RUNNING か / 出力トピックが空・鮮度切れでないか / Apicurio にスキーマがあるか。
 - Iceberg・Trino は基盤の疎通のみ (テーブル単位の状態は未実装)。
 
