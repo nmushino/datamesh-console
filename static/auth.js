@@ -44,4 +44,17 @@ async function authGate(){const c=await authCfg();if(!c.issuer){window.ME={name:
   let t=authToken()||await ensureToken();if(!t){await gotoLogin();return false}
   r=await window._fetch0("/api/me",{headers:{Authorization:"Bearer "+t}});
   if(!r.ok){await gotoLogin();return false}
-  window.ME=await r.json();sessionStorage.removeItem("dm_lt");return true}
+  window.ME=await r.json();sessionStorage.removeItem("dm_lt");mountUser();return true}
+
+// ログインしている人の名前と、ログアウトのボタン (ヘッダーの右側)
+function mountUser(){if(!window.ME||!window.ME.required||document.getElementById("whoami"))return;
+  const w=document.createElement("div");w.id="whoami";w.style.cssText="display:flex;align-items:center;gap:8px;margin-left:8px;font-size:13px;white-space:nowrap";
+  const name=document.createElement("span");name.textContent=window.ME.name||"";name.title=window.ME.admin?"管理者":"利用者";
+  const role=document.createElement("span");role.textContent=window.ME.admin?"管理者":"利用者";role.style.cssText="padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:"+(window.ME.admin?"var(--accbg,#e8eefc)":"var(--bg,#eee)")+";border:1px solid var(--line,#ccc)";
+  const b=document.createElement("button");b.type="button";b.textContent="ログアウト";b.className="bt";b.style.cssText="padding:4px 10px;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--card,#fff);color:var(--fg,#000);cursor:pointer";b.onclick=logout;
+  w.append(name,role,b);const g=document.getElementById("st"),top=document.querySelector(".top");
+  if(g&&g.parentNode)g.parentNode.insertBefore(w,g);else if(top)top.appendChild(w)}
+// ログアウト: この画面のトークンを消し、Keycloak のセッションも終わらせて、Console へ戻る (戻ると、ログイン画面になる)
+async function logout(){const c=await authCfg();for(const k of Object.keys(sessionStorage))if(k===AUTHK||k.startsWith("dm_"))sessionStorage.removeItem(k);
+  if(!c.issuer){location.href="/console";return}
+  location.href=c.issuer+"/protocol/openid-connect/logout?"+new URLSearchParams({client_id:c.clientId,post_logout_redirect_uri:location.origin+"/console"})}
