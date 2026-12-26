@@ -1795,6 +1795,25 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, json.dumps(dict(ok=True, decision=e["decision"])).encode(), "application/json")
             except KeyError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e.args[0]))).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        m = re.match(r"^/api/demo/([a-z0-9-]+)/(run|restore)$", self.path)
+        if m:                                           # デモの操作。クラスタを変えるので、AUTH_ENFORCE に関係なくログインした承認者に限る
+            import demo
+            c = self._verified_claims()
+            need = set(x for x in os.environ.get("APPROVER_ROLES", "admin").split(",") if x)
+            if c is None: return self.send(401, json.dumps(dict(ok=False, error="ログインが必要です (Keycloak)", login=True)).encode(), "application/json")
+            if need and not (need & set(c.get("realm_access", {}).get("roles", []))):
+                return self.send(403, json.dumps(dict(ok=False, error="デモの操作には役割 %s が必要です" % ",".join(sorted(need)))).encode(), "application/json")
+            who = c.get("preferred_username") or c.get("sub", "unknown")
+            op, action = m.groups()
+            try:
+                if action == "restore": demo.restore(op)
+                elif op == "burst": demo.burst(who)
+                else: demo.cut(op, who)
+                print("demo:", op, action, "by", who)
+                return self.send(200, json.dumps(dict(ok=True)).encode(), "application/json")
+            except KeyError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e.args[0]))).encode(), "application/json")
+            except ValueError as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+            except Exception as e: return self.send(502, json.dumps(dict(ok=False, error="操作に失敗しました: %s" % type(e).__name__)).encode(), "application/json")
         m = re.match(r"^/api/proposals/([0-9a-f]{12})/(approve|reject)$", self.path)
         if m:                                           # 人が画面で承認/却下する
             import watch
@@ -1941,6 +1960,10 @@ class H(BaseHTTPRequestHandler):
                 impact.attach(ps, DEF["products"], DEF["apps"] + load_extra_apps(), terms)      # 承認の材料: 影響を受ける下流 (保存はしない)
             except Exception as e: print("WARN: impact attach:", type(e).__name__, e)
             return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]), sense=watch.sense_status())).encode(), "application/json")
+        if self.path == "/api/demo":                        # デモの操作の状態と、効果のカウンター
+            import demo, feedback
+            n = len(feedback.blocked(DEF["products"], DEF["apps"] + load_extra_apps(), []))
+            return self.send(200, json.dumps(demo.status(n), ensure_ascii=False).encode(), "application/json")
         if self.path.split("?")[0] == "/api/blocked":       # 配備前に止めた変更と、影響を受ける利用者
             import feedback
             try: terms = glossary_terms()
@@ -1998,7 +2021,7 @@ class H(BaseHTTPRequestHandler):
             self.send_response(302); self.send_header("Location", "/console"); self.end_headers(); return
         if p == "/vendor/chart.umd.js":   # Chart.js 4.4.1 (MIT)。外部の CDN に依存しないよう同梱する
             return self.send(200, open(os.path.join(HERE, "static", "vendor", "chart.umd.js"), "rb").read(), "application/javascript; charset=utf-8")
-        if p in ("/auth.js", "/chat.js", "/access.js", "/blocked.js"):            # Console と OpsManager で共通のチャット部品
+        if p in ("/auth.js", "/chat.js", "/access.js", "/blocked.js", "/demo.js"):            # Console と OpsManager で共通のチャット部品
             return self.send(200, open(os.path.join(HERE, "static", p[1:]), "rb").read(), "application/javascript; charset=utf-8")
         if p == "/settings.js":
             return self.send(200, open(os.path.join(HERE, "static", "settings.js"), "rb").read(), "application/javascript; charset=utf-8")
@@ -2020,6 +2043,13 @@ if __name__ == "__main__":
             except Exception as e: print("pipeline refresh error:", e)
             time.sleep(15)
     threading.Thread(target=_pipeline_loop, daemon=True).start()
+    def _demo_loop():           # デモで止めた複製を、期限で戻す
+        import demo
+        while True:
+            try: demo.tick()
+            except Exception as e: print("demo restore error:", e)
+            time.sleep(2)
+    threading.Thread(target=_demo_loop, daemon=True).start()
     threading.Thread(target=_snap_refresh, daemon=True).start()     # 起動時に状態を取っておき、最初の画面を待たせない
     threading.Thread(target=_fl_sampler, daemon=True).start()
     threading.Thread(target=_tr_sampler, daemon=True).start()

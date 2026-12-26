@@ -1,0 +1,36 @@
+# デモ操作 (F-20) の権限。A と B の各クラスタに、承認のうえで適用する (この指定だけでは適用されない)。
+# 複製の定義の読み取りと一時停止、指定したアプリの台数の読み取りと変更だけを許す。
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: datamesh-demo-control
+  namespace: quarkusdroneshop-demo
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: datamesh-demo-control
+  namespace: quarkusdroneshop-demo
+rules:
+  - apiGroups: ["kafka.strimzi.io"]
+    resources: ["kafkamirrormaker2s"]
+    resourceNames: ["mm2-from-backoffice", "mm2-from-dc", "mm2-from-factory", "mm2-from-b"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["counter", "production-control", "qdca10", "qdca10pro", "inventory"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: datamesh-demo-control
+  namespace: quarkusdroneshop-demo
+subjects:
+  - kind: ServiceAccount
+    name: datamesh-demo-control
+    namespace: quarkusdroneshop-demo
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: datamesh-demo-control

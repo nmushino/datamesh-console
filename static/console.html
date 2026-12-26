@@ -639,7 +639,9 @@ function pageInsights(){const E=entities(),R=edges(E),P=CAT.products,sc=P.map(p=
   insBar("ins3",doms.map(d=>d.name),[{label:"公開数",data:doms.map(d=>P.filter(p=>p.domain==d.id).length),backgroundColor:doms.map(d=>d.color||"var(--acc)")}],doms.map(d=>"products?domain="+encodeURIComponent(d.id)),{max:Math.max(n,1)});
   insBar("ins4",["正常","鮮度切れ","異常","未取得"],[{label:"件数",data:[stat.ok,stat.warn,stat.down,stat.unknown],backgroundColor:["var(--ok)","var(--warn)","var(--down)","var(--unk)"]}],["ok","warn","down","unknown"].map(h=>"products?health="+h),{max:Math.max(n,1)});
   insBar("ins5",teams.map(t=>team(t)),[{label:"平均スコア",data:teams.map(t=>avg(sc.filter(x=>x.p.team==t).map(x=>x.sc.v))),backgroundColor:"var(--acc)"}],teams.map(t=>"products?team="+encodeURIComponent(t)),{max:100})}
-function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["access","users","利用申請"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["changes","diff","変更検知"],["blocked","shield","止めた変更"],["kpi","gauge","自律改善 KPI"],["incidents","alert","インシデント"],["audit","lock","監査ログ"],["chat","bell","AI チャット"]]
+const demoOn=()=>localStorage.getItem("demo")==="1";
+window.addEventListener("demo-changed",()=>render());
+function nav(){const r=route.p;$("#side").innerHTML=[["products","box","データプロダクト"],["access","users","利用申請"],["map","network","データメッシュ"],["domains","globe","ドメイン"],["insights","chart","インサイト"],["governance","shield","データガバナンス"],["quality","gauge","データ品質"],["alerts","bell","アラート"],["changes","diff","変更検知"],["blocked","shield","止めた変更"],...(demoOn()?[["demo","alert","デモ操作"]]:[]),["kpi","gauge","自律改善 KPI"],["incidents","alert","インシデント"],["audit","lock","監査ログ"],["chat","bell","AI チャット"]]
   .map(([k,i,t])=>`<a href="#/${k}" class="${r==k||(r=="apps"&&k=="map")?"on":""}">${I(i,20)}${t}${k=="changes"&&window.OPENP>0?`<span class="nbadge" title="承認待ち">${window.OPENP>9?"9+":window.OPENP}</span>`:""}</a>`).join("")+`<hr><a href="/opsmanager">${I("pulse",20)}OpsManager</a>${(ST&&ST.links&&ST.links.developerhub)?`<a href="${esc(ST.links.developerhub)}" target="_blank" rel="noopener">${I("app",20)}Datamesh Hub ↗</a>`:`<a href="#" onclick="document.getElementById('st').click();return false" title="設定の「接続・リンク」で URL を登録">${I("app",20)}Datamesh Hub (未設定)</a>`}`}
 function filters(f,all){const opt=(k,items,lab)=>`<select data-f="${k}"><option value="">${lab}: すべて</option>${items.map(([v,t])=>`<option value="${esc(v)}" ${f[k]==v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
   return opt("domain",CAT.domains.filter(d=>all||CAT.products.some(p=>p.domain==d.id)).map(d=>[d.id,d.name]),"ドメイン")+opt("team",[...new Set(CAT.products.map(p=>p.team))].map(t=>[t,team(t)]),"オーナー")+
@@ -793,7 +795,7 @@ function pageDomains0(){const E=entities();$("#main").innerHTML=`<div class="cru
 
 function parse(){const h=location.hash.replace(/^#\/?/,""),[path,qs]=h.split("?"),seg=path.split("/");const q={domain:"",team:"",type:"",health:""};
   new URLSearchParams(qs||"").forEach((v,k)=>q[k]=v);route={p:seg[0]||"products",id:seg[1],q:route.p==(seg[0]||"products")&&!qs?route.q||q:q}}
-function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,access:pageAccess,blocked:pageBlocked,incidents:pageIncidents,audit:pageAudit,kpi:pageKpi,chat:pageChat}[route.p]||pageProducts)()}
+function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),map:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,access:pageAccess,blocked:pageBlocked,demo:()=>demoOn()?pageDemo():pageProducts(),incidents:pageIncidents,audit:pageAudit,kpi:pageKpi,chat:pageChat}[route.p]||pageProducts)()}
 {const sq=new URLSearchParams(location.search).get("q");if(sq){$("#q").value=sq;history.replaceState(null,"","/console"+(location.hash||""));if(!/^#\/products/.test(location.hash))location.hash="#/products"}}  // OpsManager の検索から
 $("#bell").onclick=toggleNotes;
 $("#q").oninput=()=>{if(route.p=="map")pageMap();else{if(route.p!="products"||route.id)location.hash="#/products";else pageProducts()}};
@@ -804,4 +806,4 @@ async function load(){try{[CAT,ST]=await Promise.all([fetch("/api/catalog").then
 handleAuthCallback().catch(()=>{}).then(()=>{if(window.top!==window)return;load();chatLive()});setInterval(async()=>{if(route.p=="products"&&!route.id||route.p=="domains"){try{ST=await fetch("/api/status").then(r=>r.json());render()}catch(e){}}},30000);
 
 
-</script><script src="/access.js"></script><script src="/blocked.js"></script><script src="/settings.js"></script></body></html>
+</script><script src="/access.js"></script><script src="/blocked.js"></script><script src="/demo.js"></script><script src="/settings.js"></script></body></html>
