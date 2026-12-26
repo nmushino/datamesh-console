@@ -1,4 +1,4 @@
-// カオスモンキーテスト (F-20 / F-21)
+// カオスモンキー (F-20 / F-21)
 let demoTimer=null;
 async function pageDemo(){
   clearTimeout(demoTimer);
@@ -18,7 +18,7 @@ async function pageDemo(){
     <table><thead><tr><th>指標</th><th>実行前</th><th>実行中</th><th>復旧後</th></tr></thead><tbody>${rows}</tbody></table>
     <div>原因と直すこと: ${x.note?esc(x.note):'<span class="mut">未記入</span>'} <button data-note="${x.id}">記録する</button></div></div>`}).join("");
   const counters=d.counters.map(c=>`<tr><td>${esc(c.label)}</td><td>${c.value==null?'<span class="mut">未計測</span>':esc(c.value)}</td></tr>`).join("");
-  $("#main").innerHTML=`<h1>カオスモンキーテスト</h1><p class="sub">わざと障害と負荷を起こして、仮説どおりに動くかを確かめます。回線の切断とアプリの停止は、${d.autoRestoreSec} 秒で自動的に戻ります。</p>${run}
+  $("#main").innerHTML=`<h1>カオスモンキー</h1><p class="sub">わざと障害と負荷を起こして、仮説どおりに動くかを確かめます。回線の切断とアプリの停止は、${d.autoRestoreSec} 秒で自動的に戻ります。</p>${run}
   <h2>1. 定常状態の定義</h2><div class="card"><div>確認用の注文を ${d.probeCount} 件続けて送り、注文の受付を測ります。正常の範囲は、次のとおりです。</div>
   <ul><li>エラー率: ${esc(d.limits.errorRate)} % 以下</li><li>応答時間 (95%): ${esc(d.limits.p95)} ms 以下</li><li>スループット (受け付けた件数/秒): 参考値 (判定には使いません)</li></ul>
   <div class="mut">確認用の注文 (注文者名「テスト」) は、売上の集計にも入ります。${d.measurable?"":" 注文の送り先がないので、今は測れません。"}</div></div>

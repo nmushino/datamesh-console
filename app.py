@@ -1802,7 +1802,7 @@ class H(BaseHTTPRequestHandler):
             need = set(x for x in os.environ.get("APPROVER_ROLES", "admin").split(",") if x)
             if c is None: return self.send(401, json.dumps(dict(ok=False, error="ログインが必要です (Keycloak)", login=True)).encode(), "application/json")
             if need and not (need & set(c.get("realm_access", {}).get("roles", []))):
-                return self.send(403, json.dumps(dict(ok=False, error="カオスモンキーテストには役割 %s が必要です" % ",".join(sorted(need)))).encode(), "application/json")
+                return self.send(403, json.dumps(dict(ok=False, error="カオスモンキーには役割 %s が必要です" % ",".join(sorted(need)))).encode(), "application/json")
             who = c.get("preferred_username") or c.get("sub", "unknown")
             op, action = m.groups()
             try:
