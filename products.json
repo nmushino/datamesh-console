@@ -669,7 +669,8 @@
       ],
       "consumes": [
         "loyalty-updates",
-        "rewards"
+        "rewards",
+        "dataproduct-delivery-estimate"
       ],
       "feeds": [
         "counter"
@@ -692,10 +693,14 @@
       "domain": "sales",
       "team": "sales",
       "produces": [
-        "orders-in"
+        "orders-in",
+        "dataproduct-order-tracking"
       ],
       "consumes": [
-        "orders-in"
+        "orders-in",
+        "dataproduct-production-plan",
+        "dataproduct-production-result",
+        "dataproduct-process-progress"
       ],
       "feeds": [],
       "ledger_ignore": {
@@ -757,7 +762,8 @@
       "domain": "inventory",
       "team": "inventory",
       "produces": [
-        "inventory-out"
+        "inventory-out",
+        "dataproduct-parts-stock"
       ],
       "consumes": [
         "inventory-in",
@@ -813,6 +819,43 @@
       "domain": "homeoffice",
       "team": "homeoffice",
       "produces": [],
+      "consumes": [],
+      "feeds": []
+    },
+    {
+      "id": "production-control",
+      "name": "Production Control",
+      "type": "application",
+      "purpose": "operational",
+      "domain": "production",
+      "team": "production",
+      "produces": [
+        "dataproduct-delivery-estimate",
+        "dataproduct-parts-catalog",
+        "dataproduct-production-plan",
+        "dataproduct-production-result"
+      ],
+      "consumes": [
+        "dataproduct-process-progress",
+        "dataproduct-equipment-status",
+        "dataproduct-warehouse-stock",
+        "dataproduct-parts-stock",
+        "dataproduct-component-stock-quantity"
+      ],
+      "feeds": []
+    },
+    {
+      "id": "factory",
+      "name": "Factory",
+      "type": "application",
+      "purpose": "operational",
+      "domain": "manufacturing",
+      "team": "manufacturing",
+      "produces": [
+        "dataproduct-process-progress",
+        "dataproduct-equipment-status",
+        "dataproduct-warehouse-stock"
+      ],
       "consumes": [],
       "feeds": []
     }
