@@ -87,9 +87,12 @@ def known_app_hosts(apps):
 def diff_k8s(st, site, new, apps):
     old = st["snapshot"].setdefault("k8s", {}).get(site)
     st["snapshot"]["k8s"][site] = new
+    app_ids = {a["id"] for a in apps}
+    for p in st["proposals"]:                    # 宣言 (products.json) などで、もうマップに載っているアプリの「新しいアプリ」は、未処理のまま残さない
+        if p["kind"] == "app_candidate" and p["status"] == "open" and p["key"] in app_ids:
+            p.update(status="resolved", resolved=_now())
     if old is None:
         return                                   # baseline
-    app_ids = {a["id"] for a in apps}
     hosts = known_app_hosts(apps)
     old_routes = {r["name"] for r in old.get("routes", [])}
     for r in new.get("routes", []):

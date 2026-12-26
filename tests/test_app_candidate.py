@@ -38,3 +38,13 @@ def test_existing_route_proposal_is_reused():
 def test_invalid_input_is_rejected(bad):
     with pytest.raises(ValueError):
         W.ingest_app_candidate(bad)
+
+
+def test_open_candidate_is_resolved_once_app_is_on_the_map():
+    st = {"snapshot": {}, "proposals": []}
+    W.diff_k8s(st, "B", {"routes": [], "deployments": []}, [])
+    W.diff_k8s(st, "B", {"routes": [{"name": "production-control", "host": "pc.example.com", "svc": "pc"}], "deployments": []}, [])
+    p = next(x for x in st["proposals"] if x["kind"] == "app_candidate")
+    assert p["status"] == "open"
+    W.diff_k8s(st, "B", {"routes": [{"name": "production-control", "host": "pc.example.com", "svc": "pc"}], "deployments": []}, [{"id": "production-control"}])
+    assert p["status"] == "resolved"
