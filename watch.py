@@ -491,6 +491,8 @@ def applied_summary(kind, res):
         return dict(type=kind, target="Console", text="アプリ %s を登録 (ドメイン %s、読むトピック %d 件)" % (res.get("app", "?"), res.get("domain") or "-", len(res.get("consumes") or [])))
     if kind == "remove_app":
         return dict(type=kind, target="Console", text="アプリ %s を削除" % res.get("app", "?"))
+    if kind == "access_decide":
+        return dict(type=kind, target="Console", text="利用者 %s を、データメッシュの地図に載せた (データプロダクト %s)" % (res.get("applicant", "?"), res.get("product", "?")))
     if kind in ("topic_added", "topic_removed") or res.get("openmetadata") is not None or res.get("console") is not None:
         return dict(type=kind, target="OpenMetadata / Console / Developer Hub", text=json.dumps({k: res.get(k) for k in ("openmetadata", "console", "developerhub") if k in res}, ensure_ascii=False)[:400])
     return None
@@ -800,6 +802,23 @@ def ingest_app_candidate(ev):
         st["updated"] = _now()
         _save(st)
         return p
+
+
+def ingest_access_request(req, product_title, team_name):
+    """利用者の利用申請を、管理者が変更検知で承認できる提案にする。承認すると、利用者が地図 (データメッシュ) に載る。"""
+    with _LOCK:
+        st = _load()
+        p = _add(st, "access_request", "-", req["id"], "利用申請: %s → %s" % (req["applicant"], product_title),
+                 "%s (所属ドメイン: %s) が、データプロダクト %s の利用を申請しました。利用の目的: %s。承認すると、データメッシュの地図と影響分析に載ります。" % (
+                     req["applicant"], team_name, product_title, req["purpose"]),
+                 action=dict(type="access_decide", request=req["id"], product=req["product"]), targets=("datamesh-console",), needs_llm=False)
+        st["updated"] = _now()
+        _save(st)
+        return p
+
+
+def proposal_for_request(rid):
+    return _pid("access_request", "-", rid)
 
 
 def ingest_glossary_relations(cands):

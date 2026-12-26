@@ -1,6 +1,6 @@
 // データプロダクトの利用申請と承認 (F-12)
 const ACCESS_ST={pending:"承認待ち",approved:"承認済み",rejected:"却下"};
-const accessNote='<p class="sub">だれが何の目的で使うかを残し、承認した利用者はデータメッシュ構成と影響分析に載ります。</p>';
+const accessNote='<p class="sub">だれが何の目的で使うかを残し、管理者が変更検知で承認した利用者は、データメッシュ構成と影響分析に載ります。</p>';
 
 async function pageAccess(){
   const q=route.q.product||"";
@@ -8,7 +8,7 @@ async function pageAccess(){
   try{list=(await (await fetch("/api/access-requests")).json()).requests}catch(e){$("#main").innerHTML="申請の一覧を取得できません";return}
   if(route.p!="access")return;
   const title=id=>(prod(id)||{title:id}).title;
-  const rows=list.map(r=>`<tr><td><a href="#/products/${esc(r.product)}">${esc(title(r.product))}</a></td><td>${esc(r.applicant)} <span class="mut">(${esc(domOf(r.team).name)})</span></td><td>${esc(r.purpose)}</td><td>${ACCESS_ST[r.status]}${r.decidedBy?`<div class="mut">${esc(r.decidedBy)} ${esc(r.reason||"")}</div>`:""}</td><td>${r.status=="pending"?`<button data-ok="${esc(r.id)}">承認</button> <button data-ng="${esc(r.id)}">却下</button>`:r.status=="approved"?`<button data-conn="${esc(r.product)}">接続情報</button>`:""}</td></tr>`).join("");
+  const rows=list.map(r=>`<tr><td><a href="#/products/${esc(r.product)}">${esc(title(r.product))}</a></td><td>${esc(r.applicant)} <span class="mut">(${esc(domOf(r.team).name)})</span></td><td>${esc(r.purpose)}</td><td>${ACCESS_ST[r.status]}${r.decidedBy?`<div class="mut">${esc(r.decidedBy)} ${esc(r.reason||"")}</div>`:""}</td><td>${r.status=="pending"?(isAdmin()?`<a href="#/changes">変更検知で承認</a>`:`<span class="mut">管理者の承認待ち</span>`):r.status=="approved"?`<button data-conn="${esc(r.product)}">接続情報</button>`:""}</td></tr>`).join("");
   const opt=(items,sel)=>items.map(([v,t])=>`<option value="${esc(v)}" ${v==sel?"selected":""}>${esc(t)}</option>`).join("");
   $("#main").innerHTML=`<h1>利用申請</h1>${accessNote}
   <h2>申請する</h2><div class="card"><form id="accform" style="display:grid;gap:8px;max-width:560px">

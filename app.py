@@ -1444,6 +1444,14 @@ def skupper_detail():
 _ONB_LIMIT = _onb.RateLimiter()
 
 
+def _register_consumer(req):
+    """承認した利用者を、地図と影響分析に載せる。"""
+    import access
+    product = next(p for p in DEF["products"] if p["id"] == req["product"])
+    app = validate_app(access.consumer_app(req, product))
+    save_extra_apps([x for x in load_extra_apps() if x["id"] != app["id"]] + [app])
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     _GZ_TYPES = ("text/", "application/json", "application/javascript", "image/svg+xml")
@@ -1774,6 +1782,9 @@ class H(BaseHTTPRequestHandler):
             try:
                 if int(self.headers.get("Content-Length", 0) or 0) > 4000: raise ValueError("申請が大きすぎます")
                 r = access.create(self._json_body(), {p["id"] for p in DEF["products"]}, {d["id"] for d in DEF["domains"]})
+                import watch      # 管理者が、変更検知で承認する
+                prod = next(p for p in DEF["products"] if p["id"] == r["product"]); dom = next((d for d in DEF["domains"] if d["id"] == r["team"]), {})
+                watch.ingest_access_request(r, prod.get("title") or prod["id"], dom.get("name") or r["team"])
                 return self.send(200, json.dumps(dict(ok=True, request=r)).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         m = re.match(r"^/api/access-requests/([0-9a-f]{12})/(approve|reject)$", self.path)
@@ -1781,12 +1792,12 @@ class H(BaseHTTPRequestHandler):
             import access
             who = self._decider()
             if who is None: return
-            def register(req):                          # 承認した利用者を、地図と影響分析に載せる
-                product = next(p for p in DEF["products"] if p["id"] == req["product"])
-                app = validate_app(access.consumer_app(req, product))
-                save_extra_apps([x for x in load_extra_apps() if x["id"] != app["id"]] + [app])
+            register = _register_consumer
             try:
                 r = access.decide(m.group(1), m.group(2) == "approve", self._json_body().get("reason"), who, register)
+                import watch      # 変更検知の提案も、処理済みにする
+                _p = watch.get(watch.proposal_for_request(m.group(1)))
+                if _p and _p["status"] == "open": watch.set_status(_p["id"], "approved" if m.group(2) == "approve" else "rejected", note="利用申請の画面から処理")
                 globals()["_cache"] = (0, None)
                 return self.send(200, json.dumps(dict(ok=True, request=r)).encode(), "application/json")
             except KeyError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e.args[0]))).encode(), "application/json")
@@ -1831,6 +1842,10 @@ class H(BaseHTTPRequestHandler):
                 try:
                     b = self._json_body()
                     d = watch.make_decision(pr, "rejected", b.get("checks"), b.get("reason"), who)
+                    if pr["action"]["type"] == "access_decide":      # 利用申請の側も、却下にする (理由は申請の一覧に出る)
+                        import access
+                        try: access.decide(pr["action"]["request"], False, b.get("reason") or "却下", who)
+                        except KeyError: pass
                     watch.set_status(pr["id"], "rejected", note=d["reason"], decision=d)
                     self._feedback(pr, d)
                     return self.send(200, json.dumps(dict(ok=True)).encode(), "application/json")
@@ -1851,6 +1866,10 @@ class H(BaseHTTPRequestHandler):
                     a = validate_app(app_in)
                     save_extra_apps([x for x in load_extra_apps() if x["id"] != a["id"]] + [a])
                     reg = dict(app=a["id"], domain=a.get("domain"), consumes=a.get("consumes", []))
+                elif act["type"] == "access_decide":
+                    import access
+                    rq = access.decide(act["request"], True, b.get("reason"), who, _register_consumer)     # 地図に載せる (失敗したら承認しない)
+                    reg = dict(applicant=rq["applicant"], product=rq["product"])
                 elif act["type"] == "om_relation":
                     reg = glossary_write_relation(pr)      # 先に書く (失敗したら承認しない)
                 elif act["type"] == "remove_app":

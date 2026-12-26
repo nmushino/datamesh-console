@@ -15,6 +15,18 @@ window.I18N_PAT = [
   [/(\d+)\s*つ(?![ぁ-んァ-ヶ一-龥])/g, "$1"],
 ];
 window.I18N_EN = {
+"の利用を申請しました。利用の目的: ":". Purpose: ",
+" (所属ドメイン: ":" (domain: ",
+"。承認すると、データメッシュの地図と影響分析に載ります。":" Once approved, it appears on the data mesh map and impact analysis.",
+"。利用の目的: ":" Purpose: ",
+"の利用を申請しました。":".",
+" の利用を申請しました。":".",
+"利用申請:":"Access request:",
+"が、データプロダクト":" requested access to data product",
+"承認してマップに載せる":"Approve and add to the map",
+"だれが何の目的で使うかを残し、管理者が変更検知で承認した利用者は、データメッシュ構成と影響分析に載ります。":"Record who uses it and why; consumers approved by an admin in change detection appear in the data mesh view and impact analysis.",
+"管理者の承認待ち":"Awaiting admin approval",
+"変更検知で承認":"Approve in change detection",
 "スキーマ管理 (件数は OrderEvents 側で確認)":"Schema management (check counts on the OrderEvents side)",
 "Flink ジョブなし (スキーマ管理のみ)":"No Flink job (schema management only)",
 "ジョブが存在しない (未投入/消失)":"Job does not exist (not deployed / lost)",
