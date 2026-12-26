@@ -234,3 +234,44 @@ def kpi(weeks=8, now=None):
                                 rejected=sum(p["status"] == "rejected" for p in promo)),
                 top_rules=sorted(top.items(), key=lambda kv: -kv[1])[:10],
                 not_measured=["エージェントが作った PR の初回 CI 通過率 (PR を作るエージェントが未稼働)", "データプロダクト化のリードタイム (オンボーディング機能が未実装)"])
+
+
+# ---- 配備前に止めた変更 (F-26) ----
+def blocked(products, apps, terms):
+    """CI が止めた変更を新しい順に返し、影響を受ける下流 (プロダクトと利用者) を付ける。"""
+    import impact
+    names = {a["id"]: a.get("name") or a["id"] for a in apps}
+    titles = {p["id"]: p.get("title") or p["id"] for p in products}
+    out = []
+    for e in reversed(_load()["events"]):
+        if e.get("category") != "ci_gate_failure" or not e.get("dataProduct"):
+            continue
+        item = {k: e.get(k) for k in ("eventId", "ts", "dataProduct", "ruleOrGateId", "summary", "artifactRef", "decision")}
+        item["affected"] = None                                   # 起点が分からないときは「特定できない」(影響なしとは区別する)
+        for start in (e["dataProduct"], e["dataProduct"].replace("quarkusdroneshop-", "")):
+            try:
+                r = impact.analyze(start, products, apps, terms)
+            except ValueError:
+                continue
+            item["affected"] = dict(products=[titles.get(x["id"], x["id"]) for x in r["products"]],
+                                    apps=[names.get(x["id"], x["id"]) for x in r["apps"]])
+            break
+        out.append(item)
+        if len(out) == 100:
+            break
+    return out
+
+
+def reject(event_id, reason, who):
+    """所有者が、止めた変更を却下した記録を残す。"""
+    reason = _s(reason, 500).strip()
+    if not reason:
+        raise ValueError("却下の理由を入力してください")
+    with _LOCK:
+        st = _load()
+        e = next((x for x in st["events"] if x.get("eventId") == event_id and x.get("category") == "ci_gate_failure"), None)
+        if e is None or e.get("decision"):
+            raise KeyError("対象の変更がありません (記録済み)")
+        e["decision"] = dict(outcome="rejected", reason=reason, by=who, ts=_now())
+        _save(st)
+    return e

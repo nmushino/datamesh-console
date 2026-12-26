@@ -1785,6 +1785,16 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, json.dumps(dict(ok=True, request=r)).encode(), "application/json")
             except KeyError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e.args[0]))).encode(), "application/json")
             except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
+        m = re.match(r"^/api/blocked/(fb-[0-9a-f]{12})/reject$", self.path)
+        if m:                                           # 所有者が、止めた変更を却下した記録を残す
+            import feedback
+            who = self._decider()
+            if who is None: return
+            try:
+                e = feedback.reject(m.group(1), self._json_body().get("reason"), who)
+                return self.send(200, json.dumps(dict(ok=True, decision=e["decision"])).encode(), "application/json")
+            except KeyError as e: return self.send(404, json.dumps(dict(ok=False, error=str(e.args[0]))).encode(), "application/json")
+            except Exception as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
         m = re.match(r"^/api/proposals/([0-9a-f]{12})/(approve|reject)$", self.path)
         if m:                                           # 人が画面で承認/却下する
             import watch
@@ -1931,6 +1941,11 @@ class H(BaseHTTPRequestHandler):
                 impact.attach(ps, DEF["products"], DEF["apps"] + load_extra_apps(), terms)      # 承認の材料: 影響を受ける下流 (保存はしない)
             except Exception as e: print("WARN: impact attach:", type(e).__name__, e)
             return self.send(200, json.dumps(dict(proposals=ps, open=len([x for x in ps if x["status"] == "open"]), sense=watch.sense_status())).encode(), "application/json")
+        if self.path.split("?")[0] == "/api/blocked":       # 配備前に止めた変更と、影響を受ける利用者
+            import feedback
+            try: terms = glossary_terms()
+            except Exception as e: terms = []; print("WARN: blocked: 用語を取得できません:", type(e).__name__)
+            return self.send(200, json.dumps(dict(changes=feedback.blocked(DEF["products"], DEF["apps"] + load_extra_apps(), terms)), ensure_ascii=False).encode(), "application/json")
         if self.path.split("?")[0] == "/api/access-requests":
             import access
             return self.send(200, json.dumps(dict(requests=access.list_requests())).encode(), "application/json")
@@ -1983,7 +1998,7 @@ class H(BaseHTTPRequestHandler):
             self.send_response(302); self.send_header("Location", "/console"); self.end_headers(); return
         if p == "/vendor/chart.umd.js":   # Chart.js 4.4.1 (MIT)。外部の CDN に依存しないよう同梱する
             return self.send(200, open(os.path.join(HERE, "static", "vendor", "chart.umd.js"), "rb").read(), "application/javascript; charset=utf-8")
-        if p in ("/auth.js", "/chat.js", "/access.js"):            # Console と OpsManager で共通のチャット部品
+        if p in ("/auth.js", "/chat.js", "/access.js", "/blocked.js"):            # Console と OpsManager で共通のチャット部品
             return self.send(200, open(os.path.join(HERE, "static", p[1:]), "rb").read(), "application/javascript; charset=utf-8")
         if p == "/settings.js":
             return self.send(200, open(os.path.join(HERE, "static", "settings.js"), "rb").read(), "application/javascript; charset=utf-8")
