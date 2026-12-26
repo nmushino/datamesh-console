@@ -496,8 +496,8 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
 async function analyze(){const u=document.getElementById("gurl").value.trim(),m=document.getElementById("gmsg");m.textContent="解析中…";
   const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
   m.textContent=r.ok?"提案を作成しました":"失敗: "+(r.error||"");if(r.ok)loadProposals()}
-async function saveLayout(body,redraw){const ah=await authHeaders();if(!ah)return false;
-  const r=await fetch("/api/layout",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify(body)}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
+async function saveLayout(body,redraw){   /* トークンは、fetch の共通処理 (auth.js) が付ける。期限切れでも、静かに更新する (authHeaders は、切れていると、ログイン画面へ飛ぶので使わない) */
+  const r=await fetch("/api/layout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
   if(r.login){sessionStorage.removeItem(AUTHK);await loginRedirect();return false}
   if(!r.ok){alert("失敗: "+(r.error||""));return false}
   CAT.layout=r.layout||{};if(redraw)pageMap();return true}
