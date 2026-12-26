@@ -80,7 +80,7 @@ def test_products_json_declares_purpose_for_every_app():
     apps = json.load(open("products.json"))["apps"]
     assert all(a.get("purpose") in ("analytics", "operational") for a in apps)
     # 業務の処理に使うアプリに、規則 C を出さない
-    assert {a["id"] for a in apps if a["purpose"] == "analytics"} == {"homeoffice-backend", "homeoffice-ui"}
+    assert {a["id"] for a in apps if a["purpose"] == "analytics"} == {"homeoffice-backend", "homeoffice-ui", "homecustomer-ui"}
 
 
 PRODUCTS = [dict(id="order-events", title="OrderEvents", inputs=["orders-in"], outputs=["dataproduct-order-events"]),

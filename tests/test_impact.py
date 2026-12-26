@@ -27,7 +27,7 @@ def ids(r, k): return {x["id"] for x in r[k]}
 def test_downstream_of_order_events_reaches_products_apps_and_terms():
     r = run("OrderEvents")
     assert ids(r, "products") == {"sales-trends", "lead-time-qdca10", "lead-time-qdca10pro", "customer-360", "inventory-analytics", "delivery-performance"}
-    assert ids(r, "apps") == {"homeoffice-backend", "homeoffice-ui"}
+    assert ids(r, "apps") == {"homeoffice-backend", "homeoffice-ui", "homecustomer-ui"}
     assert {x["name"] for x in r["terms"]} == {"SalesTrends5m", "SalesTrendsDaily", "AssemblyLeadTimeQDCA10", "AssemblyLeadTimeQDCA10Pro", "Customer360", "StockoutRisk"}
     assert r["terms_missing_in_om"] == []
 
@@ -35,7 +35,7 @@ def test_downstream_of_order_events_reaches_products_apps_and_terms():
 def test_start_can_be_topic_product_app_or_term_and_unknown_is_an_error():
     assert run("dataproduct-order-events")["resolved"] == ["topic:dataproduct-order-events"]
     assert run("sales-trends")["resolved"] == ["product:sales-trends"]
-    assert ids(run("homeoffice-backend"), "apps") == {"homeoffice-ui"}
+    assert ids(run("homeoffice-backend"), "apps") == {"homeoffice-ui", "homecustomer-ui"}
     assert run("G.OrderEvents")["resolved"] == ["topic:dataproduct-order-events"]
     with pytest.raises(ValueError): run("nope")
     with pytest.raises(ValueError): run("")

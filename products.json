@@ -797,7 +797,8 @@
         "dataproduct-order-events"
       ],
       "feeds": [
-        "homeoffice-ui"
+        "homeoffice-ui",
+        "homecustomer-ui"
       ],
       "ledger_ignore": {
         "consumes": {
@@ -815,6 +816,17 @@
     {
       "id": "homeoffice-ui",
       "name": "Home Office UI",
+      "type": "consumer",
+      "purpose": "analytics",
+      "domain": "homeoffice",
+      "team": "homeoffice",
+      "produces": [],
+      "consumes": [],
+      "feeds": []
+    },
+    {
+      "id": "homecustomer-ui",
+      "name": "Home Customer UI",
       "type": "consumer",
       "purpose": "analytics",
       "domain": "homeoffice",
