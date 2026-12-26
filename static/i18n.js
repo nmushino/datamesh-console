@@ -81,18 +81,30 @@
     } });
   }
 
-  // ヘッダーの切り替えボタン
+  // ヘッダーの切り替えスイッチ (JA | EN。選んでいる側が青)
   function drawBtn() {
-    let b = document.getElementById("langbtn");
-    if (!b) {
-      b = document.createElement("button"); b.id = "langbtn"; b.type = "button"; b.setAttribute("data-no-i18n", "");
-      b.style.cssText = "border:1px solid var(--line,#ccc);background:var(--card,#fff);color:var(--fg,#000);border-radius:8px;height:34px;padding:0 10px;cursor:pointer;font-weight:700;font-size:13px;margin-left:8px";
-      b.onclick = () => window.setLang(lang === "en" ? "ja" : "en");
-      const g = document.getElementById("st"), top = document.querySelector(".top");
-      if (g && g.parentNode) g.parentNode.insertBefore(b, g); else if (top) top.appendChild(b); else return;
+    let g = document.getElementById("langbtn");
+    if (!g) {
+      if (!document.getElementById("langcss")) {
+        const c = document.createElement("style"); c.id = "langcss";
+        c.textContent = "#langbtn{display:inline-flex;vertical-align:middle;margin-left:8px;border:2px solid var(--fg,#1d2433);border-radius:999px;overflow:hidden;background:var(--card,#fff);font-weight:700;font-size:12px;letter-spacing:.03em}"
+          + "#langbtn button{all:unset;cursor:pointer;text-align:center;padding:5px 11px;min-width:30px;box-sizing:content-box;background:var(--unkbg,#eceff3);color:var(--mut,#6b7686);transition:background .18s,color .18s}"
+          + "#langbtn button[aria-pressed=true]{background:#2b7fb8;color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.14)}"
+          + "#langbtn button:not([aria-pressed=true]):hover{color:var(--fg,#1d2433)}"
+          + "#langbtn button:focus-visible{outline:2px solid #2b7fb8;outline-offset:2px}"
+          + "@media (prefers-reduced-motion:reduce){#langbtn button{transition:none}}";
+        document.head.appendChild(c);
+      }
+      g = document.createElement("span"); g.id = "langbtn"; g.setAttribute("role", "group"); g.setAttribute("aria-label", "Language / 言語"); g.setAttribute("data-no-i18n", "");
+      for (const [v, t] of [["ja", "JA"], ["en", "EN"]]) {
+        const b = document.createElement("button"); b.type = "button"; b.dataset.l = v; b.textContent = t;
+        b.title = v === "ja" ? "日本語" : "English"; b.onclick = () => { if (lang !== v) window.setLang(v) };
+        g.appendChild(b);
+      }
+      const st = document.getElementById("st"), top = document.querySelector(".top");
+      if (st && st.parentNode) st.parentNode.insertBefore(g, st); else if (top) top.appendChild(g); else return;
     }
-    b.textContent = lang === "en" ? "日本語" : "English";
-    b.title = lang === "en" ? "日本語に切り替える (Switch to Japanese)" : "Switch to English (英語に切り替える)";
+    g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === lang ? "true" : "false"));
   }
 
   // 辞書にまだ無い日本語 (開発用。画面に出ているものを返す): i18nMissing()
