@@ -1,6 +1,7 @@
 # Datamesh Console
 
 データメッシュの入口となる単独 Web アプリ。`/console` がデータプロダクトのカタログと承認の画面 (Datamesh Console)、`/opsmanager` が Dataproduct の「Kafka → Flink → Kafka/Schema → Iceberg → Trino」の流れと基盤 OSS の状態を 1 画面で見る運用画面 (OpsManager)。
+**画面の使いかたは、[操作マニュアル](docs/operation-manual.md)** を見てください。
 標準ライブラリのみの Python (3.9+)。デプロイは `quarkusdroneshop-ansible/script/datamesh-console.sh deploy`。テストは `python3 -m pytest tests`。
 
 ## 画面と主なモジュール
