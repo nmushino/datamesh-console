@@ -121,7 +121,10 @@ function layout(nodes,es,band,empties=[]){const dep={},inE={};nodes.forEach(n=>i
     ns.forEach(n=>{const c=cols[dep[n.id]],i=c.indexOf(n);n.x=40+dep[n.id]*(NW+GX);n.y=y+34+i*(NH+GY)});
     bands.push({dm,y,h});y+=h+26});
   empties.forEach(dm=>{const h=70;bands.push({dm,y,h,empty:1});y+=h+26});
-  return{w:80+(maxd+1)*(NW+GX)-GX,h:y,bands}}
+  /* 生産管理・製造の帯は、中身を帯の横幅の中央に置く */
+  const W=80+(maxd+1)*(NW+GX)-GX;["production","manufacturing"].forEach(dm=>{const ns=nodes.filter(n=>n.domain==dm);if(!ns.length)return;
+    const x0=Math.min(...ns.map(n=>n.x)),x1=Math.max(...ns.map(n=>n.x+NW)),d=Math.round((W-(x1-x0))/2-x0);ns.forEach(n=>n.x+=d)});
+  return{w:W,h:y,bands}}
 const pGeo=c=>c>4?[5,3]:c>3?[7,3]:[10,4],pY=(n,c,k)=>{const[ph,g]=pGeo(c);return n.y+NH/2-(c*ph+(c-1)*g)/2+k*(ph+g)+ph/2},oCnt=n=>Math.max(1,(n.produces||[]).length),iCnt=n=>Math.max(1,(n.consumes||[]).length);
 function drawGraph(nodes,es,{band=false,hi=null,nav=true,empties=[]}={}){
   const lay=layout(nodes,es,band,empties),N=Object.fromEntries(nodes.map(n=>[n.id,n]));
