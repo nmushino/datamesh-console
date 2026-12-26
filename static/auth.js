@@ -48,12 +48,24 @@ async function authGate(){const c=await authCfg();if(!c.issuer){window.ME={name:
 
 // ログインしている人の名前と、ログアウトのボタン (ヘッダーの右側)
 function mountUser(){if(!window.ME||!window.ME.required||document.getElementById("whoami"))return;
-  const w=document.createElement("div");w.id="whoami";w.style.cssText="display:flex;align-items:center;gap:8px;margin-left:8px;font-size:13px;white-space:nowrap";
-  const name=document.createElement("span");name.textContent=window.ME.name||"";name.title=window.ME.admin?"管理者":"利用者";
-  const role=document.createElement("span");role.textContent=window.ME.admin?"管理者":"利用者";role.style.cssText="padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:"+(window.ME.admin?"var(--accbg,#e8eefc)":"var(--bg,#eee)")+";border:1px solid var(--line,#ccc)";
-  const b=document.createElement("button");b.type="button";b.textContent="ログアウト";b.className="bt";b.style.cssText="padding:4px 10px;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--card,#fff);color:var(--fg,#000);cursor:pointer";b.onclick=logout;
-  w.append(name,role,b);const g=document.getElementById("st"),top=document.querySelector(".top");
-  if(g&&g.parentNode)g.parentNode.insertBefore(w,g);else if(top)top.appendChild(w)}
+  if(!document.getElementById("whocss")){const c=document.createElement("style");c.id="whocss";
+    c.textContent="#whoami{display:flex;align-items:center;gap:8px;margin-left:8px;font-size:13px;white-space:nowrap}"
+    +"#whoami .av{width:28px;height:28px;border-radius:50%;background:var(--accbg,#e8eefc);color:var(--acc,#4f2fe0);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}"
+    +"#whoami .rb{padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;border:1px solid var(--line,#ccc);background:var(--bg,#eee)}#whoami .rb.adm{background:var(--accbg,#e8eefc);color:var(--acc,#4f2fe0)}"
+    +"#whoami .lo{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--card,#fff);color:var(--fg,#000);cursor:pointer;padding:0}#whoami .lo:hover{border-color:var(--acc,#4f2fe0);color:var(--acc,#4f2fe0)}"
+    +"#whoami .dv{width:1px;height:22px;background:var(--line,#ccc)}"
+    +"@media(max-width:900px){#whoami .nm,#whoami .rb{display:none}}";document.head.appendChild(c)}
+  const w=document.createElement("div");w.id="whoami";
+  const nm=window.ME.name||"",adm=!!window.ME.admin,rl=adm?"管理者":"利用者";
+  const dv=document.createElement("span");dv.className="dv";
+  const av=document.createElement("span");av.className="av";av.textContent=(nm.trim()[0]||"?").toUpperCase();av.title=nm+" ("+rl+")";av.setAttribute("data-no-i18n","");
+  const name=document.createElement("span");name.className="nm";name.textContent=nm;name.setAttribute("data-no-i18n","");
+  const role=document.createElement("span");role.className="rb"+(adm?" adm":"");role.textContent=rl;
+  const b=document.createElement("button");b.type="button";b.className="lo";b.title="ログアウト";b.setAttribute("aria-label","ログアウト");b.onclick=logout;
+  b.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2"/><path d="M9 12h12l-3-3m3 3-3 3"/></svg>';
+  w.append(dv,av,name,role,b);
+  const lb=document.getElementById("langbtn"),st=document.getElementById("st"),top=document.querySelector(".top");
+  if(lb&&lb.parentNode)lb.after(w);else if(st&&st.parentNode)st.after(w);else if(top)top.appendChild(w)}
 // ログアウト: この画面のトークンを消し、Keycloak のセッションも終わらせて、Console へ戻る (戻ると、ログイン画面になる)
 async function logout(){const c=await authCfg();for(const k of Object.keys(sessionStorage))if(k===AUTHK||k.startsWith("dm_"))sessionStorage.removeItem(k);
   if(!c.issuer){location.href="/console";return}

@@ -102,7 +102,7 @@
         g.appendChild(b);
       }
       const st = document.getElementById("st"), top = document.querySelector(".top");
-      if (st && st.parentNode) st.parentNode.insertBefore(g, st); else if (top) top.appendChild(g); else return;
+      if (st && st.parentNode) st.after(g); else if (top) top.appendChild(g); else return;
     }
     g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === lang ? "true" : "false"));
   }
