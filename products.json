@@ -670,7 +670,8 @@
       "consumes": [
         "loyalty-updates",
         "rewards",
-        "dataproduct-delivery-estimate"
+        "dataproduct-delivery-estimate",
+        "dataproduct-parts-catalog"
       ],
       "feeds": [
         "counter"
