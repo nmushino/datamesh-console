@@ -90,7 +90,18 @@ function layout(nodes,es,band,empties=[]){const dep={},inE={};nodes.forEach(n=>i
   const back=new Set(),vis={};const dfs=id=>{vis[id]=1;outE[id].forEach(t=>{if(vis[t]==1)back.add(id+">"+t);else if(!vis[t])dfs(t)});vis[id]=2};
   nodes.filter(n=>!inE[n.id].length).forEach(n=>vis[n.id]||dfs(n.id));nodes.forEach(n=>vis[n.id]||dfs(n.id));
   const dm=(id)=>{if(dep[id]!=null)return dep[id];return dep[id]=Math.max(-1,...inE[id].filter(x=>inE[x]&&!back.has(x+">"+id)).map(dm))+1};nodes.forEach(n=>dm(n.id));
+  /* 入力の無いノード (発行元) は、いちばん近い利用先の 1 つ手前の列へ寄せる (左端に集めると、線が長く交差する) */
+  for(let k=0;k<3;k++)nodes.forEach(n=>{if(!inE[n.id].length&&outE[n.id].length){const m=Math.min(...outE[n.id].map(t=>dep[t]))-1;if(m>dep[n.id])dep[n.id]=m}});
   const maxd=Math.max(0,...Object.values(dep));
+  /* 帯 (ドメイン) の並びと、列の中の並びを、線の交差が少なくなるよう、つながる相手の位置の平均で整える (上下に数回そろえる) */
+  const domList=[...new Set(nodes.map(n=>n.domain))].sort((a,b)=>{const f=d=>nodes.filter(n=>n.domain==d).reduce((m,n)=>Math.min(m,dep[n.id]),99);return f(a)-f(b)});
+  const dIdx=Object.fromEntries(domList.map((d,i)=>[d,i])),rank={},NB={};nodes.forEach(n=>{NB[n.id]={i:inE[n.id].filter(x=>!back.has(x+">"+n.id)),o:outE[n.id].filter(x=>!back.has(n.id+">"+x))}});
+  const grp={};nodes.forEach(n=>{const k=n.domain+"|"+dep[n.id];(grp[k]??=[]).push(n)});Object.values(grp).forEach(g=>g.forEach((n,i)=>rank[n.id]=i));
+  const pos=id=>{const n=nodes.find(x=>x.id==id);return n?dIdx[n.domain]*1000+rank[id]:null};
+  for(let sw=0;sw<6;sw++){const fw=sw%2==0,ks=Object.keys(grp).sort((a,b)=>{const da=+a.split("|")[1],db=+b.split("|")[1];return fw?da-db:db-da});
+    ks.forEach(k=>{const g=grp[k],score=n=>{const ps=(fw?NB[n.id].i:NB[n.id].o).map(pos).filter(v=>v!=null);return ps.length?ps.reduce((a,b)=>a+b,0)/ps.length:dIdx[n.domain]*1000+rank[n.id]};
+      const sc=Object.fromEntries(g.map(n=>[n.id,score(n)]));g.sort((a,b)=>sc[a.id]-sc[b.id]||rank[a.id]-rank[b.id]);g.forEach((n,i)=>rank[n.id]=i)})}
+  nodes.sort((a,b)=>rank[a.id]-rank[b.id]);
   if(!band){const cols={};nodes.forEach(n=>(cols[dep[n.id]]??=[]).push(n));const mr=Math.max(...Object.values(cols).map(c=>c.length));
     nodes.forEach(n=>{const c=cols[dep[n.id]],i=c.indexOf(n);n.x=20+dep[n.id]*(NW+GX);n.y=24+i*(NH+GY)+(mr-c.length)*(NH+GY)/2});
     return{w:40+(maxd+1)*(NW+GX)-GX,h:48+mr*(NH+GY)-GY,bands:[]}}
@@ -104,7 +115,7 @@ function layout(nodes,es,band,empties=[]){const dep={},inE={};nodes.forEach(n=>i
       bands.push({dm,x,y,w:bw,h:bh});x+=bw+BG;rowH=Math.max(rowH,bh);totW=Math.max(totW,x-BG)});
     empties.forEach(dm=>{const bw=NW+PX*2,bh=TOP+40;if(x>12&&x+bw>MAXW){x=12;y+=rowH+BG;rowH=0}bands.push({dm,x,y,w:bw,h:bh,empty:1});x+=bw+BG;rowH=Math.max(rowH,bh);totW=Math.max(totW,x-BG)});
     return{w:Math.max(totW,NW+PX*2)+12,h:y+rowH+12,bands}}
-  const doms=[...new Set(nodes.map(n=>n.domain))],bands=[];let y=30;
+  const doms=domList,bands=[];let y=30;
   doms.forEach(dm=>{const ns=nodes.filter(n=>n.domain==dm),cols={};ns.forEach(n=>(cols[dep[n.id]]??=[]).push(n));
     const mr=Math.max(...Object.values(cols).map(c=>c.length)),h=40+mr*(NH+GY)-GY+20;
     ns.forEach(n=>{const c=cols[dep[n.id]],i=c.indexOf(n);n.x=40+dep[n.id]*(NW+GX);n.y=y+34+i*(NH+GY)});
