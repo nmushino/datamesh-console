@@ -99,7 +99,8 @@ function layout0(nodes,es,band,empties=[],lo=null){const dep={},inE={};nodes.for
   for(let k=0;k<3;k++)nodes.forEach(n=>{if(!inE[n.id].length&&outE[n.id].length){const m=Math.min(...outE[n.id].map(t=>dep[t]))-1;if(m>dep[n.id])dep[n.id]=m}});
   const maxd=Math.max(0,...Object.values(dep));
   /* 帯 (ドメイン) の並びと、列の中の並びを、線の交差が少なくなるよう、つながる相手の位置の平均で整える (上下に数回そろえる) */
-  const domList=[...new Set(nodes.map(n=>n.domain))].sort((a,b)=>{const f=d=>nodes.filter(n=>n.domain==d).reduce((m,n)=>Math.min(m,dep[n.id]),99);return f(a)-f(b)});
+  /* 帯の順: Sales は、いつも一番上。ほかは、データの流れの上流から下流の順 */
+  const domList=[...new Set(nodes.map(n=>n.domain))].sort((a,b)=>{const f=d=>d=="sales"?-1:nodes.filter(n=>n.domain==d).reduce((m,n)=>Math.min(m,dep[n.id]),99);return f(a)-f(b)});
   const dIdx=Object.fromEntries(domList.map((d,i)=>[d,i])),rank={},NB={};nodes.forEach(n=>{NB[n.id]={i:inE[n.id].filter(x=>!back.has(x+">"+n.id)),o:outE[n.id].filter(x=>!back.has(n.id+">"+x))}});
   const grp={};nodes.forEach(n=>{const k=n.domain+"|"+dep[n.id];(grp[k]??=[]).push(n)});Object.values(grp).forEach(g=>g.forEach((n,i)=>rank[n.id]=i));
   const pos=id=>{const n=nodes.find(x=>x.id==id);return n?dIdx[n.domain]*1000+rank[id]:null};
