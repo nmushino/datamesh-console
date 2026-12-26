@@ -26,7 +26,7 @@ def ids(r, k): return {x["id"] for x in r[k]}
 
 def test_downstream_of_order_events_reaches_products_apps_and_terms():
     r = run("OrderEvents")
-    assert ids(r, "products") == {"sales-trends", "lead-time-qdca10", "lead-time-qdca10pro", "customer-360", "inventory-analytics"}
+    assert ids(r, "products") == {"sales-trends", "lead-time-qdca10", "lead-time-qdca10pro", "customer-360", "inventory-analytics", "delivery-performance"}
     assert ids(r, "apps") == {"homeoffice-backend", "homeoffice-ui"}
     assert {x["name"] for x in r["terms"]} == {"SalesTrends5m", "SalesTrendsDaily", "AssemblyLeadTimeQDCA10", "AssemblyLeadTimeQDCA10Pro", "Customer360", "StockoutRisk"}
     assert r["terms_missing_in_om"] == []

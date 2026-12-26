@@ -26,7 +26,9 @@ def test_candidates_follow_product_inputs():
     pairs = {(c["from_term"], c["to_term"]) for c in r["candidates"]}
     assert ("G.SalesTrends5m", "G.OrderEvents") in pairs and ("G.SalesTrendsDaily", "G.OrderEvents") in pairs
     assert ("G.StockoutRisk", "G.InventoryEvents") in pairs and ("G.AssemblyOrderWork", "G.ComponentStockQuantity") in pairs
-    assert all(c["relation"] == "calculatedFrom" for c in r["candidates"]) and len(r["candidates"]) == 9 and r["unmapped"] == []
+    assert all(c["relation"] == "calculatedFrom" for c in r["candidates"]) and len(r["candidates"]) == 9
+    # 納期遵守分析と、その工場の入力には、用語がまだない (推測で当てない)
+    assert set(r["unmapped"]) == {"dataproduct-delivery-performance", "dataproduct-process-progress", "dataproduct-production-result"}
 
 
 def test_missing_term_is_unmapped_not_guessed():

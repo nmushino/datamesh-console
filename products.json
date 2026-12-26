@@ -551,6 +551,62 @@
         "factory",
         "manufacturing"
       ]
+    },
+    {
+      "id": "order-tracking",
+      "title": "Order Tracking",
+      "flink_job": null,
+      "inputs": [],
+      "outputs": [
+        "dataproduct-order-tracking"
+      ],
+      "subjects": [
+        "dataproduct-order-tracking-value"
+      ],
+      "iceberg": [],
+      "trino": [],
+      "domain": "sales",
+      "team": "sales",
+      "type": "source-aligned",
+      "status": "active",
+      "version": "1.0",
+      "description": "注文の段階、納期の見込み、配送の状態 (counter が発行)。",
+      "usage": "注文の進捗を画面や他のアプリが参照する。",
+      "tags": [
+        "order",
+        "tracking"
+      ]
+    },
+    {
+      "id": "delivery-performance",
+      "title": "Delivery Performance",
+      "flink_job": "delivery_performance",
+      "inputs": [
+        "dataproduct-order-events",
+        "dataproduct-production-result",
+        "dataproduct-process-progress"
+      ],
+      "outputs": [
+        "dataproduct-delivery-performance"
+      ],
+      "subjects": [
+        "delivery-performance-value"
+      ],
+      "iceberg": [
+        "delivery_performance_history"
+      ],
+      "trino": [],
+      "domain": "production",
+      "team": "production",
+      "type": "aggregate",
+      "status": "active",
+      "version": "1.0",
+      "description": "回答した納期と実際の完了の差、工程ごとの所要時間 (明細ごと)。",
+      "usage": "経営層と改善担当が、納期の遵守と遅れの原因を調べる。",
+      "tags": [
+        "delivery",
+        "production"
+      ]
     }
   ],
   "domains": [
