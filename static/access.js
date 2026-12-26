@@ -1,6 +1,6 @@
 // データプロダクトの利用申請と承認 (F-12)
 const ACCESS_ST={pending:"承認待ち",approved:"承認済み",rejected:"却下"};
-const accessNote='<p class="sub">Kafka には認証がないため、承認は接続を制限しません。だれが何の目的で使うかを残し、承認した利用者は地図と影響分析に載ります。</p>';
+const accessNote='<p class="sub">だれが何の目的で使うかを残し、承認した利用者はデータメッシュ構成と影響分析に載ります。</p>';
 
 async function pageAccess(){
   const q=route.q.product||"";
