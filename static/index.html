@@ -570,7 +570,7 @@ async function loadKN(){const el=document.getElementById("knodes");let r;try{r=a
         return `<tr><td title="${esc(n.host||"")}"><b>${esc(n.id)}</b></td><td>${n.roles.map(x=>esc(ROLEN[x]||x)).join(" / ")||"-"}</td><td class="mut">${esc(n.pool||"-")}</td>
         <td>${tag(n.state)} <span class="mut">${esc(n.status||"")}</span></td><td class="mut">${esc(n.metadata||"-")}${n.lag!=null?` (遅れ ${n.lag})`:""}</td>
         <td style="min-width:170px">${p==null?"-":`<div class="bar" title="${p}%"><i class="${cl}" style="width:${Math.min(100,p)}%"></i></div><div class="mut" style="font-size:calc(12px*var(--fs,1))">${fmtB(n.used)} / ${fmtB(n.capacity)} (${p}%)</div>`}</td></tr>`}).join("")+`</tbody></table></div></div>`}).join("")}).join("")}
-async function load(){try{try{DBZ=((await (await fetch("api/debezium")).json()).connectors||[]).filter(c=>c.debezium)}catch(e){}render(await (await fetch("api/status")).json())}catch(e){document.getElementById("ts").textContent="取得失敗: "+e}}
+async function load(){try{const [d,st]=await Promise.all([fetch("api/debezium").then(r=>r.json()).catch(()=>null),fetch("api/status").then(r=>r.json())]);if(d)DBZ=(d.connectors||[]).filter(c=>c.debezium);render(st)}catch(e){document.getElementById("ts").textContent="取得失敗: "+e}}
 window.addEventListener("settings-saved",()=>{load()});document.getElementById("rf").onclick=load;load();setInterval(load,15000);
 
 // ---- AI チャット (本体は Console と共通の /chat.js。メニューは OpsManager のまま、本文だけ差し替える) ----

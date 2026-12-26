@@ -44,7 +44,7 @@ dl.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:0;font-si
 @media(prefers-color-scheme:dark){.kpi .ic.k1{background:#2d2750;color:#b4a3ff}.kpi .ic.k2{background:#263056;color:#93a4ff}}
 
 .desc>.mut{font-size:calc(18px*var(--fs,1));font-weight:700;margin-top:8px}
-</style><link rel="stylesheet" href="/theme.css" id="theme-css"><script src="/vendor/chart.umd.js"></script><script src="/auth.js"></script><script src="/chat.js"></script>
+</style><link rel="stylesheet" href="/theme.css" id="theme-css"><script defer src="/vendor/chart.umd.js"></script><script src="/auth.js"></script><script src="/chat.js"></script>
 <script>(function(){var d=document.documentElement,g=k=>localStorage.getItem(k);d.dataset.theme=g('th')||'auto';d.dataset.round=g('rd')||'soft';d.dataset.dens=g('dn')||'normal';d.style.setProperty('--fs',g('fs')||'1.15')})()</script></head><body>
 <div class="top"><div class="logo"><svg class="lg" viewBox="6 5.5 28 31" role="img" aria-label="Datamesh Console"><g transform="translate(5 5) scale(.75)"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 7 14v14l13 8 13-8V14z"/><path d="M20 6v30M7 14l26 14M33 14 7 28"/></g><g fill="#ee0000"><circle cx="20" cy="6" r="3.2"/><circle cx="7" cy="14" r="3.2"/><circle cx="33" cy="14" r="3.2"/><circle cx="7" cy="28" r="3.2"/><circle cx="33" cy="28" r="3.2"/><circle cx="20" cy="36" r="3.2"/></g></g></svg><span class="lt"><small>Data Integration Modernize</small><b>Datamesh Console</b></span></div>
 <nav class="tabs"><a class="on" href="/console">Datamesh Console</a><a href="/opsmanager">OpsManager</a></nav>
@@ -797,14 +797,15 @@ function pageDomains0(){const E=entities();$("#main").innerHTML=`<div class="cru
 function parse(){let h=location.hash.replace(/^#\/?/,"");if(/^map(\/|\?|$)/.test(h)){h=h.replace(/^map/,"plot");history.replaceState(null,"","#/"+h)}  /* 旧 URL (#/map) は #/plot へ */
   const [path,qs]=h.split("?"),seg=path.split("/");const q={domain:"",team:"",type:"",health:""};
   new URLSearchParams(qs||"").forEach((v,k)=>q[k]=v);route={p:seg[0]||"products",id:seg[1],q:route.p==(seg[0]||"products")&&!qs?route.q||q:q}}
-function render(){if(!CAT)return;parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),plot:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,access:pageAccess,blocked:pageBlocked,demo:()=>demoOn()?pageDemo():pageProducts(),incidents:pageIncidents,audit:pageAudit,kpi:pageKpi,chat:pageChat}[route.p]||pageProducts)()}
+function render(){if(!CAT)return;if(typeof Chart==="undefined"){addEventListener("DOMContentLoaded",render,{once:true});return}parse();nav();({insights:pageInsights,products:()=>route.id?pageDetail(route.id):pageProducts(),plot:pageMap,apps:()=>pageApp(route.id),domains:pageDomains,governance:pageGovernance,quality:pageQuality,alerts:pageAlerts,changes:pageChanges,access:pageAccess,blocked:pageBlocked,demo:()=>demoOn()?pageDemo():pageProducts(),incidents:pageIncidents,audit:pageAudit,kpi:pageKpi,chat:pageChat}[route.p]||pageProducts)()}
 {const sq=new URLSearchParams(location.search).get("q");if(sq){$("#q").value=sq;history.replaceState(null,"","/console"+(location.hash||""));if(!/^#\/products/.test(location.hash))location.hash="#/products"}}  // OpsManager の検索から
 $("#bell").onclick=toggleNotes;
 $("#q").oninput=()=>{if(route.p=="plot")pageMap();else{if(route.p!="products"||route.id)location.hash="#/products";else pageProducts()}};
 window.onhashchange=render;
 async function load(){try{[CAT,ST]=await Promise.all([fetch("/api/catalog").then(r=>r.json()),fetch("/api/status").then(r=>r.json())]);
-  try{const o=await fetch("/api/openmetadata").then(r=>r.json());OM=o.ok?o.items:[]}catch(e){}
-  $("#mode").textContent=ST.mock?"モックデータ":"";render();fetch("/api/proposals").then(r=>r.json()).then(r=>{const n=r.proposals.filter(p=>p.status=="open").length;if(window.OPENP!==n){window.OPENP=n;nav()}}).catch(()=>{})}catch(e){$("#main").textContent="読み込み失敗: "+e}}
+  $("#mode").textContent=ST.mock?"モックデータ":"";render();
+  // OpenMetadata は、描画を待たせない (遅い接続でも、先に画面を出す)。届いたら、使う画面だけ描き直す
+  fetch("/api/openmetadata").then(r=>r.json()).then(o=>{OM=o.ok?o.items:[];if(["products","insights","governance","quality"].includes(route.p))render()}).catch(()=>{});fetch("/api/proposals").then(r=>r.json()).then(r=>{const n=r.proposals.filter(p=>p.status=="open").length;if(window.OPENP!==n){window.OPENP=n;nav()}}).catch(()=>{})}catch(e){$("#main").textContent="読み込み失敗: "+e}}
 handleAuthCallback().catch(()=>{}).then(()=>{if(window.top!==window)return;load();chatLive()});setInterval(async()=>{if(route.p=="products"&&!route.id||route.p=="domains"){try{ST=await fetch("/api/status").then(r=>r.json());render()}catch(e){}}},30000);
 
 
