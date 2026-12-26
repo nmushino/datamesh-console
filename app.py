@@ -957,6 +957,14 @@ def set_app_domain(aid, domain):
     return app
 
 def catalog():
+    cat = _catalog0()
+    try:
+        import layout
+        cat["layout"] = layout.load()
+    except Exception: cat["layout"] = {}
+    return cat
+
+def _catalog0():
     """products.json (配線情報) に OpenMetadata のメタ情報 (名称・説明・ドメイン・オーナー・タグ) を重ねる。書き込みはしない。"""
     cat = json.loads(json.dumps(DEF)); st = load_settings()
     cat["apps"] = cat["apps"] + load_extra_apps()
@@ -1542,6 +1550,17 @@ class H(BaseHTTPRequestHandler):
         if len(new) == len(cur): return self.send(404, json.dumps(dict(ok=False, error="登録されたアプリがありません (組み込みは削除できません)")).encode(), "application/json")
         save_extra_apps(new); globals()["_cache"] = (0, None)
         self.send(200, json.dumps(dict(ok=True, removed=aid)).encode(), "application/json")
+    def _post_layout(self):
+        """POST /api/layout: 地図の配置 (ドラッグした位置・中央に寄せる帯) を保存する。承認と同じ認可 (ログイン + 承認ロール)。"""
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0)
+        who = self._decider()
+        if who is None: return
+        try:
+            import layout
+            res = layout.update(json.loads(raw or b"{}"))
+            print("map layout changed by", who)
+            return self.send(200, json.dumps(dict(ok=True, by=who, layout=layout.load())).encode(), "application/json")
+        except ValueError as e: return self.send(400, json.dumps(dict(ok=False, error=str(e))).encode(), "application/json")
     def do_PATCH(self):
         """PATCH /api/apps/<id> {"domain": "..."}: 登録されたアプリの所属ドメインを変える (承認と同じ認可: ログイン + 承認ロール)。"""
         if not self.path.startswith("/api/apps/"): return self.send(404, b"{}", "application/json")
@@ -1567,6 +1586,7 @@ class H(BaseHTTPRequestHandler):
     def _json_body(self):
         return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
     def do_POST(self):
+        if self.path == "/api/layout": return self._post_layout()
         if self.path == "/api/watch/k8s":
             if not self._apps_auth(): return
             try:

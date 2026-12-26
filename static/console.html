@@ -84,7 +84,12 @@ function related(E,R,id){const up=new Set(),dn=new Set();const go=(i,dir,set)=>R
 
 /* ---- グラフ描画 (ReactFlow 風) ---- */
 const NW=190,NH=54,GX=80,GY=22;
-function layout(nodes,es,band,empties=[]){const dep={},inE={};nodes.forEach(n=>inE[n.id]=[]);es.forEach(e=>inE[e.b]&&inE[e.b].push(e.a));
+/* 保存された配置 (全員で共通。ドラッグした位置と、中央に寄せる帯) を、自動配置の上に重ねる。lo = CAT.layout[モード] */
+function layout(nodes,es,band,empties=[]){const lo=band&&CAT&&CAT.layout?CAT.layout[band]:null,r=layout0(nodes,es,band,empties,lo);
+  if(lo&&lo.nodes){let mx=0,my=0;nodes.forEach(n=>{const q=lo.nodes[n.id];if(q&&isFinite(q[0])&&isFinite(q[1])){n.x=q[0];n.y=q[1]}});
+    nodes.forEach(n=>{mx=Math.max(mx,n.x+NW+20);my=Math.max(my,n.y+NH+20)});r.w=Math.max(r.w,mx);r.h=Math.max(r.h,my)}
+  return r}
+function layout0(nodes,es,band,empties=[],lo=null){const dep={},inE={};nodes.forEach(n=>inE[n.id]=[]);es.forEach(e=>inE[e.b]&&inE[e.b].push(e.a));
   /* 上流→下流の列 (深さ): 根 (入力の無いノード) から DFS して循環を閉じる辺 (戻り辺) を除き、残りの最長経路で列を決める */
   const outE={};nodes.forEach(n=>outE[n.id]=[]);es.forEach(e=>outE[e.a]&&inE[e.b]&&outE[e.a].push(e.b));
   const back=new Set(),vis={};const dfs=id=>{vis[id]=1;outE[id].forEach(t=>{if(vis[t]==1)back.add(id+">"+t);else if(!vis[t])dfs(t)});vis[id]=2};
@@ -122,20 +127,20 @@ function layout(nodes,es,band,empties=[]){const dep={},inE={};nodes.forEach(n=>i
     bands.push({dm,y,h});y+=h+26});
   empties.forEach(dm=>{const h=70;bands.push({dm,y,h,empty:1});y+=h+26});
   /* 生産管理・製造の帯は、中身を帯の横幅の中央に置く */
-  const W=80+(maxd+1)*(NW+GX)-GX;["production","manufacturing"].forEach(dm=>{const ns=nodes.filter(n=>n.domain==dm);if(!ns.length)return;
+  const W=80+(maxd+1)*(NW+GX)-GX;((lo&&Array.isArray(lo.centered))?lo.centered:["production","manufacturing"]).forEach(dm=>{const ns=nodes.filter(n=>n.domain==dm);if(!ns.length)return;
     const x0=Math.min(...ns.map(n=>n.x)),x1=Math.max(...ns.map(n=>n.x+NW)),d=Math.round((W-(x1-x0))/2-x0);ns.forEach(n=>n.x+=d)});
   return{w:W,h:y,bands}}
 const pGeo=c=>c>4?[5,3]:c>3?[7,3]:[10,4],pY=(n,c,k)=>{const[ph,g]=pGeo(c);return n.y+NH/2-(c*ph+(c-1)*g)/2+k*(ph+g)+ph/2},oCnt=n=>Math.max(1,(n.produces||[]).length),iCnt=n=>Math.max(1,(n.consumes||[]).length);
 function drawGraph(nodes,es,{band=false,hi=null,nav=true,empties=[]}={}){
   const lay=layout(nodes,es,band,empties),N=Object.fromEntries(nodes.map(n=>[n.id,n]));
   const render=()=>{let s="";
-  lay.bands.forEach(b=>{const c=domOf(b.dm).color;const bx=b.x??12,bw=b.w??lay.w-24;s+=`<rect x="${bx}" y="${b.y}" width="${bw}" height="${b.h}" rx="10" fill="${c}" fill-opacity=".07" stroke="${c}" stroke-dasharray="6 5"/><text x="${bx+14}" y="${b.y+20}" style="font:700 calc(12px*var(--fs,1)) system-ui;fill:${c};letter-spacing:.06em">${esc(domOf(b.dm).name.toUpperCase())}</text>${b.empty?`<text x="${bx+14}" y="${b.y+46}" style="font:calc(12px*var(--fs,1)) system-ui;fill:var(--mut,#888)">データプロダクト・アプリはまだありません</text>`:""}`});
+  lay.bands.forEach(b=>{const c=domOf(b.dm).color;const bx=b.x??12,bw=b.w??lay.w-24;s+=`<rect class="bd" data-dm="${esc(b.dm)}" x="${bx}" y="${b.y}" width="${bw}" height="${b.h}" rx="10" fill="${c}" fill-opacity=".07" stroke="${c}" stroke-dasharray="6 5"/><text x="${bx+14}" y="${b.y+20}" style="font:700 calc(12px*var(--fs,1)) system-ui;fill:${c};letter-spacing:.06em">${esc(domOf(b.dm).name.toUpperCase())}</text>${b.empty?`<text x="${bx+14}" y="${b.y+46}" style="font:calc(12px*var(--fs,1)) system-ui;fill:var(--mut,#888)">データプロダクト・アプリはまだありません</text>`:""}`});
   es.forEach(e=>{const A=N[e.a],B=N[e.b];if(!A||!B)return;const po=Math.max(0,(A.produces||[]).indexOf(e.topic)),pc=Math.max(0,(B.consumes||[]).indexOf(e.topic)),x1=A.x+NW+9,y1=pY(A,oCnt(A),po),x2=B.x-7,y2=pY(B,iCnt(B),pc),m=(x1+x2)/2,on=hi&&(e.a==hi||e.b==hi||(hi.on&&hi.on.has(e.a)&&hi.on.has(e.b)));
     const act=A.state!="down"&&B.state!="down"&&A.state!="warn"&&A.kind=="product"?"act":"";
     s+=`<path class="act" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" fill="none" stroke="${on?"var(--acc)":"#a99bf0"}" stroke-width="${on?1.8:1.2}" opacity="${hi&&!on?.35:1}"/>`});
   nodes.forEach(n=>{const sel=hi&&(n.id==hi),dim=hi&&!sel&&!(hi.on&&hi.on.has(n.id))&&typeof hi!="string"?0:0,col=TCOL[n.type]||"#ddd",sc={ok:"var(--ok)",warn:"var(--warn)",down:"var(--down)",unknown:"var(--unk)"}[n.state];
     const nm=n.name.length>20?n.name.slice(0,19)+"…":n.name;
-    s+=`<g class="nd" style="cursor:grab" data-id="${esc(n.id)}" data-key="${esc(n.key)}" data-kind="${n.kind}" ><title>${esc(n.name)} — ${esc(team(n.team))}</title>
+    s+=`<g class="nd" style="cursor:grab" data-id="${esc(n.id)}" data-key="${esc(n.key)}" data-kind="${n.kind}" data-dm="${esc(n.domain)}" ><title>${esc(n.name)} — ${esc(team(n.team))}</title>
     <rect class="body" x="${n.x}" y="${n.y}" width="${NW}" height="${NH}" rx="6" fill="var(--card)" stroke="${sel?"var(--acc)":"var(--line)"}" stroke-width="${sel?2.2:1}"/>
     <path d="M${n.x} ${n.y+14}V${n.y+6}a6 6 0 0 1 6-6H${n.x+NW-6}a6 6 0 0 1 6 6V${n.y+14}Z" fill="${col}"/>
     <text x="${n.x+8}" y="${n.y+10}" style="font:700 7.5px system-ui;fill:#2b3442;letter-spacing:.03em">${TLAB[n.type]||""}</text>
@@ -144,7 +149,7 @@ function drawGraph(nodes,es,{band=false,hi=null,nav=true,empties=[]}={}){
     <text x="${n.x+10}" y="${n.y+46}" style="font:11px system-ui;fill:var(--mut)">${esc(team(n.team))}</text>
     ${(()=>{const oc=oCnt(n),ic2=iCnt(n),mk=(c,x,w,col,title)=>Array.from({length:c},(_,k)=>{const ph=pGeo(c)[0];return `<rect x="${x}" y="${pY(n,c,k)-ph/2}" width="${w}" height="${ph}" rx="2" fill="${col}" stroke="var(--card)"/>`}).join("");return `<g><title>入力 ${(n.consumes||[]).length} / 出力 (IF) ${(n.produces||[]).length}</title>${mk(ic2,n.x-7,9,"#c9d2e0")}${mk(oc,n.x+NW-2,11,oc>=2?"#b9aef5":"#b8c0cf")}</g>`})()}</g>`});
   return s};
-  return{svg:`<svg viewBox="0 0 ${lay.w} ${lay.h}" width="${lay.w}" height="${lay.h}" xmlns="http://www.w3.org/2000/svg">${render()}</svg>`,w:lay.w,h:lay.h,render,nodes:N}}
+  return{svg:`<svg viewBox="0 0 ${lay.w} ${lay.h}" width="${lay.w}" height="${lay.h}" xmlns="http://www.w3.org/2000/svg">${render()}</svg>`,w:lay.w,h:lay.h,render,nodes:N,mode:band||""}}
 function mountGraph(el,g,fit=true){el.innerHTML=`<div style="position:relative"><div class="gwrap" id="gw" style="max-height:70vh;min-height:150px">${g.svg}</div><div class="zb"><button data-z="in" title="拡大">＋</button><button data-z="out" title="縮小">−</button><button data-z="fit" title="全体表示">⤢</button></div></div>`;
   const w=el.querySelector("#gw"),svg=w.querySelector("svg");let z=null;
   const set=v=>{z=v;svg.style.width=z==null?"100%":g.w*z+"px";svg.style.height="auto"};const cur=()=>z??svg.getBoundingClientRect().width/g.w;
@@ -159,9 +164,17 @@ function mountGraph(el,g,fit=true){el.innerHTML=`<div style="position:relative">
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());drag.N.x=Math.max(0,p.x-drag.dx);drag.N.y=Math.max(0,p.y-drag.dy);svg.innerHTML=g.render();svg.style.cursor="grabbing"});
   const end=(e,up)=>{if(!drag)return;const d=drag;drag=null;svg.style.cursor="";try{svg.releasePointerCapture(e.pointerId)}catch(_){}
     /* ポインタキャプチャ中は click の対象が svg になるため、動かさずに離したときはここで詳細へ遷移する */
-    if(up&&!moved)location.hash=(d.nd.dataset.kind=="product"?"#/products/":"#/apps/")+d.nd.dataset.key};
+    if(up&&!moved)location.hash=(d.nd.dataset.kind=="product"?"#/products/":"#/apps/")+d.nd.dataset.key;
+    if(up&&moved&&g.mode)saveLayout({mode:g.mode,nodes:{[d.N.id]:[Math.round(d.N.x),Math.round(d.N.y)]}},false)};
   svg.addEventListener("pointerup",e=>end(e,true));svg.addEventListener("pointercancel",e=>end(e,false));
-  svg.addEventListener("contextmenu",e=>{const nd=e.target.closest&&e.target.closest(".nd");if(!nd)return;e.preventDefault();nodeMenu(e.clientX,e.clientY,nd.dataset.kind,nd.dataset.key)});
+  /* 右クリック: ノードは詳細・所属ドメイン、帯の中 (ノードの外) は配置。配置の操作は、データメッシュの画面だけ (g.mode) */
+  const lay=dm=>{if(!g.mode)return null;const lo=(CAT.layout||{})[g.mode]||{},cen=Array.isArray(lo.centered)?lo.centered:["production","manufacturing"];
+    return{mode:g.mode,dm,
+      center:()=>saveLayout({mode:g.mode,centered:[...new Set([...cen,dm])],clear_nodes:Object.values(g.nodes).filter(n=>n.domain==dm).map(n=>n.id)},true),
+      reset:()=>{if(confirm("データメッシュの配置を、もとの自動配置に戻します (全員の画面に反映されます)。よろしいですか?"))saveLayout({mode:g.mode,reset:true},true)}}};
+  svg.addEventListener("contextmenu",e=>{const nd=e.target.closest&&e.target.closest(".nd");
+    if(nd){e.preventDefault();nodeMenu(e.clientX,e.clientY,nd.dataset.kind,nd.dataset.key,lay(nd.dataset.dm));return}
+    const bd=e.target.closest&&e.target.closest(".bd");if(bd&&g.mode){e.preventDefault();nodeMenu(e.clientX,e.clientY,"","",lay(bd.dataset.dm))}});
   svg.querySelectorAll(".nd").forEach(n=>n.style.cursor="grab")}
 
 /* ---- スコア ---- */
@@ -483,13 +496,21 @@ async function loadProposals(){const el=document.getElementById("proposals");if(
 async function analyze(){const u=document.getElementById("gurl").value.trim(),m=document.getElementById("gmsg");m.textContent="解析中…";
   const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u})}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
   m.textContent=r.ok?"提案を作成しました":"失敗: "+(r.error||"");if(r.ok)loadProposals()}
-function nodeMenu(x,y,kind,key){document.getElementById("nodemenu")?.remove();
+async function saveLayout(body,redraw){const ah=await authHeaders();if(!ah)return false;
+  const r=await fetch("/api/layout",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},ah),body:JSON.stringify(body)}).then(r=>r.json()).catch(e=>({ok:false,error:String(e)}));
+  if(r.login){sessionStorage.removeItem(AUTHK);await loginRedirect();return false}
+  if(!r.ok){alert("失敗: "+(r.error||""));return false}
+  CAT.layout=r.layout||{};if(redraw)pageMap();return true}
+function nodeMenu(x,y,kind,key,ops){document.getElementById("nodemenu")?.remove();
   const a=kind=="app"?CAT.apps.find(v=>v.id==key):null,m=document.createElement("div");m.id="nodemenu";
   m.style.cssText="position:fixed;z-index:9999;left:"+Math.min(x,innerWidth-230)+"px;top:"+Math.min(y,innerHeight-260)+"px;min-width:210px;background:var(--bg,#fff);color:var(--fg,#222);border:1px solid #8886;border-radius:8px;box-shadow:0 6px 24px #0004;padding:4px 0;font-size:14px";
   const it=(t,fn,dis,note)=>{const d=document.createElement("div");d.textContent=t+(note?"  ("+note+")":"");d.style.cssText="padding:6px 14px;"+(dis?"opacity:.45;cursor:not-allowed":"cursor:pointer");if(!dis){d.onmouseenter=()=>d.style.background="#8883";d.onmouseleave=()=>d.style.background="";d.onclick=()=>{m.remove();fn()}}m.appendChild(d)};
-  it("詳細を開く",()=>{location.hash=(kind=="product"?"#/products/":"#/apps/")+key});
+  if(kind)it("詳細を開く",()=>{location.hash=(kind=="product"?"#/products/":"#/apps/")+key});
   if(kind=="app"){const h=document.createElement("div");h.textContent="所属ドメインを変更";h.style.cssText="padding:6px 14px 2px;font-size:12px;opacity:.65;border-top:1px solid #8884;margin-top:4px";m.appendChild(h);
     const can=a&&a.added;CAT.domains.forEach(d=>it((a&&a.domain==d.id?"✓ ":"　")+d.name,()=>setDomain(key,d.id),!can||(a&&a.domain==d.id),!can&&d===CAT.domains[0]?"組み込みは変更不可":""))}
+  if(ops){const h=document.createElement("div");h.textContent="配置 (全員で共通)";h.style.cssText="padding:6px 14px 2px;font-size:12px;opacity:.65;"+(m.children.length?"border-top:1px solid #8884;margin-top:4px":"");m.appendChild(h);
+    if(ops.mode=="lane")it("この帯を中央に寄せる",ops.center);
+    it("配置をもとに戻す",ops.reset)}
   document.body.appendChild(m);
   const close=e=>{if(e.type=="keydown"&&e.key!="Escape")return;if(e.type!="keydown"&&m.contains(e.target))return;m.remove();["pointerdown","keydown","scroll","resize"].forEach(t=>removeEventListener(t,close,true))};
   setTimeout(()=>["pointerdown","keydown","scroll","resize"].forEach(t=>addEventListener(t,close,true)),0)}
