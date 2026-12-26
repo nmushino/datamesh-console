@@ -63,6 +63,11 @@ def update(body):
             if not isinstance(cs, list) or not all(isinstance(x, str) and _DOM.match(x) for x in cs) or len(cs) > 50:
                 raise ValueError("centered はドメイン id の配列にしてください")
             out["centered"] = sorted(set(cs))
+        if "order" in body:
+            od = body["order"]
+            if not isinstance(od, list) or not all(isinstance(x, str) and _DOM.match(x) for x in od) or len(od) > 50 or len(set(od)) != len(od):
+                raise ValueError("order はドメイン id の配列 (重複なし) にしてください")
+            out["order"] = od
         d[mode] = out
         _save(d)
         return out

@@ -100,7 +100,8 @@ function layout0(nodes,es,band,empties=[],lo=null){const dep={},inE={};nodes.for
   const maxd=Math.max(0,...Object.values(dep));
   /* 帯 (ドメイン) の並びと、列の中の並びを、線の交差が少なくなるよう、つながる相手の位置の平均で整える (上下に数回そろえる) */
   /* 帯の順: Sales は、いつも一番上。ほかは、データの流れの上流から下流の順 */
-  const domList=[...new Set(nodes.map(n=>n.domain))].sort((a,b)=>{const f=d=>d=="sales"?-1:nodes.filter(n=>n.domain==d).reduce((m,n)=>Math.min(m,dep[n.id]),99);return f(a)-f(b)});
+  let domList=[...new Set(nodes.map(n=>n.domain))].sort((a,b)=>{const f=d=>d=="sales"?-1:nodes.filter(n=>n.domain==d).reduce((m,n)=>Math.min(m,dep[n.id]),99);return f(a)-f(b)});
+  if(lo&&Array.isArray(lo.order)){const have=new Set(domList);domList=[...lo.order.filter(d=>have.has(d)),...domList.filter(d=>!lo.order.includes(d))]}   /* 保存された帯の順 (右クリックの「上へ・下へ」) */
   const dIdx=Object.fromEntries(domList.map((d,i)=>[d,i])),rank={},NB={};nodes.forEach(n=>{NB[n.id]={i:inE[n.id].filter(x=>!back.has(x+">"+n.id)),o:outE[n.id].filter(x=>!back.has(n.id+">"+x))}});
   const grp={};nodes.forEach(n=>{const k=n.domain+"|"+dep[n.id];(grp[k]??=[]).push(n)});Object.values(grp).forEach(g=>g.forEach((n,i)=>rank[n.id]=i));
   const pos=id=>{const n=nodes.find(x=>x.id==id);return n?dIdx[n.domain]*1000+rank[id]:null};
@@ -150,7 +151,7 @@ function drawGraph(nodes,es,{band=false,hi=null,nav=true,empties=[]}={}){
     <text x="${n.x+10}" y="${n.y+46}" style="font:11px system-ui;fill:var(--mut)">${esc(team(n.team))}</text>
     ${(()=>{const oc=oCnt(n),ic2=iCnt(n),mk=(c,x,w,col,title)=>Array.from({length:c},(_,k)=>{const ph=pGeo(c)[0];return `<rect x="${x}" y="${pY(n,c,k)-ph/2}" width="${w}" height="${ph}" rx="2" fill="${col}" stroke="var(--card)"/>`}).join("");return `<g><title>入力 ${(n.consumes||[]).length} / 出力 (IF) ${(n.produces||[]).length}</title>${mk(ic2,n.x-7,9,"#c9d2e0")}${mk(oc,n.x+NW-2,11,oc>=2?"#b9aef5":"#b8c0cf")}</g>`})()}</g>`});
   return s};
-  return{svg:`<svg viewBox="0 0 ${lay.w} ${lay.h}" width="${lay.w}" height="${lay.h}" xmlns="http://www.w3.org/2000/svg">${render()}</svg>`,w:lay.w,h:lay.h,render,nodes:N,mode:band||""}}
+  return{svg:`<svg viewBox="0 0 ${lay.w} ${lay.h}" width="${lay.w}" height="${lay.h}" xmlns="http://www.w3.org/2000/svg">${render()}</svg>`,w:lay.w,h:lay.h,render,nodes:N,mode:band||"",order:lay.bands.filter(b=>!b.empty).map(b=>b.dm)}}
 function mountGraph(el,g,fit=true){el.innerHTML=`<div style="position:relative"><div class="gwrap" id="gw" style="max-height:70vh;min-height:150px">${g.svg}</div><div class="zb"><button data-z="in" title="拡大">＋</button><button data-z="out" title="縮小">−</button><button data-z="fit" title="全体表示">⤢</button></div></div>`;
   const w=el.querySelector("#gw"),svg=w.querySelector("svg");let z=null;
   const set=v=>{z=v;svg.style.width=z==null?"100%":g.w*z+"px";svg.style.height="auto"};const cur=()=>z??svg.getBoundingClientRect().width/g.w;
@@ -170,7 +171,9 @@ function mountGraph(el,g,fit=true){el.innerHTML=`<div style="position:relative">
   svg.addEventListener("pointerup",e=>end(e,true));svg.addEventListener("pointercancel",e=>end(e,false));
   /* 右クリック: ノードは詳細・所属ドメイン、帯の中 (ノードの外) は配置。配置の操作は、データメッシュの画面だけ (g.mode) */
   const lay=dm=>{if(!g.mode)return null;const lo=(CAT.layout||{})[g.mode]||{},cen=Array.isArray(lo.centered)?lo.centered:["production","manufacturing"];
-    return{mode:g.mode,dm,
+    const ord=g.order||[],i=ord.indexOf(dm),mv=d=>{const j=i+d;if(i<0||j<0||j>=ord.length)return;const o=ord.slice();[o[i],o[j]]=[o[j],o[i]];
+      saveLayout({mode:g.mode,order:o,clear_nodes:Object.values(g.nodes).filter(n=>n.domain==dm||n.domain==ord[j]).map(n=>n.id)},true)};      /* 入れ替えた 2 つの帯のノードの保存位置は、消す (帯と一緒に動かないため) */
+    return{mode:g.mode,dm,up:i>0?()=>mv(-1):null,down:i>=0&&i<ord.length-1?()=>mv(1):null,
       center:()=>saveLayout({mode:g.mode,centered:[...new Set([...cen,dm])],clear_nodes:Object.values(g.nodes).filter(n=>n.domain==dm).map(n=>n.id)},true),
       reset:()=>{if(confirm("データメッシュの配置を、もとの自動配置に戻します (全員の画面に反映されます)。よろしいですか?"))saveLayout({mode:g.mode,reset:true},true)}}};
   svg.addEventListener("contextmenu",e=>{const nd=e.target.closest&&e.target.closest(".nd");
@@ -510,7 +513,7 @@ function nodeMenu(x,y,kind,key,ops){document.getElementById("nodemenu")?.remove(
   if(kind=="app"){const h=document.createElement("div");h.textContent="所属ドメインを変更";h.style.cssText="padding:6px 14px 2px;font-size:12px;opacity:.65;border-top:1px solid #8884;margin-top:4px";m.appendChild(h);
     const can=a&&a.added;CAT.domains.forEach(d=>it((a&&a.domain==d.id?"✓ ":"　")+d.name,()=>setDomain(key,d.id),!can||(a&&a.domain==d.id),!can&&d===CAT.domains[0]?"組み込みは変更不可":""))}
   if(ops){const h=document.createElement("div");h.textContent="配置 (全員で共通)";h.style.cssText="padding:6px 14px 2px;font-size:12px;opacity:.65;"+(m.children.length?"border-top:1px solid #8884;margin-top:4px":"");m.appendChild(h);
-    if(ops.mode=="lane")it("この帯を中央に寄せる",ops.center);
+    if(ops.mode=="lane"){it("この帯を上へ",ops.up||(()=>{}),!ops.up);it("この帯を下へ",ops.down||(()=>{}),!ops.down);it("この帯を中央に寄せる",ops.center)}
     it("配置をもとに戻す",ops.reset)}
   document.body.appendChild(m);
   const close=e=>{if(e.type=="keydown"&&e.key!="Escape")return;if(e.type!="keydown"&&m.contains(e.target))return;m.remove();["pointerdown","keydown","scroll","resize"].forEach(t=>removeEventListener(t,close,true))};

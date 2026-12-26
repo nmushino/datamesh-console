@@ -31,3 +31,11 @@ def test_save_merge_clear_and_reset():
 def test_invalid_input_is_rejected(bad):
     with pytest.raises(ValueError):
         L.update(bad)
+
+
+def test_band_order_is_saved_and_validated():
+    L.update({"mode": "lane", "order": ["production", "sales"]})
+    assert L.load()["lane"]["order"] == ["production", "sales"]
+    for bad in ("sales", ["sales", "sales"], ["Bad Name"]):
+        with pytest.raises(ValueError):
+            L.update({"mode": "lane", "order": bad})
