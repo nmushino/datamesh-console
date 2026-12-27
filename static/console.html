@@ -97,6 +97,7 @@ function layout0(nodes,es,band,empties=[],lo=null){const dep={},inE={};nodes.for
   const dm=(id)=>{if(dep[id]!=null)return dep[id];return dep[id]=Math.max(-1,...inE[id].filter(x=>inE[x]&&!back.has(x+">"+id)).map(dm))+1};nodes.forEach(n=>dm(n.id));
   /* 入力の無いノード (発行元) は、いちばん近い利用先の 1 つ手前の列へ寄せる (左端に集めると、線が長く交差する) */
   for(let k=0;k<3;k++)nodes.forEach(n=>{if(!inE[n.id].length&&outE[n.id].length){const m=Math.min(...outE[n.id].map(t=>dep[t]))-1;if(m>dep[n.id])dep[n.id]=m}});
+  if(dep["a:web"]!=null)dep["a:web"]=0;     /* Web Shop (顧客の入口) は、いつも一番左の列 */
   const maxd=Math.max(0,...Object.values(dep));
   /* 帯 (ドメイン) の並びと、列の中の並びを、線の交差が少なくなるよう、つながる相手の位置の平均で整える (上下に数回そろえる) */
   /* 帯の順: Sales は、いつも一番上。ほかは、データの流れの上流から下流の順 */
