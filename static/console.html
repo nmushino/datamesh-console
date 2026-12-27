@@ -98,6 +98,11 @@ function layout0(nodes,es,band,empties=[],lo=null){const dep={},inE={};nodes.for
   /* 入力の無いノード (発行元) は、いちばん近い利用先の 1 つ手前の列へ寄せる (左端に集めると、線が長く交差する) */
   for(let k=0;k<3;k++)nodes.forEach(n=>{if(!inE[n.id].length&&outE[n.id].length){const m=Math.min(...outE[n.id].map(t=>dep[t]))-1;if(m>dep[n.id])dep[n.id]=m}});
   if(dep["a:web"]!=null){dep["a:web"]=0;nodes.forEach(n=>{if(n.id!="a:web"&&dep[n.id]<1)dep[n.id]=1})}     /* Web Shop (顧客の入口) だけが、一番左の列。ほかは、左から 2 列目以降 */
+  /* フロー表示: 左から 2 列目のアプリ (Counter Service など) が読むデータプロダクトは、そのアプリのすぐ右の列 (3 列目) に寄せる。
+     読むものが遠い列に離れないようにする (Web Shop が読むものは、動かさない) */
+  if(!band){const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
+    nodes.filter(n=>n.kind=="app"&&dep[n.id]==1).forEach(A=>inE[A.id].forEach(pid=>{const P=byId[pid];
+      if(P&&P.kind=="product"&&!back.has(pid+">"+A.id))dep[pid]=Math.max(dep[pid]||0,dep[A.id]+1)}))}
   const maxd=Math.max(0,...Object.values(dep));
   /* 帯 (ドメイン) の並びと、列の中の並びを、線の交差が少なくなるよう、つながる相手の位置の平均で整える (上下に数回そろえる) */
   /* 帯の順: Sales は、いつも一番上。ほかは、データの流れの上流から下流の順 */
