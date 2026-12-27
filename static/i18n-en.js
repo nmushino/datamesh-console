@@ -664,6 +664,7 @@ window.I18N_EN = {
 "申請の一覧を取得できません": "Could not load the list of requests",
 "接続情報": "Connection details",
 "申請する": "Apply",
+"例: sales-dashboard": "e.g. sales-dashboard",
 "利用者 (チームやアプリの名前)": "Consumer (team or app name)",
 "所属のドメイン": "Domain",
 "利用の目的": "Purpose of use",
