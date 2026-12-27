@@ -7,7 +7,7 @@ import json, os, re, threading
 
 LAYOUT_FILE = os.environ.get("LAYOUT_FILE", os.path.join(os.path.dirname(os.environ.get("APPS_FILE", "/tmp/extra-apps.json")) or ".", "map-layout.json"))
 _LOCK = threading.Lock()
-MODES = ("lane", "block")
+MODES = ("lane", "block", "flow")
 _NID = re.compile(r"^[ap]:[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 _DOM = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 MAX_NODES = 500

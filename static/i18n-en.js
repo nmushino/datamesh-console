@@ -126,6 +126,8 @@ window.I18N_EN = {
 "エラー": "Error",
 "拒否": "Denied",
 "ブロック": "Blocks",
+"フロー": "Flow",
+"フロー (帯を使わず、上流から下流へ左から右に並べる)": "Flow (no bands; upstream to downstream, left to right)",
 "検知": "Flagged",
 "伏せ字": "Masked",
 "検知:": "Flagged:",
