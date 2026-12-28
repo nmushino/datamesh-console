@@ -384,8 +384,8 @@ def kafka_ui_sites():
         if k.strip() and v.strip(): out[k.strip().upper()] = v.strip().rstrip("/")
     for env in ("FLINK_URL", "LAKEKEEPER_URL", "APICURIO_URL", "MINIO_URL"):
         for u in URLS(env):
-            m = re.search(r"-demo\.(apps\.ocp\.\w+\..+?)(?:[:/]|$)", u); lab = site_label(u)
-            if m and lab and lab[0] not in out: out[lab[0]] = "https://shop-console-quarkusdroneshop-demo." + m.group(1)
+            m = re.search(r"-demo(-[abc])?\.(apps\.ocp\.\w+\..+?)(?:[:/]|$)", u); lab = site_label(u)
+            if m and lab and lab[0] not in out: out[lab[0]] = "https://shop-console-quarkusdroneshop-demo%s.%s" % (m.group(1) or "", m.group(2))
     return out
 
 def _tl_ids(letter):
@@ -471,13 +471,16 @@ def site_links(links):
     for env in ("FLINK_URL", "LAKEKEEPER_URL", "APICURIO_URL", "MINIO_URL"):
         for u in URLS(env):
             m = re.search(r"(apps\.ocp\.[^/:]+)", u); lab = site_label(u)
-            if m and lab and lab[0] not in dom: dom[lab[0]] = m.group(1)
+            ns = _SITE_NS.search(u)
+            if m and lab and lab[0] not in dom: dom[lab[0]] = (m.group(1), ns.group(0) if ns else None)
     out = {}
-    for letter, d in dom.items():
+    for letter, (d, ns) in dom.items():
         o = {}
         for k in ("flink", "apicurio", "lakekeeper", "minio", "trino", "skupper"):
             u = (links.get(k) or "").split(",")[0].strip()
-            if u and re.search(r"apps\.ocp\.[^/:]+", u): o[k] = re.sub(r"apps\.ocp\.[^/:]+", d, u, count=1)
+            if u and re.search(r"apps\.ocp\.[^/:]+", u):
+                o[k] = re.sub(r"apps\.ocp\.[^/:]+", d, u, count=1)
+                if ns: o[k] = _SITE_NS.sub(ns, o[k])
         ku = kafka_ui_sites().get(letter)
         if ku: o["kafka"] = ku
         out[letter] = o
@@ -1150,7 +1153,12 @@ def apicurio_detail():
 _fl_cache = (0, None)
 _SITE_BY_CLUSTER = {"5v9sq": "A サイト", "jkxjh": "B サイト", "rs8bq": "C サイト"}   # ocp.<id> から推定。当てはまらなければホスト名
 
+# 1 クラスタ構成は全サイトが同じドメインなので、Namespace の末尾 (-a・-b・-c) でサイトを見分ける
+_SITE_NS = re.compile(r"quarkusdroneshop-demo-([abc])(?![-\w])")
+
 def site_label(u):
+    ns = _SITE_NS.search(u)
+    if ns: return "%s サイト" % ns.group(1).upper()
     m = re.search(r"\.ocp\.(\w+)\.", u)
     return _SITE_BY_CLUSTER.get(m.group(1)) if m else None
 

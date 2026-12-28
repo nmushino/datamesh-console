@@ -82,15 +82,16 @@ def _save(state):
 
 def site(name):
     api, token = os.environ.get("DEMO_SITE_%s_API" % name, ""), os.environ.get("DEMO_SITE_%s_TOKEN" % name, "")
-    return dict(api=api.rstrip("/"), token=token, ca=os.environ.get("DEMO_SITE_%s_CA" % name) or None) if api and token else None
+    return dict(api=api.rstrip("/"), token=token, ca=os.environ.get("DEMO_SITE_%s_CA" % name) or None,
+                namespace=os.environ.get("DEMO_SITE_%s_NAMESPACE" % name) or NAMESPACE) if api and token else None
 
 
 def _kube(s, method, name, body=None):
     """name が "scale:<Deployment>" なら台数 (scale)、それ以外は KafkaMirrorMaker2。"""
     if name.startswith("scale:"):
-        path = "apis/apps/v1/namespaces/%s/deployments/%s/scale" % (NAMESPACE, name[6:])
+        path = "apis/apps/v1/namespaces/%s/deployments/%s/scale" % (s.get("namespace") or NAMESPACE, name[6:])
     else:
-        path = "apis/kafka.strimzi.io/v1/namespaces/%s/kafkamirrormaker2s/%s" % (NAMESPACE, name)
+        path = "apis/kafka.strimzi.io/v1/namespaces/%s/kafkamirrormaker2s/%s" % (s.get("namespace") or NAMESPACE, name)
     url = "%s/%s" % (s["api"], path)
     headers = {"Authorization": "Bearer " + s["token"]}
     if body is not None:
