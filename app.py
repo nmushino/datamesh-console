@@ -728,6 +728,13 @@ def save_settings(d):
     with os.fdopen(fd, "w") as f: json.dump(d, f)
     os.chmod(SETTINGS_FILE, 0o600)
 
+def view_catalog():
+    """画面向けの台帳。情報ソース (OpenMetadata か Developer Hub の URL) が無いときは、データプロダクトとアプリを空で返す。
+    内蔵の台帳を見せたいとき (手元のデモやテスト) は、SAMPLE_CATALOG=1。Developer Hub が読み込む YAML などは、変えない。"""
+    cat, st = catalog(), load_settings()
+    if st.get("om_url") or st["links"].get("developerhub") or os.environ.get("SAMPLE_CATALOG") == "1": return cat
+    return dict(cat, products=[], apps=[], topics=[], no_source=True)
+
 def om_get(path, st, timeout=8):
     req = urllib.request.Request(st["om_url"].rstrip("/") + path, headers={"Accept": "application/json"})
     if st.get("om_token"): req.add_header("Authorization", "Bearer " + st["om_token"])
@@ -2055,7 +2062,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/flink": return self.send(200, json.dumps(flink_detail()).encode(), "application/json")
         if self.path == "/api/apicurio": return self.send(200, json.dumps(apicurio_detail()).encode(), "application/json")
         if self.path == "/api/kafka-nodes": return self.send(200, json.dumps(kafka_nodes()).encode(), "application/json")
-        if self.path == "/api/catalog": return self.send(200, json.dumps(catalog()).encode(), "application/json")
+        if self.path == "/api/catalog": return self.send(200, json.dumps(view_catalog()).encode(), "application/json")
         if self.path.split("?")[0].rstrip("/") == "/marketplace":   # 旧 URL は /console へ転送 (#以降はブラウザが引き継ぐ)
             self.send_response(301); self.send_header("Location", "/console"); self.end_headers(); return
         if self.path.split("?")[0].rstrip("/") == "/console":

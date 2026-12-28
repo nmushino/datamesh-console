@@ -692,6 +692,7 @@ function pageInsights(){const E=entities(),R=edges(E),P=CAT.products,sc=P.map(p=
   insBar("ins3",doms.map(d=>d.name),[{label:"公開数",data:doms.map(d=>P.filter(p=>p.domain==d.id).length),backgroundColor:doms.map(d=>d.color||"var(--acc)")}],doms.map(d=>"products?domain="+encodeURIComponent(d.id)),{max:Math.max(n,1)});
   insBar("ins4",["正常","鮮度切れ","異常","未取得"],[{label:"件数",data:[stat.ok,stat.warn,stat.down,stat.unknown],backgroundColor:["var(--ok)","var(--warn)","var(--down)","var(--unk)"]}],["ok","warn","down","unknown"].map(h=>"products?health="+h),{max:Math.max(n,1)});
   insBar("ins5",teams.map(t=>team(t)),[{label:"平均スコア",data:teams.map(t=>avg(sc.filter(x=>x.p.team==t).map(x=>x.sc.v))),backgroundColor:"var(--acc)"}],teams.map(t=>"products?team="+encodeURIComponent(t)),{max:100})}
+const noSource=()=>CAT&&CAT.no_source?`<div class="card mut">情報ソースがありません。設定で OpenMetadata か Developer Hub の URL を登録すると表示されます。</div>`:"";
 const isAdmin=()=>!window.ME||window.ME.admin,USER_MENU=["products","plot","access"];   // 利用者のメニュー (管理者は全部)
 const demoOn=()=>localStorage.getItem("demo")==="1";
 window.addEventListener("demo-changed",()=>render());
@@ -710,7 +711,7 @@ function pageProducts(){const f=route.q,view=localStorage.getItem("pv")||"list",
   const card=p=>{const s=stOf(p.id),sc=score(p,s);return`<a class="card pc" href="#/products/${p.id}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(p.title)}</b>${tag(s?.state||"unknown")}</div><div class="mut" style="font-size:calc(12px*var(--fs,1))">${esc(p.id)} · v${esc(p.version)}</div><p>${esc(p.description)}</p><div><span class="pill">${esc(domOf(p.domain).name)}</span><span class="pill">${TYPE[p.type]}</span></div><div class="mut" style="font-size:calc(12px*var(--fs,1));margin-top:6px">${esc(team(p.team))} · スコア <b style="color:${sc.col}">${sc.v}</b></div></a>`};
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › データプロダクト</div><h1>データプロダクト</h1><p class="sub">${list.length} / ${CAT.products.length} 件のデータプロダクト</p>
   <div class="filters"><span id="fl">${filters(f)}</span><div class="seg"><button data-v="list" title="リスト表示" class="${view=="list"?"on":""}">${I("list",16)}</button><button data-v="grid" title="カード表示" class="${view=="grid"?"on":""}">${I("grid",16)}</button></div></div>
-  ${view=="grid"?`<div class="grid">${list.map(card).join("")}</div>`:`<table><thead><tr><th>名前</th><th>ドメイン</th><th>オーナー</th><th>タイプ</th><th>状態</th><th>スコア</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table>`}${list.length?"":'<p class="mut">該当するデータプロダクトがありません。</p>'}`;
+  ${view=="grid"?`<div class="grid">${list.map(card).join("")}</div>`:`<table><thead><tr><th>名前</th><th>ドメイン</th><th>オーナー</th><th>タイプ</th><th>状態</th><th>スコア</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table>`}${list.length?"":CAT.no_source?noSource():'<p class="mut">該当するデータプロダクトがありません。</p>'}`;
   document.querySelectorAll("[data-f]").forEach(s=>s.onchange=()=>{route.q[s.dataset.f]=s.value;pageProducts()});
   document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{localStorage.setItem("pv",b.dataset.v);pageProducts()});
   document.querySelectorAll("[data-go]").forEach(r=>r.onclick=()=>location.hash="#/products/"+r.dataset.go)}
@@ -850,9 +851,10 @@ function hoverFocus(box){const svg=box.querySelector("svg");if(!svg)return;svg.c
 function pageMap(){const f=route.q,q=$("#q").value,E=entities(),R=edges(E);
   const keep=e=>(!f.domain||e.domain==f.domain)&&(!f.type||e.type==f.type||(e.kind=="app"&&f.type==""))&&(e.kind!="product"||pass(prod(e.key),{...f,domain:"",type:""},q));
   let nodes=E.filter(keep).map(e=>({...e}));if(f.type)nodes=nodes.filter(n=>n.type==f.type);
-  const ids=new Set(nodes.map(n=>n.id)),all=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),{nodes:shown,es}=mergeConsumers(nodes,all),emp=(!f.domain&&!f.type&&!q&&MAPMODE&&MAPMODE!="flow")?CAT.domains.map(d=>d.id).filter(id=>!nodes.some(n=>n.domain==id)):[],g=drawGraph(shown,es,{band:MAPMODE=="flow"?false:MAPMODE,mode:MAPMODE,empties:emp});
+  const ids=new Set(nodes.map(n=>n.id)),all=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),{nodes:shown,es}=mergeConsumers(nodes,all),emp=(!CAT.no_source&&!f.domain&&!f.type&&!q&&MAPMODE&&MAPMODE!="flow")?CAT.domains.map(d=>d.id).filter(id=>!nodes.some(n=>n.domain==id)):[],g=drawGraph(shown,es,{band:MAPMODE=="flow"?false:MAPMODE,mode:MAPMODE,empties:emp});
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › データメッシュ</div><h1>データメッシュ</h1><p class="sub">組織の中でデータがどう流れているかを探索します。箱にマウスを乗せると、直接つながる相手だけを強調します。</p>
   <div class="filters"><span id="fl">${filters(f,true)}</span><div class="seg" id="mapmode"><button data-m="lane" class="${MAPMODE=="lane"?"on":""}" title="スイムレーン (ドメインを横帯で表示)">スイムレーン</button><button data-m="block" class="${MAPMODE=="block"?"on":""}" title="ブロック (ドメインを塊で表示)">ブロック</button></div></div><div id="gbox"></div>`;
+  if(CAT.no_source)$("#gbox").insertAdjacentHTML("beforebegin",noSource());
   document.querySelectorAll("#mapmode [data-m]").forEach(b=>b.onclick=()=>{MAPMODE=b.dataset.m;localStorage.setItem("mapmode",MAPMODE);pageMap()});
   document.querySelectorAll("[data-f]").forEach(s=>s.onchange=()=>{route.q[s.dataset.f]=s.value;pageMap()});mountGraph($("#gbox"),g);hoverFocus($("#gbox"))}
 

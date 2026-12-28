@@ -558,7 +558,7 @@ Flink Web UI・Kafka コンソール・Apicurio Registry・Lakekeeper・MinIO・
 
 ```bash
 cd datamesh-console
-python3 app.py                       # モックデータ (http://localhost:8088)
+SAMPLE_CATALOG=1 python3 app.py      # モックデータ (http://localhost:8088)
 ```
 
 ライブで動かすには、接続先を環境変数で渡します。

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
 def _server(tmp):
-    os.environ.update(MOCK="1", APPS_FILE=os.path.join(tmp, "apps.json"), ACCESS_FILE=os.path.join(tmp, "acc.json"),
+    os.environ.update(MOCK="1", SAMPLE_CATALOG="1", APPS_FILE=os.path.join(tmp, "apps.json"), ACCESS_FILE=os.path.join(tmp, "acc.json"),
                       WATCH_FILE=os.path.join(tmp, "watch.json"), AUTH_ENFORCE="false")
     for k in ("OIDC_ISSUER",): os.environ.pop(k, None)
     import app, watch

@@ -12,6 +12,8 @@
 
 手元のモックデータで撮影した画面です。
 
+OpenMetadata と Developer Hub の URL がどちらも未設定のときは、データプロダクトとデータメッシュの図は空になります。内蔵の台帳を表示して試すときは、`SAMPLE_CATALOG=1` を付けて起動します。
+
 | データプロダクト | ドメイン |
 |---|---|
 | ![データプロダクトの一覧](docs/images/console-products.jpg) | ![ドメインごとの状況](docs/images/console-domains.jpg) |
@@ -40,7 +42,7 @@
 | `schema_compat.py` / `knowledge.py` / `feedback.py` | スキーマの互換性判定、過去事例の検索、FeedbackEvent と KPI |
 
 ```bash
-python3 app.py                       # モックデータ (http://localhost:8088)
+SAMPLE_CATALOG=1 python3 app.py      # モックデータ (http://localhost:8088)
 FLINK_URL=http://dataproducts-flink-rest:8081 \
 APICURIO_URL=http://droneshop-apicurioregistry-kafkasql-service:8080 \
 LAKEKEEPER_URL=http://dataproducts-lakekeeper:8181 \
