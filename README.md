@@ -18,6 +18,10 @@
 | **データ品質** | **OpsManager (基盤の稼働状況)** |
 | ![データ品質の内訳](docs/images/console-quality.jpg) | ![OpsManager の基盤の状況](docs/images/console-opsmanager.jpg) |
 
+データメッシュの画面では、箱にマウスを乗せると、直接つながる相手と線だけを強調します。
+
+![データメッシュで Order Events につながる相手を強調した様子](docs/images/console-mesh.jpg)
+
 ## 画面と主なモジュール
 
 左メニュー: データプロダクト / データメッシュ / ドメイン / インサイト / データガバナンス / データ品質 / アラート / 変更検知 / 自律改善 KPI / インシデント / 監査ログ / AI チャット。

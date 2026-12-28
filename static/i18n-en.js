@@ -648,6 +648,7 @@ window.I18N_EN = {
 "下流 (提供先)": "Downstream (consumers)",
 "このアプリを所有するチームに連絡してください。": "Please contact the team that owns this app.",
 "組織の中でデータがどう流れているかを探索します。": "Explore how data flows through the organization.",
+"組織の中でデータがどう流れているかを探索します。箱にマウスを乗せると、直接つながる相手だけを強調します。": "Explore how data flows through the organization. Hover over a box to highlight what it connects to directly.",
 "スイムレーン (ドメインを横帯で表示)": "Swimlanes (domains as horizontal bands)",
 "スイムレーン": "Swimlanes",
 "ブロック (ドメインを塊で表示)": "Blocks (domains as clusters)",

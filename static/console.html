@@ -44,6 +44,12 @@ dl.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:0;font-si
 @media(prefers-color-scheme:dark){.kpi .ic.k1{background:#2d2750;color:#b4a3ff}.kpi .ic.k2{background:#263056;color:#93a4ff}}
 
 .desc>.mut{font-size:calc(18px*var(--fs,1));font-weight:700;margin-top:8px}
+.mapsvg path[data-a]{opacity:.32;transition:opacity .15s}
+.mapsvg .nd{transition:opacity .15s}
+.mapsvg.focus path[data-a]{opacity:.05}
+.mapsvg.focus path[data-a].hl{opacity:1;stroke:var(--acc);stroke-width:2.4}
+.mapsvg.focus .nd{opacity:.22}
+.mapsvg.focus .nd.hl{opacity:1}
 </style><link rel="stylesheet" href="/theme.css" id="theme-css"><script defer src="/vendor/chart.umd.js"></script><script src="/auth.js"></script><script src="/i18n-en.js"></script><script src="/i18n.js"></script><script src="/chat.js"></script>
 <script>(function(){var d=document.documentElement,g=k=>localStorage.getItem(k);d.dataset.theme=g('th')||'auto';d.dataset.round=g('rd')||'soft';d.dataset.dens=g('dn')||'normal';d.style.setProperty('--fs',g('fs')||'1.15')})()</script></head><body>
 <div class="top"><div class="logo"><svg class="lg" viewBox="6 5.5 28 31" role="img" aria-label="Datamesh Console"><g transform="translate(5 5) scale(.75)"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 7 14v14l13 8 13-8V14z"/><path d="M20 6v30M7 14l26 14M33 14 7 28"/></g><g fill="#ee0000"><circle cx="20" cy="6" r="3.2"/><circle cx="7" cy="14" r="3.2"/><circle cx="33" cy="14" r="3.2"/><circle cx="7" cy="28" r="3.2"/><circle cx="33" cy="28" r="3.2"/><circle cx="20" cy="36" r="3.2"/></g></g></svg><span class="lt"><small>Data Integration Modernize</small><b>Datamesh Console</b></span></div>
@@ -146,7 +152,7 @@ function drawGraph(nodes,es,{band=false,hi=null,nav=true,empties=[],mode=""}={})
   lay.bands.forEach(b=>{const c=domOf(b.dm).color;const bx=b.x??12,bw=b.w??lay.w-24;s+=`<rect class="bd" data-dm="${esc(b.dm)}" x="${bx}" y="${b.y}" width="${bw}" height="${b.h}" rx="10" fill="${c}" fill-opacity=".07" stroke="${c}" stroke-dasharray="6 5"/><text x="${bx+14}" y="${b.y+20}" style="font:700 calc(12px*var(--fs,1)) system-ui;fill:${c};letter-spacing:.06em">${esc(domOf(b.dm).name.toUpperCase())}</text>${b.empty?`<text x="${bx+14}" y="${b.y+46}" style="font:calc(12px*var(--fs,1)) system-ui;fill:var(--mut,#888)">データプロダクト・アプリはまだありません</text>`:""}`});
   es.forEach(e=>{const A=N[e.a],B=N[e.b];if(!A||!B)return;const po=Math.max(0,(A.produces||[]).indexOf(e.topic)),pc=Math.max(0,(B.consumes||[]).indexOf(e.topic)),x1=A.x+NW+9,y1=pY(A,oCnt(A),po),x2=B.x-7,y2=pY(B,iCnt(B),pc),m=(x1+x2)/2,on=hi&&(e.a==hi||e.b==hi||(hi.on&&hi.on.has(e.a)&&hi.on.has(e.b)));
     const act=A.state!="down"&&B.state!="down"&&A.state!="warn"&&A.kind=="product"?"act":"";
-    s+=`<path class="act" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" fill="none" stroke="${on?"var(--acc)":"#a99bf0"}" stroke-width="${on?1.8:1.2}" opacity="${hi&&!on?.35:1}"/>`});
+    s+=`<path class="act" data-a="${esc(e.a)}" data-b="${esc(e.b)}" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}" fill="none" stroke="${on?"var(--acc)":"#a99bf0"}" stroke-width="${on?1.8:1.2}" opacity="${hi&&!on?.35:1}"/>`});
   nodes.forEach(n=>{const sel=hi&&(n.id==hi),dim=hi&&!sel&&!(hi.on&&hi.on.has(n.id))&&typeof hi!="string"?0:0,col=TCOL[n.type]||"#ddd",sc={ok:"var(--ok)",warn:"var(--warn)",down:"var(--down)",unknown:"var(--unk)"}[n.state];
     const nm=n.name.length>20?n.name.slice(0,19)+"…":n.name;
     s+=`<g class="nd" style="cursor:grab" data-id="${esc(n.id)}" data-key="${esc(n.key)}" data-kind="${n.kind}" data-dm="${esc(n.domain)}" ><title>${esc(n.name)} — ${esc(team(n.team))}</title>
@@ -828,14 +834,27 @@ function pageApp(id){const a=CAT.apps.find(x=>x.id==id);if(!a){$("#main").innerH
   noteLedger(a.id);
   mountGraph($("#gbox"),g)}
 let MAPMODE=["lane","block"].includes(localStorage.getItem("mapmode"))?localStorage.getItem("mapmode"):"lane";   /* 表示は、スイムレーンとブロックだけ (保存済みの「フロー」は、スイムレーンにする) */
+/* 同じ利用者 (名前・ドメイン・読む先が同じ利用登録) は、1 つの箱「名前 ×件数」にまとめて表示する */
+function mergeConsumers(nodes,es){const seen={},drop=new Set();
+  nodes.forEach(n=>{if(n.type!="consumer")return;const k=[n.name,n.domain,...es.filter(e=>e.b==n.id).map(e=>e.a).sort()].join("|");
+    if(seen[k]){seen[k].count++;drop.add(n.id)}else{n.count=1;seen[k]=n}});
+  Object.values(seen).forEach(n=>{if(n.count>1)n.name=`${n.name} ×${n.count}`});
+  return{nodes:nodes.filter(n=>!drop.has(n.id)),es:es.filter(e=>!drop.has(e.a)&&!drop.has(e.b))}}
+/* 箱にマウスを乗せると、直接つながる箱と線だけを濃く表示する */
+function hoverFocus(box){const svg=box.querySelector("svg");if(!svg)return;svg.classList.add("mapsvg");let cur=null;
+  const clear=()=>{cur=null;svg.classList.remove("focus");svg.querySelectorAll(".hl").forEach(x=>x.classList.remove("hl"))};
+  svg.addEventListener("pointerover",e=>{if(e.buttons)return;const nd=e.target.closest(".nd"),id=nd&&nd.dataset.id;if(!id){clear();return}if(id==cur)return;clear();cur=id;
+    const near=new Set([id]);svg.querySelectorAll("path[data-a]").forEach(p=>{if(p.dataset.a==id||p.dataset.b==id){p.classList.add("hl");near.add(p.dataset.a);near.add(p.dataset.b)}});
+    svg.querySelectorAll(".nd").forEach(n=>{if(near.has(n.dataset.id))n.classList.add("hl")});svg.classList.add("focus")});
+  svg.addEventListener("pointerleave",clear);svg.addEventListener("pointerdown",clear)}
 function pageMap(){const f=route.q,q=$("#q").value,E=entities(),R=edges(E);
   const keep=e=>(!f.domain||e.domain==f.domain)&&(!f.type||e.type==f.type||(e.kind=="app"&&f.type==""))&&(e.kind!="product"||pass(prod(e.key),{...f,domain:"",type:""},q));
   let nodes=E.filter(keep).map(e=>({...e}));if(f.type)nodes=nodes.filter(n=>n.type==f.type);
-  const ids=new Set(nodes.map(n=>n.id)),es=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),emp=(!f.domain&&!f.type&&!q&&MAPMODE&&MAPMODE!="flow")?CAT.domains.map(d=>d.id).filter(id=>!nodes.some(n=>n.domain==id)):[],g=drawGraph(nodes,es,{band:MAPMODE=="flow"?false:MAPMODE,mode:MAPMODE,empties:emp});
-  $("#main").innerHTML=`<div class="crumb">Datamesh Console › データメッシュ</div><h1>データメッシュ</h1><p class="sub">組織の中でデータがどう流れているかを探索します。</p>
+  const ids=new Set(nodes.map(n=>n.id)),all=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),{nodes:shown,es}=mergeConsumers(nodes,all),emp=(!f.domain&&!f.type&&!q&&MAPMODE&&MAPMODE!="flow")?CAT.domains.map(d=>d.id).filter(id=>!nodes.some(n=>n.domain==id)):[],g=drawGraph(shown,es,{band:MAPMODE=="flow"?false:MAPMODE,mode:MAPMODE,empties:emp});
+  $("#main").innerHTML=`<div class="crumb">Datamesh Console › データメッシュ</div><h1>データメッシュ</h1><p class="sub">組織の中でデータがどう流れているかを探索します。箱にマウスを乗せると、直接つながる相手だけを強調します。</p>
   <div class="filters"><span id="fl">${filters(f,true)}</span><div class="seg" id="mapmode"><button data-m="lane" class="${MAPMODE=="lane"?"on":""}" title="スイムレーン (ドメインを横帯で表示)">スイムレーン</button><button data-m="block" class="${MAPMODE=="block"?"on":""}" title="ブロック (ドメインを塊で表示)">ブロック</button></div></div><div id="gbox"></div>`;
   document.querySelectorAll("#mapmode [data-m]").forEach(b=>b.onclick=()=>{MAPMODE=b.dataset.m;localStorage.setItem("mapmode",MAPMODE);pageMap()});
-  document.querySelectorAll("[data-f]").forEach(s=>s.onchange=()=>{route.q[s.dataset.f]=s.value;pageMap()});mountGraph($("#gbox"),g)}
+  document.querySelectorAll("[data-f]").forEach(s=>s.onchange=()=>{route.q[s.dataset.f]=s.value;pageMap()});mountGraph($("#gbox"),g);hoverFocus($("#gbox"))}
 
 function pageDomains(){pageDomains0();const T=(CAT.topics||[]);if(T.length)$("#main").insertAdjacentHTML("beforeend",`<h2 style="margin-top:22px">承認済みの Kafka トピック (${T.length})</h2><p class="sub">チャットボットで承認し、OpenMetadata / Developer Hub に登録したトピック</p><div class="grid">${T.map(t=>`<div class="card pc"><b style="font-family:ui-monospace,monospace">${esc(t.name)}</b><p>${esc(t.description||"")}</p><div><span class="pill">${esc(t.site)}サイト</span></div></div>`).join("")}</div>`)}
 function pageDomains0(){const E=entities();$("#main").innerHTML=`<div class="crumb">Datamesh Console › ドメイン</div><h1>ドメイン</h1><p class="sub">データの所有範囲 (ドメイン) ごとの状況</p>
