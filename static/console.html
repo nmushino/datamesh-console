@@ -827,13 +827,13 @@ function pageApp(id){const a=CAT.apps.find(x=>x.id==id);if(!a){$("#main").innerH
    <h2>サポート</h2><p class="sub">連絡先</p><div class="card"><b>${esc(team(a.team))}</b><br><span class="mut">このアプリを所有するチームに連絡してください。</span></div></div></div>`;
   noteLedger(a.id);
   mountGraph($("#gbox"),g)}
-let MAPMODE=localStorage.getItem("mapmode")||"flow";
+let MAPMODE=["lane","block"].includes(localStorage.getItem("mapmode"))?localStorage.getItem("mapmode"):"lane";   /* 表示は、スイムレーンとブロックだけ (保存済みの「フロー」は、スイムレーンにする) */
 function pageMap(){const f=route.q,q=$("#q").value,E=entities(),R=edges(E);
   const keep=e=>(!f.domain||e.domain==f.domain)&&(!f.type||e.type==f.type||(e.kind=="app"&&f.type==""))&&(e.kind!="product"||pass(prod(e.key),{...f,domain:"",type:""},q));
   let nodes=E.filter(keep).map(e=>({...e}));if(f.type)nodes=nodes.filter(n=>n.type==f.type);
   const ids=new Set(nodes.map(n=>n.id)),es=R.filter(e=>ids.has(e.a)&&ids.has(e.b)),emp=(!f.domain&&!f.type&&!q&&MAPMODE&&MAPMODE!="flow")?CAT.domains.map(d=>d.id).filter(id=>!nodes.some(n=>n.domain==id)):[],g=drawGraph(nodes,es,{band:MAPMODE=="flow"?false:MAPMODE,mode:MAPMODE,empties:emp});
   $("#main").innerHTML=`<div class="crumb">Datamesh Console › データメッシュ</div><h1>データメッシュ</h1><p class="sub">組織の中でデータがどう流れているかを探索します。</p>
-  <div class="filters"><span id="fl">${filters(f,true)}</span><div class="seg" id="mapmode"><button data-m="lane" class="${MAPMODE=="lane"?"on":""}" title="スイムレーン (ドメインを横帯で表示)">スイムレーン</button><button data-m="block" class="${MAPMODE=="block"?"on":""}" title="ブロック (ドメインを塊で表示)">ブロック</button><button data-m="flow" class="${MAPMODE=="flow"?"on":""}" title="フロー (帯を使わず、上流から下流へ左から右に並べる)">フロー</button></div></div><div id="gbox"></div>`;
+  <div class="filters"><span id="fl">${filters(f,true)}</span><div class="seg" id="mapmode"><button data-m="lane" class="${MAPMODE=="lane"?"on":""}" title="スイムレーン (ドメインを横帯で表示)">スイムレーン</button><button data-m="block" class="${MAPMODE=="block"?"on":""}" title="ブロック (ドメインを塊で表示)">ブロック</button></div></div><div id="gbox"></div>`;
   document.querySelectorAll("#mapmode [data-m]").forEach(b=>b.onclick=()=>{MAPMODE=b.dataset.m;localStorage.setItem("mapmode",MAPMODE);pageMap()});
   document.querySelectorAll("[data-f]").forEach(s=>s.onchange=()=>{route.q[s.dataset.f]=s.value;pageMap()});mountGraph($("#gbox"),g)}
 
