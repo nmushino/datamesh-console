@@ -37,6 +37,13 @@ python3 app.py                       # ライブ (Kafka は `pip install kafka-p
 - 判定: Flink ジョブが RUNNING か / 出力トピックが空・鮮度切れでないか / Apicurio にスキーマがあるか。
 - Iceberg・Trino は基盤の疎通のみ (テーブル単位の状態は未実装)。
 
+## ログインと画面の表示
+
+- Console の利用にはログインが必要です (client `datamesh-console`)。管理者と利用者で、使える機能が分かれます。
+- ヘッダーの JA｜EN で、日本語と英語を切り替えます。
+- データメッシュの地図は `#/plot` です。スイムレーンとブロックの 2 つの表示があります。ドラッグした位置と帯の順はサーバーに保存し、全員で共通です (保存は管理者のみ)。
+- 利用申請は、変更検知で管理者が承認します。
+
 ## API 変更イベントの受け口 (`POST /api/watch/api-change`)
 
 CI (Tekton `api-change-detection`) が OpenAPI / マイグレーションの変更を検知して送るイベントを、承認待ちの提案 (`kind: api_change`) にする。
