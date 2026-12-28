@@ -8,6 +8,16 @@
 **画面の使いかたは、[操作マニュアル](docs/operation-manual.md)** を見てください。
 標準ライブラリのみの Python (3.9+)。デプロイは `quarkusdroneshop-ansible/script/datamesh-console.sh deploy`。テストは `python3 -m pytest tests`。
 
+## 画面
+
+手元のモックデータで撮影した画面です。
+
+| データプロダクト | ドメイン |
+|---|---|
+| ![データプロダクトの一覧](docs/images/console-products.jpg) | ![ドメインごとの状況](docs/images/console-domains.jpg) |
+| **データ品質** | **OpsManager (基盤の稼働状況)** |
+| ![データ品質の内訳](docs/images/console-quality.jpg) | ![OpsManager の基盤の状況](docs/images/console-opsmanager.jpg) |
+
 ## 画面と主なモジュール
 
 左メニュー: データプロダクト / データメッシュ / ドメイン / インサイト / データガバナンス / データ品質 / アラート / 変更検知 / 自律改善 KPI / インシデント / 監査ログ / AI チャット。
