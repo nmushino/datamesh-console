@@ -555,6 +555,7 @@ def evaluate(raw):
     plat = {}
     for p in DEF["platform"]:
         r = raw.get(p["id"])
+        if r is None and p["id"] == "skupper": continue    # Skupper を使わない構成 (1 クラスタ) では、枠を出さない
         if r is None: st, d = "unknown", "URL 未設定"
         elif r.get("reachable") is False: st, d = "down", r.get("error", "接続できません")
         elif r.get("reachable") is None: st, d = "unknown", r.get("error", "")
