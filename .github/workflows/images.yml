@@ -1,0 +1,41 @@
+# コンテナイメージを quay.io/nmushino/datamesh-console に公開する。
+#   タグ v1.2.3 を push      : :1.2.3、:latest、:<コミットの短い ID>
+#   画面から手動で実行 (main) : :dev、:<コミットの短い ID>
+# リポジトリの Secrets に QUAY_USERNAME と QUAY_TOKEN (書き込み権限のある Robot Account) を登録しておく。
+name: images
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest tests -q
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: quay.io にログインする
+        env:
+          QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
+        run: printf '%s' "$QUAY_TOKEN" | docker login quay.io -u "$QUAY_USERNAME" --password-stdin
+      - name: ビルドして公開する
+        env:
+          IMAGE: quay.io/nmushino/datamesh-console
+        run: |
+          sha="${GITHUB_SHA::7}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tags="${GITHUB_REF_NAME#v} latest $sha"; else tags="dev $sha"; fi
+          args=(); for t in $tags; do args+=(-t "$IMAGE:$t"); done
+          docker build "${args[@]}" .
+          for t in $tags; do docker push "$IMAGE:$t"; done
