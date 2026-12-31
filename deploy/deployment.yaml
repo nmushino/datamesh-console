@@ -5,8 +5,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: datamesh-console
-  annotations:
-    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"datamesh-console:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"datamesh-console\")].image"}]'
 spec:
   replicas: 1
   # Recreate だと、新しい Pod がスケジュールできないとき (ノードの disk-pressure 等) に古い Pod まで止まり、Console が落ちる。
@@ -19,7 +17,8 @@ spec:
     spec:
       containers:
         - name: datamesh-console
-          image: image-registry.openshift-image-registry.svc:5000/datamesh-console/datamesh-console:latest
+          # tools/push-image.sh で公開する。配備スクリプトは、digest を指定して入れる
+          image: quay.io/nmushino/datamesh-console:latest
           ports: [{containerPort: 8080}]
           env:
             - {name: HOST, value: "0.0.0.0"}

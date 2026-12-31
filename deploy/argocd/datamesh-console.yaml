@@ -21,7 +21,7 @@ spec:
       - ServerSideApply=true
       - RespectIgnoreDifferences=true
   ignoreDifferences:
-    # env は script/datamesh-console.sh が環境ごとに設定する。image は ImageStream のトリガーが更新する。
+    # env は script/datamesh-console.sh が環境ごとに設定する。image は配備スクリプトが digest で指定する。
     - group: apps
       kind: Deployment
       name: datamesh-console
