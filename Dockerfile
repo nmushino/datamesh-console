@@ -1,5 +1,5 @@
 # Datamesh Console のイメージ。クラスタではビルドせず、quay.io/nmushino/datamesh-console から取得する。
-# ビルド: podman build -t quay.io/nmushino/datamesh-console:dev .   (公開は .github/workflows/images.yml)
+# ビルドと公開: tools/push-image.sh
 FROM registry.access.redhat.com/ubi9/python-311:latest
 
 ENV HOST=0.0.0.0 PORT=8080 PYTHONUNBUFFERED=1
