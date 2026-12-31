@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: datamesh-console
-          # tools/push-image.sh で公開する。配備スクリプトは、digest を指定して入れる
+          # deploy/push-images.sh で公開する。配備スクリプトは、digest を指定して入れる
           image: quay.io/nmushino/datamesh-console:latest
           ports: [{containerPort: 8080}]
           env:
